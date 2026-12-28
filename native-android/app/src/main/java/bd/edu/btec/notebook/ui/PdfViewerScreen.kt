@@ -52,6 +52,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.RotateRight
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -105,6 +106,9 @@ data class PdfViewerTarget(
     val title: String,
     val originalUrl: String,
     val directPdfUrl: String? = null,
+    val subjectCode: String = "PDF",
+    val platform: String = "Drive",
+    val category: String = "",
 )
 
 private enum class ReadingTheme(val label: String, val swatch: Long) {
@@ -478,6 +482,8 @@ private fun saveAnnotations(prefs: android.content.SharedPreferences, key: Strin
 @Composable
 fun PdfViewerScreen(
     target: PdfViewerTarget,
+    isPinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null,
     onBack: () -> Unit,
     onOpenExternal: (String) -> Unit,
 ) {
@@ -952,6 +958,22 @@ fun PdfViewerScreen(
                                     tint = if (searchOpen) MaterialTheme.colorScheme.primary else chromeContent,
                                     modifier = Modifier.size(20.dp),
                                 )
+                            }
+                            if (onTogglePin != null) {
+                                IconButton(
+                                    onClick = {
+                                        onTogglePin()
+                                        toastMsg = if (isPinned) "Removed from Saved" else "Pinned to Saved"
+                                    },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                        if (isPinned) "Unpin PDF" else "Pin PDF",
+                                        tint = if (isPinned) MaterialTheme.colorScheme.primary else chromeContent,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
                             }
                             IconButton(
                                 onClick = {

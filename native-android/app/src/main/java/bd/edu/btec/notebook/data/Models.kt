@@ -8,6 +8,7 @@ import java.util.TimeZone
 enum class AppTab(val label: String) {
     HOME("Home"),
     NOTES("Notes"),
+    SAVED("Saved"),
     BLOOD("Blood"),
     SYLLABUS("Syllabus"),
     ADMIN("Admin Approval"),

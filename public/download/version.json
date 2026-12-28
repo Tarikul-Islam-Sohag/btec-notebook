@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "2.8.0",
+  "versionCode": 15,
+  "versionName": "2.9.0",
   "apkUrl": "https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk",
-  "changelog": "Replaced the wide page slider with a compact ‹ X / Y › Go-to-Page pill, capped Recently Viewed to 10 files, and added automatic PDF cache cleanup to keep only the last 10 opened PDFs so app size stays small.",
+  "changelog": "Replaced the Blood bottom tab with Saved (Pinned PDFs) — pin or favourite any PDF right from the PDF Reader top bar for instant access anytime. Blood Donors remains accessible from the Home quick card.",
   "mandatory": false
 }

@@ -3,6 +3,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Icon } from './Icons';
+import { isFilePinned, togglePinnedFile } from '../lib/pinnedFiles';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -157,6 +158,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   // Annotations, bookmarks & notes
   const [bookmarks, setBookmarks] = useState<number[]>(() => readJson(bookmarkKey, []));
+  const [pinned, setPinned] = useState<boolean>(() => isFilePinned(externalUrl || embedUrl));
   const [notes, setNotes] = useState<StickyNote[]>(() => readJson(noteKey, []));
   const [annotations, setAnnotations] = useState<StrokeAnnotation[]>(() => readJson(annotKey, []));
   const [annotBarOpen, setAnnotBarOpen] = useState(false);
@@ -613,6 +615,31 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                 }`}
               >
                 <Icon name="search" className="text-[20px]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const res = togglePinnedFile({
+                    title,
+                    subjectCode: 'PDF',
+                    platform: 'Drive',
+                    url: externalUrl || embedUrl,
+                    embedUrl,
+                    category: 'Pinned PDF',
+                  });
+                  setPinned(res.pinned);
+                  showToast(res.pinned ? 'Pinned to Saved' : 'Removed from Saved');
+                }}
+                aria-label={pinned ? 'Unpin PDF' : 'Pin PDF'}
+                title={pinned ? 'Unpin from Saved' : 'Pin to Saved'}
+                className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors ${
+                  pinned
+                    ? 'text-primary bg-primary/10'
+                    : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1A1A1A]'
+                }`}
+              >
+                <Icon name="push_pin" filled={pinned} className="text-[19px]" />
               </button>
 
               <button

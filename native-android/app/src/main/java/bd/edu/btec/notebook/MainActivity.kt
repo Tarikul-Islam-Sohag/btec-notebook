@@ -94,6 +94,27 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         prefs.edit().remove("recently_viewed_json").apply()
     }
 
+    var pinnedPdfs by remember {
+        mutableStateOf(loadPinnedPdfs(prefs))
+    }
+
+    fun togglePin(item: RecentlyViewedItem) {
+        val exists = pinnedPdfs.any { it.url == item.url }
+        val updated = if (exists) {
+            pinnedPdfs.filterNot { it.url == item.url }
+        } else {
+            listOf(item) + pinnedPdfs.filterNot { it.url == item.url }
+        }
+        pinnedPdfs = updated
+        savePinnedPdfs(prefs, updated)
+    }
+
+    fun unpinPdf(url: String) {
+        val updated = pinnedPdfs.filterNot { it.url == url }
+        pinnedPdfs = updated
+        savePinnedPdfs(prefs, updated)
+    }
+
     fun updateDept(d: String) {
         savedDept = d
         prefs.edit().putString("last_dept", d).apply()
@@ -119,6 +140,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         mutableStateMapOf(
             AppTab.HOME to "",
             AppTab.NOTES to "",
+            AppTab.SAVED to "",
             AppTab.BLOOD to "",
             AppTab.SYLLABUS to "",
             AppTab.ADMIN to "",
@@ -281,6 +303,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     val (title, placeholder) = when (activeTab) {
         AppTab.HOME -> "BTEC NOTEBOOK" to "Search notes or subject code..."
         AppTab.NOTES -> "Notes" to "Search any subject or code..."
+        AppTab.SAVED -> "Saved PDFs" to "Search pinned PDFs..."
         AppTab.BLOOD -> "Blood Donors" to "Search blood group or location..."
         AppTab.SYLLABUS -> "Syllabus" to ""
         AppTab.ADMIN -> "Admin Approval" to "Search pending queue..."
@@ -320,7 +343,13 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         val isDriveFile = extractDriveFileId(url) != null
         val isPdfUrl = url.lowercase().endsWith(".pdf")
         if (isDriveFile || isPdfUrl) {
-            pdfTarget = PdfViewerTarget(title = label, originalUrl = url)
+            pdfTarget = PdfViewerTarget(
+                title = label,
+                originalUrl = url,
+                subjectCode = code,
+                platform = platform,
+                category = cat,
+            )
         } else {
             openExternal(url)
         }
@@ -343,6 +372,9 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             title = item.title,
             originalUrl = item.url,
             directPdfUrl = direct,
+            subjectCode = item.subjectCode,
+            platform = "Drive",
+            category = "Syllabus",
         )
     }
 
@@ -355,6 +387,9 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                 title = item.title,
                 originalUrl = item.url,
                 directPdfUrl = item.directPdfUrl,
+                subjectCode = item.subjectCode,
+                platform = item.platform,
+                category = item.category,
             )
         } else {
             openExternal(item.url)
@@ -363,6 +398,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
 
     BtecNotebookTheme(darkTheme = darkMode) {
         if (activePdf != null) {
+            val isCurrentlyPinned = pinnedPdfs.any { it.url == activePdf.originalUrl }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -370,6 +406,20 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             ) {
                 PdfViewerScreen(
                     target = activePdf,
+                    isPinned = isCurrentlyPinned,
+                    onTogglePin = {
+                        togglePin(
+                            RecentlyViewedItem(
+                                title = activePdf.title,
+                                subjectCode = activePdf.subjectCode,
+                                platform = activePdf.platform,
+                                url = activePdf.originalUrl,
+                                category = activePdf.category,
+                                viewedAt = nowIsoUtc(),
+                                directPdfUrl = activePdf.directPdfUrl,
+                            )
+                        )
+                    },
                     onBack = { pdfTarget = null },
                     onOpenExternal = ::openExternal,
                 )
@@ -500,6 +550,15 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onSelectLevel = ::updateLevel,
                         onSelectTerm = ::updateTerm,
                         onOpenSubject = { subj -> openedSubject = subj },
+                    )
+
+                    activeTab == AppTab.SAVED -> SavedPdfsScreen(
+                        pinnedPdfs = pinnedPdfs,
+                        searchQuery = searchMap[AppTab.SAVED].orEmpty(),
+                        darkMode = darkMode,
+                        onOpenPinned = ::openRecentItem,
+                        onUnpin = ::unpinPdf,
+                        onBrowseNotes = { activeTab = AppTab.NOTES },
                     )
 
                     activeTab == AppTab.BLOOD -> BloodScreen(
@@ -753,5 +812,50 @@ private fun saveRecentlyViewed(prefs: android.content.SharedPreferences, items: 
         )
     }
     prefs.edit().putString("recently_viewed_json", arr.toString()).apply()
+}
+
+private fun loadPinnedPdfs(prefs: android.content.SharedPreferences): List<RecentlyViewedItem> {
+    val raw = prefs.getString("pinned_pdfs_json", null) ?: return emptyList()
+    return try {
+        val arr = JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val url = obj.optString("url", "")
+                if (url.isBlank()) continue
+                add(
+                    RecentlyViewedItem(
+                        title = obj.optString("title", "Document"),
+                        subjectCode = obj.optString("subjectCode", "PDF"),
+                        platform = obj.optString("platform", "Drive"),
+                        url = url,
+                        category = obj.optString("category", ""),
+                        viewedAt = obj.optString("viewedAt", ""),
+                        directPdfUrl = obj.optString("directPdfUrl", "").ifBlank { null },
+                    )
+                )
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun savePinnedPdfs(prefs: android.content.SharedPreferences, items: List<RecentlyViewedItem>) {
+    val arr = JSONArray()
+    items.forEach { item ->
+        arr.put(
+            JSONObject().apply {
+                put("title", item.title)
+                put("subjectCode", item.subjectCode)
+                put("platform", item.platform)
+                put("url", item.url)
+                put("category", item.category)
+                put("viewedAt", item.viewedAt)
+                if (!item.directPdfUrl.isNullOrBlank()) put("directPdfUrl", item.directPdfUrl)
+            }
+        )
+    }
+    prefs.edit().putString("pinned_pdfs_json", arr.toString()).apply()
 }
 

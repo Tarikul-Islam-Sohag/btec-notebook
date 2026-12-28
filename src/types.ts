@@ -1,7 +1,7 @@
 export type DepartmentCode = 'AE' | 'WPE' | 'YE' | 'FE';
 export type Platform = 'Drive' | 'Telegram';
 export type ResourceStatus = 'pending' | 'approved';
-export type AppTab = 'home' | 'notes' | 'community' | 'syllabus' | 'admin';
+export type AppTab = 'home' | 'notes' | 'saved' | 'community' | 'syllabus' | 'admin';
 export type CommunityTab = 'blood' | 'labs';
 
 export type ResourceCategory =

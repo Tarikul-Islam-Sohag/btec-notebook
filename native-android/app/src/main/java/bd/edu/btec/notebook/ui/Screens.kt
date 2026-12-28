@@ -1193,3 +1193,106 @@ private fun PendingCard(
         }
     }
 }
+
+@Composable
+fun SavedPdfsScreen(
+    pinnedPdfs: List<RecentlyViewedItem>,
+    searchQuery: String,
+    darkMode: Boolean,
+    onOpenPinned: (RecentlyViewedItem) -> Unit,
+    onUnpin: (String) -> Unit,
+    onBrowseNotes: () -> Unit,
+) {
+    val q = searchQuery.trim().lowercase()
+    val filtered = remember(pinnedPdfs, q) {
+        if (q.isEmpty()) pinnedPdfs
+        else pinnedPdfs.filter {
+            it.title.lowercase().contains(q) ||
+                it.subjectCode.lowercase().contains(q) ||
+                it.category.lowercase().contains(q)
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text("Pinned & Saved", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "${pinnedPdfs.size} favourite PDF${if (pinnedPdfs.size == 1) "" else "s"} ready for quick access",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            item {
+                EmptyStateCard(
+                    icon = Icons.Outlined.PushPin,
+                    title = if (q.isEmpty()) "No pinned PDFs yet" else "No matches found",
+                    subtitle = if (q.isEmpty()) {
+                        "Open any PDF or syllabus and tap the Pin icon in the top bar to save it here."
+                    } else {
+                        "Try searching with a different file name or subject code."
+                    },
+                )
+            }
+            if (q.isEmpty()) {
+                item {
+                    Button(
+                        onClick = onBrowseNotes,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Browse Notes", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        } else {
+            itemsIndexed(filtered, key = { _, item -> item.url }) { idx, item ->
+                val (bg, fg, border) = BtecColors.notePastel(idx, darkMode)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    PastelResourceCard(
+                        title = item.title,
+                        description = "",
+                        subjectCode = item.subjectCode,
+                        platform = item.platform,
+                        uploadDate = item.viewedAt,
+                        category = item.category,
+                        bgColor = bg,
+                        fgColor = fg,
+                        borderColor = border,
+                        onClick = { onOpenPinned(item) },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(
+                            onClick = { onUnpin(item.url) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                        ) {
+                            Icon(Icons.Filled.PushPin, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Unpin", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

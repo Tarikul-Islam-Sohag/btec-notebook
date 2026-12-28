@@ -457,7 +457,7 @@ fun BtecBottomNav(activeTab: AppTab, onSelect: (AppTab) -> Unit) {
     val items = listOf(
         Triple(AppTab.HOME, Icons.Filled.Home, Icons.Outlined.Home),
         Triple(AppTab.NOTES, Icons.Filled.FolderOpen, Icons.Outlined.FolderOpen),
-        Triple(AppTab.BLOOD, Icons.Filled.Bloodtype, Icons.Outlined.Bloodtype),
+        Triple(AppTab.SAVED, Icons.Filled.PushPin, Icons.Outlined.PushPin),
         Triple(AppTab.SYLLABUS, Icons.AutoMirrored.Filled.Assignment, Icons.AutoMirrored.Outlined.Assignment),
     )
 

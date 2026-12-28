@@ -43,6 +43,7 @@ import { AddResourceModal } from './components/AddResourceModal';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
+import { SavedPage } from './pages/SavedPage';
 import { CommunityPage } from './pages/CommunityPage';
 import { SyllabusPage } from './pages/SyllabusPage';
 import { AdminPage } from './pages/AdminPage';
@@ -52,6 +53,7 @@ const THEME_STORAGE_KEY = 'btec-notebook-theme';
 const PAGE_META: Record<AppTab, { title: string; placeholder: string }> = {
   home: { title: 'BTEC NOTEBOOK', placeholder: 'Search resources, subject codes...' },
   notes: { title: 'ALL NOTES', placeholder: 'Search subject or code...' },
+  saved: { title: 'SAVED PDFs', placeholder: 'Search pinned PDFs...' },
   community: { title: 'BLOOD DONORS', placeholder: 'Search blood group or location...' },
   syllabus: { title: 'SYLLABUS', placeholder: 'Search subject syllabus...' },
   admin: { title: 'ADMIN APPROVAL', placeholder: 'Search pending file or subject...' },
@@ -65,6 +67,7 @@ export default function App() {
   const [searchByTab, setSearchByTab] = useState<Record<AppTab, string>>({
     home: '',
     notes: '',
+    saved: '',
     community: '',
     syllabus: '',
     admin: '',
@@ -476,6 +479,13 @@ export default function App() {
               initialDept={notesInitialDept}
               initialSubject={notesInitialSubject}
               onAddFileForSubject={(subj, cat) => openAddModal(subj, cat)}
+            />
+          )}
+
+          {activeTab === 'saved' && (
+            <SavedPage
+              searchQuery={searchByTab.saved}
+              onBrowseNotes={() => handleNavigate('notes')}
             />
           )}
 
