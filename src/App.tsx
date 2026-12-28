@@ -56,7 +56,7 @@ const PAGE_META: Record<AppTab, { title: string; placeholder: string }> = {
   saved: { title: 'SAVED PDFs', placeholder: 'Search pinned PDFs...' },
   community: { title: 'BLOOD DONORS', placeholder: 'Search blood group or location...' },
   syllabus: { title: 'SYLLABUS', placeholder: 'Search subject syllabus...' },
-  admin: { title: 'ADMIN APPROVAL', placeholder: 'Search pending file or subject...' },
+  admin: { title: 'ADMIN PANEL', placeholder: 'Search resources, syllabus, subjects, donors...' },
 };
 
 export default function App() {
@@ -399,6 +399,134 @@ export default function App() {
     }
   }
 
+  // Admin direct publish (two-step to satisfy firestore.rules create status == 'pending')
+  async function handleCreateResourceAdmin(payload: {
+    subject: Subject;
+    title: string;
+    url: string;
+    category: ResourceCategory;
+    description: string;
+  }) {
+    const activeUser = auth.currentUser;
+    if (!activeUser || !isAdmin) throw new Error('Admin sign-in required.');
+    const newDoc = {
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      platform: detectPlatform(payload.url),
+      url: payload.url.trim(),
+      category: payload.category,
+      department: payload.subject.department,
+      level: payload.subject.level,
+      term: payload.subject.term,
+      subjectCode: payload.subject.code,
+      status: 'pending' as const,
+      submittedBy: (activeUser.displayName || 'BTEC Student').slice(0, 120),
+      ownerId: activeUser.uid,
+      uploadDate: new Date().toISOString(),
+    };
+    const ref = await addDoc(collection(db, 'resources'), newDoc);
+    await updateDoc(doc(db, 'resources', ref.id), { status: 'approved' });
+    showToast('success', 'Resource published successfully.');
+    await loadPublicData();
+  }
+
+  async function handleUpdateResourceAdmin(
+    item: ResourceItem,
+    payload: {
+      title: string;
+      url: string;
+      category: ResourceCategory;
+      description: string;
+      department: DepartmentCode;
+      level: number;
+      term: number;
+      subjectCode: string;
+      status: 'pending' | 'approved';
+    }
+  ) {
+    await updateDoc(doc(db, 'resources', item.id), {
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      platform: detectPlatform(payload.url),
+      url: payload.url.trim(),
+      category: payload.category,
+      department: payload.department,
+      level: payload.level,
+      term: payload.term,
+      subjectCode: payload.subjectCode,
+      status: payload.status,
+    });
+    showToast('success', 'Resource updated.');
+    await loadPublicData();
+  }
+
+  async function handleCreateSyllabusAdmin(
+    payload: Omit<SyllabusItem, 'id' | 'updatedDate' | 'platform'>
+  ) {
+    await addDoc(collection(db, 'syllabus'), {
+      ...payload,
+      platform: detectPlatform(payload.url),
+      updatedDate: new Date().toISOString(),
+    });
+    showToast('success', 'Syllabus PDF added.');
+    await loadPublicData();
+  }
+
+  async function handleUpdateSyllabusAdmin(
+    id: string,
+    payload: Omit<SyllabusItem, 'id' | 'updatedDate' | 'platform'>
+  ) {
+    await updateDoc(doc(db, 'syllabus', id), {
+      ...payload,
+      platform: detectPlatform(payload.url),
+      updatedDate: new Date().toISOString(),
+    });
+    showToast('success', 'Syllabus PDF updated.');
+    await loadPublicData();
+  }
+
+  async function handleDeleteSyllabusAdmin(id: string) {
+    await deleteDoc(doc(db, 'syllabus', id));
+    showToast('success', 'Syllabus PDF deleted.');
+    await loadPublicData();
+  }
+
+  async function handleCreateSubjectAdmin(payload: Omit<Subject, 'id'>) {
+    await addDoc(collection(db, 'subjects'), payload);
+    showToast('success', 'Subject added.');
+    await loadPublicData();
+  }
+
+  async function handleUpdateSubjectAdmin(id: string, payload: Omit<Subject, 'id'>) {
+    await updateDoc(doc(db, 'subjects', id), payload);
+    showToast('success', 'Subject updated.');
+    await loadPublicData();
+  }
+
+  async function handleDeleteSubjectAdmin(id: string) {
+    await deleteDoc(doc(db, 'subjects', id));
+    showToast('success', 'Subject deleted.');
+    await loadPublicData();
+  }
+
+  async function handleCreateDonorAdmin(payload: Omit<BloodDonor, 'id'>) {
+    await addDoc(collection(db, 'bloodDonors'), payload);
+    showToast('success', 'Blood donor added.');
+    await loadPublicData();
+  }
+
+  async function handleUpdateDonorAdmin(id: string, payload: Omit<BloodDonor, 'id'>) {
+    await updateDoc(doc(db, 'bloodDonors', id), payload);
+    showToast('success', 'Blood donor updated.');
+    await loadPublicData();
+  }
+
+  async function handleDeleteDonorAdmin(id: string) {
+    await deleteDoc(doc(db, 'bloodDonors', id));
+    showToast('success', 'Blood donor deleted.');
+    await loadPublicData();
+  }
+
   const totalPending = pendingResources.length + pendingLabs.length;
   const meta = PAGE_META[activeTab];
 
@@ -511,13 +639,29 @@ export default function App() {
 
           {activeTab === 'admin' && isAdmin && (
             <AdminPage
+              departmentsCount={departments.length}
+              subjects={subjects}
+              resources={resources}
               pendingResources={pendingResources}
               pendingLabs={pendingLabs}
+              syllabus={syllabus}
+              bloodDonors={bloodDonors}
               searchQuery={searchByTab.admin}
               onApproveResource={handleApproveResource}
               onDeleteResource={handleDeleteResource}
               onApproveLab={handleApproveLab}
               onDeleteLab={handleDeleteLab}
+              onCreateResourceAdmin={handleCreateResourceAdmin}
+              onUpdateResourceAdmin={handleUpdateResourceAdmin}
+              onCreateSyllabusAdmin={handleCreateSyllabusAdmin}
+              onUpdateSyllabusAdmin={handleUpdateSyllabusAdmin}
+              onDeleteSyllabusAdmin={handleDeleteSyllabusAdmin}
+              onCreateSubjectAdmin={handleCreateSubjectAdmin}
+              onUpdateSubjectAdmin={handleUpdateSubjectAdmin}
+              onDeleteSubjectAdmin={handleDeleteSubjectAdmin}
+              onCreateDonorAdmin={handleCreateDonorAdmin}
+              onUpdateDonorAdmin={handleUpdateDonorAdmin}
+              onDeleteDonorAdmin={handleDeleteDonorAdmin}
             />
           )}
         </main>

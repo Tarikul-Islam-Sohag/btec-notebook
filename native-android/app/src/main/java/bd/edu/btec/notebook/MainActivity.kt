@@ -306,7 +306,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         AppTab.SAVED -> "Saved PDFs" to "Search pinned PDFs..."
         AppTab.BLOOD -> "Blood Donors" to "Search blood group or location..."
         AppTab.SYLLABUS -> "Syllabus" to ""
-        AppTab.ADMIN -> "Admin Approval" to "Search pending queue..."
+        AppTab.ADMIN -> "Admin Panel" to "Search resources, syllabus, subjects..."
     }
 
     fun requestAddFile(subject: Subject?, category: String) {
@@ -578,9 +578,14 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onOpenSyllabusPdf = ::openSyllabusPdf,
                     )
 
-                    activeTab == AppTab.ADMIN && isAdmin -> AdminApprovalScreen(
+                    activeTab == AppTab.ADMIN && isAdmin -> AdminPanelScreen(
+                        departmentsCount = departments.size,
+                        subjects = subjects,
+                        resources = resources,
                         pendingResources = pendingResources,
                         pendingLabs = pendingLabs,
+                        syllabus = syllabus,
+                        bloodDonors = bloodDonors,
                         searchQuery = searchMap[AppTab.ADMIN].orEmpty(),
                         darkMode = darkMode,
                         onOpenUrl = ::openExternal,
@@ -621,6 +626,91 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                                 try {
                                     repo.deleteLab(id)
                                     snackbarHostState.showSnackbar("Lab report deleted.")
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onCreateResource = { subj, t, u, c, d ->
+                            val current = repo.auth.currentUser ?: throw IllegalStateException("Admin sign-in required.")
+                            repo.createResourceAdmin(current, subj, t, u, c, d)
+                            snackbarHostState.showSnackbar("Resource published.")
+                            refreshPublicData()
+                        },
+                        onUpdateResource = { item, t, u, c, d, dept, lvl, term, code ->
+                            repo.updateResourceAdmin(item.id, t, u, c, d, dept, lvl, term, code, item.status)
+                            snackbarHostState.showSnackbar("Resource updated.")
+                            refreshPublicData()
+                        },
+                        onDeleteResource = { id ->
+                            scope.launch {
+                                try {
+                                    repo.deleteResource(id)
+                                    snackbarHostState.showSnackbar("Resource deleted.")
+                                    refreshPublicData()
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onCreateSyllabus = { dept, lvl, term, code, subjName, t, u ->
+                            repo.createSyllabusAdmin(dept, lvl, term, code, subjName, t, u)
+                            snackbarHostState.showSnackbar("Syllabus PDF added.")
+                            refreshPublicData()
+                        },
+                        onUpdateSyllabus = { id, dept, lvl, term, code, subjName, t, u ->
+                            repo.updateSyllabusAdmin(id, dept, lvl, term, code, subjName, t, u)
+                            snackbarHostState.showSnackbar("Syllabus PDF updated.")
+                            refreshPublicData()
+                        },
+                        onDeleteSyllabus = { id ->
+                            scope.launch {
+                                try {
+                                    repo.deleteSyllabusAdmin(id)
+                                    snackbarHostState.showSnackbar("Syllabus PDF deleted.")
+                                    refreshPublicData()
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onCreateSubject = { code, name, dept, lvl, term, practical ->
+                            repo.createSubjectAdmin(code, name, dept, lvl, term, practical)
+                            snackbarHostState.showSnackbar("Subject added.")
+                            refreshPublicData()
+                        },
+                        onUpdateSubject = { id, code, name, dept, lvl, term, practical ->
+                            repo.updateSubjectAdmin(id, code, name, dept, lvl, term, practical)
+                            snackbarHostState.showSnackbar("Subject updated.")
+                            refreshPublicData()
+                        },
+                        onDeleteSubject = { id ->
+                            scope.launch {
+                                try {
+                                    repo.deleteSubjectAdmin(id)
+                                    snackbarHostState.showSnackbar("Subject deleted.")
+                                    refreshPublicData()
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onCreateDonor = { name, bg, phone, loc, dept, batch, avail ->
+                            repo.createDonorAdmin(name, bg, phone, loc, dept, batch, avail)
+                            snackbarHostState.showSnackbar("Blood donor added.")
+                            refreshPublicData()
+                        },
+                        onUpdateDonor = { id, name, bg, phone, loc, dept, batch, avail ->
+                            repo.updateDonorAdmin(id, name, bg, phone, loc, dept, batch, avail)
+                            snackbarHostState.showSnackbar("Blood donor updated.")
+                            refreshPublicData()
+                        },
+                        onDeleteDonor = { id ->
+                            scope.launch {
+                                try {
+                                    repo.deleteDonorAdmin(id)
+                                    snackbarHostState.showSnackbar("Blood donor deleted.")
+                                    refreshPublicData()
                                 } catch (e: Exception) {
                                     snackbarHostState.showSnackbar("Failed: ${e.message}")
                                 }

@@ -89,7 +89,7 @@ export function CanvasHeader({
             <button
               type="button"
               onClick={() => onNavigate('admin')}
-              aria-label="Admin Approval"
+              aria-label="Admin Panel"
               className="lg:hidden relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-pastel-yellow text-on-pastel-yellow dark:bg-amber-950/70 dark:text-amber-200 transition-colors"
             >
               <Icon name="verified_user" className="text-[18px]" filled />

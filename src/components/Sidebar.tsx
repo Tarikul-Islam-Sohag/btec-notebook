@@ -98,7 +98,7 @@ export function Sidebar({
             >
               <span className="flex items-center gap-2.5">
                 <Icon name="verified_user" className="text-[20px]" filled={activeTab === 'admin'} />
-                <span>Admin Approval</span>
+                <span>Admin Panel</span>
               </span>
               {pendingCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-pastel-yellow text-on-pastel-yellow font-mono text-[11px] font-semibold tabular-nums">

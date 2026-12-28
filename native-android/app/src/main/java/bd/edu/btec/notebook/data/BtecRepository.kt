@@ -244,4 +244,203 @@ class BtecRepository {
     suspend fun deleteLab(id: String) {
         db.collection("labReports").document(id).delete().await()
     }
+
+    /**
+     * Admin direct publish: two-step create (pending) -> approve to comply with firestore.rules.
+     */
+    suspend fun createResourceAdmin(
+        user: FirebaseUser,
+        subject: Subject,
+        title: String,
+        url: String,
+        category: String,
+        description: String,
+    ) {
+        val displayName = user.displayName?.takeIf { it.isNotBlank() }?.take(120) ?: "BTEC Student"
+        val docData = hashMapOf<String, Any>(
+            "title" to title.trim().take(200),
+            "description" to description.trim().take(600),
+            "platform" to detectPlatform(url),
+            "url" to url.trim().take(1000),
+            "category" to category,
+            "department" to subject.department,
+            "level" to subject.level,
+            "term" to subject.term,
+            "subjectCode" to subject.code,
+            "status" to "pending",
+            "submittedBy" to displayName,
+            "ownerId" to user.uid,
+            "uploadDate" to nowIsoUtc(),
+        )
+        val ref = db.collection("resources").add(docData).await()
+        ref.update("status", "approved").await()
+    }
+
+    suspend fun updateResourceAdmin(
+        id: String,
+        title: String,
+        url: String,
+        category: String,
+        description: String,
+        department: String,
+        level: Int,
+        term: Int,
+        subjectCode: String,
+        status: String,
+    ) {
+        val updates = hashMapOf<String, Any>(
+            "title" to title.trim().take(200),
+            "description" to description.trim().take(600),
+            "platform" to detectPlatform(url),
+            "url" to url.trim().take(1000),
+            "category" to category,
+            "department" to department,
+            "level" to level,
+            "term" to term,
+            "subjectCode" to subjectCode.trim().take(20),
+            "status" to status,
+        )
+        db.collection("resources").document(id).update(updates).await()
+    }
+
+    suspend fun createSyllabusAdmin(
+        department: String,
+        level: Int,
+        term: Int,
+        subjectCode: String,
+        subjectName: String,
+        title: String,
+        url: String,
+    ) {
+        val docData = hashMapOf<String, Any>(
+            "department" to department,
+            "level" to level,
+            "term" to term,
+            "subjectCode" to subjectCode.trim().take(20),
+            "subjectName" to subjectName.trim().take(200),
+            "title" to title.trim().take(200),
+            "platform" to detectPlatform(url),
+            "url" to url.trim().take(1000),
+            "updatedDate" to nowIsoUtc(),
+        )
+        db.collection("syllabus").add(docData).await()
+    }
+
+    suspend fun updateSyllabusAdmin(
+        id: String,
+        department: String,
+        level: Int,
+        term: Int,
+        subjectCode: String,
+        subjectName: String,
+        title: String,
+        url: String,
+    ) {
+        val updates = hashMapOf<String, Any>(
+            "department" to department,
+            "level" to level,
+            "term" to term,
+            "subjectCode" to subjectCode.trim().take(20),
+            "subjectName" to subjectName.trim().take(200),
+            "title" to title.trim().take(200),
+            "platform" to detectPlatform(url),
+            "url" to url.trim().take(1000),
+            "updatedDate" to nowIsoUtc(),
+        )
+        db.collection("syllabus").document(id).update(updates).await()
+    }
+
+    suspend fun deleteSyllabusAdmin(id: String) {
+        db.collection("syllabus").document(id).delete().await()
+    }
+
+    suspend fun createSubjectAdmin(
+        code: String,
+        name: String,
+        department: String,
+        level: Int,
+        term: Int,
+        isPractical: Boolean,
+    ) {
+        val docData = hashMapOf<String, Any>(
+            "code" to code.trim().take(20),
+            "name" to name.trim().take(200),
+            "department" to department,
+            "level" to level,
+            "term" to term,
+            "isPractical" to isPractical,
+        )
+        db.collection("subjects").add(docData).await()
+    }
+
+    suspend fun updateSubjectAdmin(
+        id: String,
+        code: String,
+        name: String,
+        department: String,
+        level: Int,
+        term: Int,
+        isPractical: Boolean,
+    ) {
+        val updates = hashMapOf<String, Any>(
+            "code" to code.trim().take(20),
+            "name" to name.trim().take(200),
+            "department" to department,
+            "level" to level,
+            "term" to term,
+            "isPractical" to isPractical,
+        )
+        db.collection("subjects").document(id).update(updates).await()
+    }
+
+    suspend fun deleteSubjectAdmin(id: String) {
+        db.collection("subjects").document(id).delete().await()
+    }
+
+    suspend fun createDonorAdmin(
+        name: String,
+        bloodGroup: String,
+        contactNumber: String,
+        location: String,
+        department: String,
+        batch: Int,
+        available: Boolean,
+    ) {
+        val docData = hashMapOf<String, Any>(
+            "name" to name.trim().take(120),
+            "bloodGroup" to bloodGroup,
+            "contactNumber" to contactNumber.trim().take(30),
+            "location" to location.trim().take(120),
+            "department" to department,
+            "batch" to batch.coerceIn(12, 17),
+            "available" to available,
+        )
+        db.collection("bloodDonors").add(docData).await()
+    }
+
+    suspend fun updateDonorAdmin(
+        id: String,
+        name: String,
+        bloodGroup: String,
+        contactNumber: String,
+        location: String,
+        department: String,
+        batch: Int,
+        available: Boolean,
+    ) {
+        val updates = hashMapOf<String, Any>(
+            "name" to name.trim().take(120),
+            "bloodGroup" to bloodGroup,
+            "contactNumber" to contactNumber.trim().take(30),
+            "location" to location.trim().take(120),
+            "department" to department,
+            "batch" to batch.coerceIn(12, 17),
+            "available" to available,
+        )
+        db.collection("bloodDonors").document(id).update(updates).await()
+    }
+
+    suspend fun deleteDonorAdmin(id: String) {
+        db.collection("bloodDonors").document(id).delete().await()
+    }
 }

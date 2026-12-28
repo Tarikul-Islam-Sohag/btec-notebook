@@ -45,14 +45,14 @@
 
 ### A. Native Android App (`/home/antigravity/native-android/`)
 100% standalone **Kotlin + Jetpack Compose** (Material Design 3, Pure Black `#000000` AMOLED Dark Mode, zero Chrome/browser/WebView dependency):
-- `native-android/app/build.gradle.kts` — `versionCode = 15`, `versionName = "2.9.0"`, `minSdk = 24`, `targetSdk = 35`, signs with `../android-app/keystore.properties` (`../android-app/btec-release.jks`).
+- `native-android/app/build.gradle.kts` — `versionCode = 17`, `versionName = "2.11.0"`, `minSdk = 24`, `targetSdk = 35`, signs with `../android-app/keystore.properties` (`../android-app/btec-release.jks`).
 - `native-android/app/src/main/java/bd/edu/btec/notebook/MainActivity.kt` — Edge-to-edge system bars, native Google Sign-In (`play-services-auth:21.3.0`), `SharedPreferences` for `last_dept`/`last_level`/`last_term` and `recently_viewed_json`, `BackHandler` stack (`PdfViewerScreen` -> `SubjectDetailScreen` -> Tabs), in-app update check.
 - `native-android/app/src/main/java/bd/edu/btec/notebook/data/Models.kt` — `AppTab` (`HOME`, `NOTES`, `BLOOD`, `SYLLABUS`, `ADMIN`), `RecentlyViewedItem`, `Department`, `Subject`, `ResourceItem`, `SyllabusItem`, `BloodDonor`.
 - `native-android/app/src/main/java/bd/edu/btec/notebook/data/BtecRepository.kt` — Firestore `btec-notebook-db` queries & mutations.
 - `native-android/app/src/main/java/bd/edu/btec/notebook/data/AppUpdater.kt` — Checks `/download/version.json`, downloads APK with progress bar, installs via `FileProvider`.
 - `native-android/app/src/main/java/bd/edu/btec/notebook/ui/theme/Theme.kt` — Light mode + True AMOLED Pure Black (`#000000`) Dark Mode.
 - `native-android/app/src/main/java/bd/edu/btec/notebook/ui/Components.kt` — `BtecTopHeader`, `BtecBottomNav`, `PastelResourceCard`, `DashedAddFileCard`, `FilterPill`, `AddResourceSheet`.
-- `native-android/app/src/main/java/bd/edu/btec/notebook/ui/Screens.kt` — `HomeScreen` (Dept cards + Syllabus/Blood tiles + Recently Viewed), `NotesScreen` (zero-scroll segmented selectors, single-column subject list sorted files-first), `SubjectDetailScreen`, `BloodScreen`, `SyllabusScreen` (4 Level cards with Term I & Term II PDF buttons), `AdminApprovalScreen`.
+- `native-android/app/src/main/java/bd/edu/btec/notebook/ui/AdminPanelScreen.kt` — Full Admin Panel (`Overview`, `Pending` queue, `Resources` CRUD, `Syllabus` CRUD, `Subjects` CRUD, `Donors` CRUD). Uses two-step create (`pending` -> `approved`) for direct resource publishing to satisfy `firestore.rules`.
 - `native-android/app/src/main/java/bd/edu/btec/notebook/ui/PdfViewerScreen.kt` — Built-in `PdfRenderer` viewer with two-finger pinch-to-zoom (`1x–4x`), double-tap zoom (`1x <-> 2x`), automatic last-read-page resume (`btec_pdf_progress` prefs), and external Drive fallback.
 
 ### B. Web App & Express Server (`/home/antigravity/`)

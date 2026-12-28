@@ -11,7 +11,7 @@ enum class AppTab(val label: String) {
     SAVED("Saved"),
     BLOOD("Blood"),
     SYLLABUS("Syllabus"),
-    ADMIN("Admin Approval"),
+    ADMIN("Admin Panel"),
 }
 
 data class RecentlyViewedItem(
