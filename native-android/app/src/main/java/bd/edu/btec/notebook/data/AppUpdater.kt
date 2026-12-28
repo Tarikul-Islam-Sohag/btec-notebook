@@ -23,10 +23,16 @@ data class AppUpdateInfo(
 )
 
 object AppUpdater {
-    private const val VERSION_URL =
-        "https://btec-notebook-844426524507.asia-east1.run.app/download/version.json"
+    // Check GitHub first (updatable from anywhere without Starter Tier Cloud Run),
+    // with Cloud Run as a fallback. The highest versionCode > installed wins.
+    private val VERSION_URLS = listOf(
+        "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/version.json",
+        "https://btec-notebook-844426524507.asia-east1.run.app/download/version.json",
+    )
 
     private val ALLOWED_APK_PREFIXES = listOf(
+        "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/",
+        "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/",
         "https://btec-notebook-844426524507.asia-east1.run.app/",
         "https://btec-notebook-x6ssdrkqla-de.a.run.app/",
     )
@@ -55,16 +61,16 @@ object AppUpdater {
         return File(dir, UPDATE_APK_NAME)
     }
 
-    suspend fun checkForUpdate(context: Context): AppUpdateInfo? = withContext(Dispatchers.IO) {
-        try {
-            val conn = (URL(VERSION_URL).openConnection() as HttpURLConnection).apply {
+    private fun fetchUpdateFromUrl(urlString: String, currentCode: Long): AppUpdateInfo? {
+        return try {
+            val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000
                 readTimeout = 8000
                 useCaches = false
                 setRequestProperty("Cache-Control", "no-cache")
             }
             try {
-                if (conn.responseCode !in 200..299) return@withContext null
+                if (conn.responseCode !in 200..299) return null
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
                 val json = JSONObject(body)
                 val remoteCode = json.optLong("versionCode", 0L)
@@ -73,16 +79,9 @@ object AppUpdater {
                 val changelog = json.optString("changelog", "Bug fixes and improvements.")
                 val mandatory = json.optBoolean("mandatory", false)
 
-                val currentCode = getCurrentVersionCode(context)
-                if (remoteCode <= currentCode) {
-                    // Clean up stale cached APK after successful update
-                    val cached = File(File(context.cacheDir, UPDATE_DIR), UPDATE_APK_NAME)
-                    if (cached.exists()) cached.delete()
-                    return@withContext null
-                }
-
+                if (remoteCode <= currentCode) return null
                 if (remoteName.isBlank() || ALLOWED_APK_PREFIXES.none { apkUrl.startsWith(it) }) {
-                    return@withContext null
+                    return null
                 }
 
                 AppUpdateInfo(
@@ -98,6 +97,23 @@ object AppUpdater {
         } catch (_: Exception) {
             null
         }
+    }
+
+    suspend fun checkForUpdate(context: Context): AppUpdateInfo? = withContext(Dispatchers.IO) {
+        val currentCode = getCurrentVersionCode(context)
+        var best: AppUpdateInfo? = null
+        for (feedUrl in VERSION_URLS) {
+            val candidate = fetchUpdateFromUrl(feedUrl, currentCode)
+            if (candidate != null && (best == null || candidate.versionCode > best.versionCode)) {
+                best = candidate
+            }
+        }
+        if (best == null) {
+            // Clean up stale cached APK after successful update
+            val cached = File(File(context.cacheDir, UPDATE_DIR), UPDATE_APK_NAME)
+            if (cached.exists()) cached.delete()
+        }
+        best
     }
 
     suspend fun downloadApk(
