@@ -1,7 +1,9 @@
 {
   "versionCode": 19,
   "versionName": "2.13.0",
-  "apkUrl": "https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk",
-  "changelog": "Major stability update: fixed PDF reader vertical-mode resume hang, annotation overwrite bug, and OutOfMemoryError crashes; fixed URL validation, auth listener leaks, and added interactive subject selector in Admin Panel.",
+  "desktopVersion": "2.13.0",
+  "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
+  "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest",
+  "changelog": "Major stability update: fixed PDF reader vertical-mode resume hang, annotation overwrite bug, and OutOfMemoryError crashes; added interactive subject selector in Admin Panel; universal GitHub in-app updater; new Windows PC .exe app with blue logo.",
   "mandatory": false
 }
