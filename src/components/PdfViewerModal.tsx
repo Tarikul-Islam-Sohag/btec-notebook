@@ -227,9 +227,6 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         if (startPage > 1) {
           setResumedToast(`Resumed from page ${startPage}`);
           window.setTimeout(() => setResumedToast(null), 2600);
-          window.setTimeout(() => {
-            pageRefs.current.get(startPage)?.scrollIntoView({ behavior: 'auto', block: 'start' });
-          }, 180);
         }
 
         // Load PDF Table of Contents / Outline
@@ -265,6 +262,11 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         }
 
         setLoading(false);
+        if (startPage > 1) {
+          window.setTimeout(() => {
+            pageRefs.current.get(startPage)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+          }, 120);
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -279,10 +281,10 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     };
   }, [embedUrl, pageKey]);
 
-  // Persist state
+  // Persist state only after loading completes so page 1 never overwrites saved page
   useEffect(() => {
-    if (numPages > 0) writeJson(pageKey, currentPage);
-  }, [currentPage, numPages, pageKey]);
+    if (!loading && numPages > 0) writeJson(pageKey, currentPage);
+  }, [currentPage, numPages, loading, pageKey]);
 
   useEffect(() => {
     writeJson(bookmarkKey, bookmarks);

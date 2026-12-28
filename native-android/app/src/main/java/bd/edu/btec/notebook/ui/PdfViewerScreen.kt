@@ -607,10 +607,21 @@ fun PdfViewerScreen(
     }
     var searchHitIndex by remember(searchQuery) { mutableIntStateOf(0) }
 
+    var hasRestoredProgress by remember(progressKey) { mutableStateOf(false) }
+    var pendingRestorePage by remember(progressKey) { mutableIntStateOf(0) }
+    var pendingRestoreOffset by remember(progressKey) { mutableIntStateOf(0) }
+
     LaunchedEffect(target) {
         loading = true
+        hasRestoredProgress = false
         downloadProgress = 0f
         errorMsg = null
+
+        val savedPage = progressPrefs.getInt("${progressKey}_page", 0)
+        val savedOffset = progressPrefs.getInt("${progressKey}_offset", 0)
+        pendingRestorePage = savedPage
+        pendingRestoreOffset = savedOffset
+
         val directUrl = resolveDirectPdfUrl(target)
         if (directUrl == null) {
             errorMsg = "In-app preview is available for PDF links. Tap below to open externally."
@@ -619,25 +630,45 @@ fun PdfViewerScreen(
         }
         try {
             val file = downloadPdfToCache(context, directUrl) { p -> downloadProgress = p }
+            val (descriptor, pdfRenderer) = withContext(Dispatchers.IO) {
+                val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                try {
+                    fd to PdfRenderer(fd)
+                } catch (e: Exception) {
+                    try { fd.close() } catch (_: Exception) {}
+                    // Cached file might be corrupted — remove and rethrow so user can retry cleanly
+                    file.delete()
+                    throw e
+                }
+            }
             cachedFile = file
-            val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-            val pdfRenderer = PdfRenderer(descriptor)
             pfd = descriptor
             renderer = pdfRenderer
             pageCount = pdfRenderer.pageCount
-
-            val savedPage = progressPrefs.getInt("${progressKey}_page", 0)
-            val savedOffset = progressPrefs.getInt("${progressKey}_offset", 0)
-            if (savedPage in 0 until pdfRenderer.pageCount && (savedPage > 0 || savedOffset > 0)) {
-                listState.scrollToItem(savedPage, savedOffset)
-                pagerState.scrollToPage(savedPage)
-                toastMsg = "Resumed from page ${savedPage + 1}"
-            }
         } catch (e: Exception) {
             errorMsg = e.message ?: "Unable to open this PDF inside the app."
         } finally {
             loading = false
         }
+    }
+
+    // Restore exact last read page ONLY after LazyColumn / HorizontalPager is actually composed
+    LaunchedEffect(loading, pageCount, progressKey) {
+        if (loading || pageCount <= 0 || hasRestoredProgress) return@LaunchedEffect
+        val targetIdx = pendingRestorePage.coerceIn(0, pageCount - 1)
+        val targetOff = pendingRestoreOffset.coerceAtLeast(0)
+        if (targetIdx > 0 || targetOff > 0) {
+            // Wait one frame so LazyColumn/Pager has measured items
+            withFrameNanos { }
+            try {
+                listState.scrollToItem(targetIdx, targetOff)
+                pagerState.scrollToPage(targetIdx)
+                toastMsg = "Resumed from page ${targetIdx + 1}"
+            } catch (_: Exception) {
+                try { listState.scrollToItem(targetIdx, 0) } catch (_: Exception) {}
+            }
+        }
+        hasRestoredProgress = true
     }
 
     LaunchedEffect(toastMsg) {
@@ -647,8 +678,9 @@ fun PdfViewerScreen(
         }
     }
 
-    LaunchedEffect(listState, pagerState, viewMode, pageCount, progressKey) {
-        if (pageCount <= 0) return@LaunchedEffect
+    // Only persist reading position AFTER restore finishes so initial (0,0) never wipes saved page
+    LaunchedEffect(listState, pagerState, viewMode, pageCount, progressKey, hasRestoredProgress) {
+        if (pageCount <= 0 || !hasRestoredProgress) return@LaunchedEffect
         if (viewMode == PdfViewMode.VERTICAL) {
             snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
                 .distinctUntilChanged()
@@ -662,9 +694,11 @@ fun PdfViewerScreen(
 
     DisposableEffect(target) {
         onDispose {
-            val idx = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemIndex else pagerState.currentPage
-            val off = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemScrollOffset else 0
-            saveProgress(idx, off)
+            if (hasRestoredProgress && pageCount > 0) {
+                val idx = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemIndex else pagerState.currentPage
+                val off = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemScrollOffset else 0
+                saveProgress(idx, off)
+            }
             try { renderer?.close() } catch (_: Exception) {}
             try { pfd?.close() } catch (_: Exception) {}
         }

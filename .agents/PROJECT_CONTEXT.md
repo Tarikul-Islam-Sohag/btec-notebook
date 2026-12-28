@@ -3,7 +3,7 @@
 **Last Updated:** 2026-12-28  
 **Institution:** Barishal Textile Engineering College (BTEC), affiliated with BUTEX  
 **Live Web App:** https://btec-notebook-844426524507.asia-east1.run.app  
-**Direct Android APK (`v2.9.0`, `versionCode: 15`):** https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk  
+**Direct Android APK (`v2.10.0`, `versionCode: 16`):** https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk  
 **In-App Update Feed:** https://btec-notebook-844426524507.asia-east1.run.app/download/version.json  
 
 ---
