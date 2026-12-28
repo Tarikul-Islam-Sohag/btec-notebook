@@ -226,7 +226,7 @@ export default function App() {
       if (
         !adminAllowed &&
         currentUser.emailVerified &&
-        currentUser.email === 'assistancegfx@gmail.com'
+        ['assistancegfx@gmail.com', 'darktarikul@gmail.com'].includes(currentUser.email ?? '')
       ) {
         adminAllowed = true;
       }

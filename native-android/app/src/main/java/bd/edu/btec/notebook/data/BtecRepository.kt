@@ -136,7 +136,7 @@ class BtecRepository {
             }
         } catch (_: Exception) {
         }
-        return user.isEmailVerified && user.email == "assistancegfx@gmail.com"
+        return user.isEmailVerified && user.email in listOf("assistancegfx@gmail.com", "darktarikul@gmail.com")
     }
 
     fun listenPendingResources(
