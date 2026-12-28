@@ -3,7 +3,7 @@
 **Last Updated:** 2026-12-28  
 **Institution:** Barishal Textile Engineering College (BTEC), affiliated with BUTEX  
 **Live Web App:** https://btec-notebook-844426524507.asia-east1.run.app  
-**Direct Android APK (`v2.5.0`, `versionCode: 11`):** https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk  
+**Direct Android APK (`v2.9.0`, `versionCode: 15`):** https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk  
 **In-App Update Feed:** https://btec-notebook-844426524507.asia-east1.run.app/download/version.json  
 
 ---
@@ -22,7 +22,7 @@
 
 ## 2. Backend & Firebase / GCP Configuration
 - **GCP Project:** `funky-listener-63zd3` (Starter Tier, region `asia-east1`, account `assistancegfx@gmail.com`)
-- **Cloud Run Service:** `btec-notebook` (latest revision `btec-notebook-00014-fkz`)
+- **Cloud Run Service:** `btec-notebook` (latest revision `btec-notebook-00018-rcz`)
 - **Named Firestore Enterprise DB:** `btec-notebook-db` (IMPORTANT: both Web and Android MUST target `"btec-notebook-db"`, NOT `(default)`).
 - **Firebase Web App:** `1:844426524507:web:1c6ad55390bb6aa0038c7e` (config in `firebase-applet-config.json`).
 - **Firebase Android App:** `1:844426524507:android:6ec30f5fa93631b5038c7e` (`package: bd.edu.btec.notebook`, config in `native-android/app/google-services.json`).
@@ -45,7 +45,7 @@
 
 ### A. Native Android App (`/home/antigravity/native-android/`)
 100% standalone **Kotlin + Jetpack Compose** (Material Design 3, Pure Black `#000000` AMOLED Dark Mode, zero Chrome/browser/WebView dependency):
-- `native-android/app/build.gradle.kts` — `versionCode = 11`, `versionName = "2.5.0"`, `minSdk = 24`, `targetSdk = 35`, signs with `../android-app/keystore.properties` (`../android-app/btec-release.jks`).
+- `native-android/app/build.gradle.kts` — `versionCode = 15`, `versionName = "2.9.0"`, `minSdk = 24`, `targetSdk = 35`, signs with `../android-app/keystore.properties` (`../android-app/btec-release.jks`).
 - `native-android/app/src/main/java/bd/edu/btec/notebook/MainActivity.kt` — Edge-to-edge system bars, native Google Sign-In (`play-services-auth:21.3.0`), `SharedPreferences` for `last_dept`/`last_level`/`last_term` and `recently_viewed_json`, `BackHandler` stack (`PdfViewerScreen` -> `SubjectDetailScreen` -> Tabs), in-app update check.
 - `native-android/app/src/main/java/bd/edu/btec/notebook/data/Models.kt` — `AppTab` (`HOME`, `NOTES`, `BLOOD`, `SYLLABUS`, `ADMIN`), `RecentlyViewedItem`, `Department`, `Subject`, `ResourceItem`, `SyllabusItem`, `BloodDonor`.
 - `native-android/app/src/main/java/bd/edu/btec/notebook/data/BtecRepository.kt` — Firestore `btec-notebook-db` queries & mutations.
