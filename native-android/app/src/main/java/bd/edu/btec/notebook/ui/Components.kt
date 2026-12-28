@@ -703,7 +703,7 @@ fun AddResourceSheet(
                         errorMsg = "Please select a subject."
                         return@Button
                     }
-                    if (detectPlatform(url) == null) {
+                    if (!isValidResourceUrl(url)) {
                         errorMsg = "Enter a valid https:// Google Drive or Telegram URL."
                         return@Button
                     }

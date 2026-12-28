@@ -192,6 +192,8 @@ export default function App() {
   useEffect(() => {
     let unsubPendingRes: Unsubscribe | null = null;
     let unsubPendingLabs: Unsubscribe | null = null;
+    let disposed = false;
+    let authSeq = 0;
 
     const clearAdminListeners = () => {
       unsubPendingRes?.();
@@ -203,6 +205,7 @@ export default function App() {
     };
 
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
+      const seq = ++authSeq;
       setUser(currentUser);
       clearAdminListeners();
       setIsAdmin(false);
@@ -222,6 +225,8 @@ export default function App() {
       } catch {
         adminAllowed = false;
       }
+
+      if (disposed || seq !== authSeq) return;
 
       if (
         !adminAllowed &&
@@ -244,7 +249,10 @@ export default function App() {
             snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceItem, 'id'>) }))
           );
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'resources')
+        (err) => {
+          console.error('Pending resources listener error:', err);
+          showToast('error', 'Could not sync pending resources.');
+        }
       );
 
       unsubPendingLabs = onSnapshot(
@@ -254,15 +262,20 @@ export default function App() {
             snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LabReportItem, 'id'>) }))
           );
         },
-        (err) => handleFirestoreError(err, OperationType.LIST, 'labReports')
+        (err) => {
+          console.error('Pending lab reports listener error:', err);
+          showToast('error', 'Could not sync pending lab reports.');
+        }
       );
     });
 
     return () => {
+      disposed = true;
+      authSeq++;
       unsubAuth();
       clearAdminListeners();
     };
-  }, []);
+  }, [showToast]);
 
   async function handleSignIn(): Promise<boolean> {
     setSigningIn(true);
@@ -365,17 +378,19 @@ export default function App() {
       showToast('success', 'Resource approved and published.');
       await loadPublicData();
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `resources/${id}`);
+      console.error('Approve resource failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to approve resource.');
     }
   }
 
   async function handleDeleteResource(id: string) {
     try {
       await deleteDoc(doc(db, 'resources', id));
-      showToast('success', 'Submission rejected and removed.');
+      showToast('success', 'Resource removed.');
       await loadPublicData();
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `resources/${id}`);
+      console.error('Delete resource failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to delete resource.');
     }
   }
 
@@ -385,17 +400,19 @@ export default function App() {
       showToast('success', 'Lab report approved and published.');
       await loadPublicData();
     } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `labReports/${id}`);
+      console.error('Approve lab failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to approve lab report.');
     }
   }
 
   async function handleDeleteLab(id: string) {
     try {
       await deleteDoc(doc(db, 'labReports', id));
-      showToast('success', 'Lab report rejected and removed.');
+      showToast('success', 'Lab report removed.');
       await loadPublicData();
     } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `labReports/${id}`);
+      console.error('Delete lab failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to delete lab report.');
     }
   }
 
@@ -420,7 +437,7 @@ export default function App() {
       term: payload.subject.term,
       subjectCode: payload.subject.code,
       status: 'pending' as const,
-      submittedBy: (activeUser.displayName || 'BTEC Student').slice(0, 120),
+      submittedBy: activeUser.displayName || 'BTEC Student',
       ownerId: activeUser.uid,
       uploadDate: new Date().toISOString(),
     };
@@ -486,9 +503,14 @@ export default function App() {
   }
 
   async function handleDeleteSyllabusAdmin(id: string) {
-    await deleteDoc(doc(db, 'syllabus', id));
-    showToast('success', 'Syllabus PDF deleted.');
-    await loadPublicData();
+    try {
+      await deleteDoc(doc(db, 'syllabus', id));
+      showToast('success', 'Syllabus PDF deleted.');
+      await loadPublicData();
+    } catch (err) {
+      console.error('Delete syllabus failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to delete syllabus.');
+    }
   }
 
   async function handleCreateSubjectAdmin(payload: Omit<Subject, 'id'>) {
@@ -504,9 +526,14 @@ export default function App() {
   }
 
   async function handleDeleteSubjectAdmin(id: string) {
-    await deleteDoc(doc(db, 'subjects', id));
-    showToast('success', 'Subject deleted.');
-    await loadPublicData();
+    try {
+      await deleteDoc(doc(db, 'subjects', id));
+      showToast('success', 'Subject deleted.');
+      await loadPublicData();
+    } catch (err) {
+      console.error('Delete subject failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to delete subject.');
+    }
   }
 
   async function handleCreateDonorAdmin(payload: Omit<BloodDonor, 'id'>) {
@@ -522,9 +549,14 @@ export default function App() {
   }
 
   async function handleDeleteDonorAdmin(id: string) {
-    await deleteDoc(doc(db, 'bloodDonors', id));
-    showToast('success', 'Blood donor deleted.');
-    await loadPublicData();
+    try {
+      await deleteDoc(doc(db, 'bloodDonors', id));
+      showToast('success', 'Blood donor deleted.');
+      await loadPublicData();
+    } catch (err) {
+      console.error('Delete donor failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to delete donor.');
+    }
   }
 
   const totalPending = pendingResources.length + pendingLabs.length;

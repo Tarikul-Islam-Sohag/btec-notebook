@@ -87,10 +87,12 @@ export function NotesPage({
       const matchCat = activeCategory === 'All' || r.category === activeCategory;
       const matchQ =
         !trimmed ||
-        `${r.title} ${r.category} ${r.description}`.toLowerCase().includes(trimmed);
+        `${r.title} ${r.subjectCode} ${openedSubject?.name || ''} ${r.category} ${r.description || ''}`
+          .toLowerCase()
+          .includes(trimmed);
       return matchCat && matchQ;
     });
-  }, [subjectResources, activeCategory, trimmed]);
+  }, [subjectResources, activeCategory, trimmed, openedSubject]);
 
   // Dedicated full-page Subject Detail View
   if (openedSubject) {

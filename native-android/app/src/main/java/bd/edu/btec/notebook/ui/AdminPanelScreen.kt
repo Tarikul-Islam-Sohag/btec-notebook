@@ -668,7 +668,19 @@ private fun AdminResourceDialog(
     val matchingSubjects = remember(subjects, dept, level, term) {
         subjects.filter { it.department == dept && it.level == level && it.term == term }.sortedBy { it.code }
     }
-    val activeSubject = matchingSubjects.firstOrNull { it.code == selectedCode } ?: matchingSubjects.firstOrNull()
+    val activeSubject = matchingSubjects.firstOrNull { it.code == selectedCode }
+        ?: if (editing != null && selectedCode == editing.subjectCode) {
+            Subject(
+                id = "",
+                code = editing.subjectCode,
+                name = "${editing.subjectCode} (current)",
+                department = dept,
+                level = level,
+                term = term,
+            )
+        } else {
+            matchingSubjects.firstOrNull()
+        }
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -676,6 +688,17 @@ private fun AdminResourceDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DeptLevelTermSelector(dept, { dept = it; selectedCode = "" }, level, { level = it; selectedCode = "" }, term, { term = it; selectedCode = "" })
+                if (matchingSubjects.isNotEmpty()) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        matchingSubjects.forEach { subj ->
+                            FilterChip(
+                                selected = activeSubject?.code == subj.code,
+                                onClick = { selectedCode = subj.code },
+                                label = { Text(subj.code, fontSize = 10.sp) },
+                            )
+                        }
+                    }
+                }
                 if (activeSubject != null) {
                     Text("Subject: ${activeSubject.code} — ${activeSubject.name}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                 }

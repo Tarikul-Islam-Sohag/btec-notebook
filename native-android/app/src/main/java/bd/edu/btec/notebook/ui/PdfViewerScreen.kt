@@ -652,23 +652,30 @@ fun PdfViewerScreen(
         }
     }
 
-    // Restore exact last read page ONLY after LazyColumn / HorizontalPager is actually composed
+    // Restore exact last read page ONLY for the active viewMode so pagerState never hangs in VERTICAL mode
     LaunchedEffect(loading, pageCount, progressKey) {
         if (loading || pageCount <= 0 || hasRestoredProgress) return@LaunchedEffect
         val targetIdx = pendingRestorePage.coerceIn(0, pageCount - 1)
         val targetOff = pendingRestoreOffset.coerceAtLeast(0)
-        if (targetIdx > 0 || targetOff > 0) {
-            // Wait one frame so LazyColumn/Pager has measured items
-            withFrameNanos { }
-            try {
-                listState.scrollToItem(targetIdx, targetOff)
-                pagerState.scrollToPage(targetIdx)
-                toastMsg = "Resumed from page ${targetIdx + 1}"
-            } catch (_: Exception) {
-                try { listState.scrollToItem(targetIdx, 0) } catch (_: Exception) {}
+        try {
+            if (targetIdx > 0 || targetOff > 0) {
+                withFrameNanos { }
+                try {
+                    if (viewMode == PdfViewMode.VERTICAL) {
+                        listState.scrollToItem(targetIdx, targetOff)
+                    } else {
+                        pagerState.scrollToPage(targetIdx)
+                    }
+                    toastMsg = "Resumed from page ${targetIdx + 1}"
+                } catch (_: Exception) {
+                    if (viewMode == PdfViewMode.VERTICAL) {
+                        try { listState.scrollToItem(targetIdx, 0) } catch (_: Exception) {}
+                    }
+                }
             }
+        } finally {
+            hasRestoredProgress = true
         }
-        hasRestoredProgress = true
     }
 
     LaunchedEffect(toastMsg) {
@@ -1766,6 +1773,7 @@ private fun PdfPageItem(
     var bitmap by remember(renderer, pageIndex) { mutableStateOf<Bitmap?>(null) }
     var draftStart by remember { mutableStateOf<Offset?>(null) }
     var draftEnd by remember { mutableStateOf<Offset?>(null) }
+    val latestOnAddAnnotation by rememberUpdatedState(onAddAnnotation)
 
     LaunchedEffect(renderer, pageIndex) {
         val rendered = withContext(Dispatchers.IO) {
@@ -1773,16 +1781,28 @@ private fun PdfPageItem(
                 try {
                     val page = renderer.openPage(pageIndex)
                     try {
-                        val scale = 2.5f
-                        val w = (page.width * scale).toInt().coerceIn(500, 2200)
-                        val h = (page.height * scale).toInt().coerceIn(500, 3100)
-                        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        val maxDim = 2048f
+                        val desiredScale = 2.0f
+                        val fitScale = minOf(
+                            desiredScale,
+                            maxDim / page.width.coerceAtLeast(1),
+                            maxDim / page.height.coerceAtLeast(1),
+                        ).coerceAtLeast(0.5f)
+                        val w = (page.width * fitScale).toInt().coerceAtLeast(256)
+                        val h = (page.height * fitScale).toInt().coerceAtLeast(256)
+                        val bmp = try {
+                            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        } catch (_: OutOfMemoryError) {
+                            Bitmap.createBitmap((w / 2).coerceAtLeast(128), (h / 2).coerceAtLeast(128), Bitmap.Config.RGB_565)
+                        }
                         bmp.eraseColor(AndroidColor.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         bmp
                     } finally {
                         page.close()
                     }
+                } catch (_: OutOfMemoryError) {
+                    null
                 } catch (_: Exception) {
                     null
                 }
@@ -1840,9 +1860,9 @@ private fun PdfPageItem(
                                             draftStart = null
                                             draftEnd = null
                                             if (s != null && e != null && hypot(e.x - s.x, e.y - s.y) > 0.02f) {
-                                                onAddAnnotation(
+                                                latestOnAddAnnotation(
                                                     PdfStrokeAnnotation(
-                                                        id = "${System.currentTimeMillis()}-${annotations.size}",
+                                                        id = "${System.nanoTime()}",
                                                         page = pageIndex + 1,
                                                         tool = annotTool,
                                                         colorHex = annotColorHex,

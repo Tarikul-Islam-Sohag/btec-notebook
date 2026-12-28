@@ -210,6 +210,8 @@ export function AdminPage({
     setBusyId(id);
     try {
       await fn();
+    } catch (err) {
+      console.error('Admin action failed:', err);
     } finally {
       setBusyId(null);
     }
@@ -971,11 +973,24 @@ function AdminResourceModal({
     [subjects, dept, level, term]
   );
 
+  const hasExactMatch = useMemo(
+    () => Boolean(subjectCode && filteredSubjects.some((s) => s.code === subjectCode)),
+    [filteredSubjects, subjectCode]
+  );
+
   const selectedSubject = useMemo(() => {
-    return (
-      filteredSubjects.find((s) => s.code === subjectCode) ?? filteredSubjects[0] ?? null
-    );
-  }, [filteredSubjects, subjectCode]);
+    if (subjectCode) {
+      const exact = filteredSubjects.find((s) => s.code === subjectCode);
+      if (exact) return exact;
+      if (editing && subjectCode === editing.subjectCode) return null;
+    }
+    return filteredSubjects[0] ?? null;
+  }, [filteredSubjects, subjectCode, editing]);
+
+  const effectiveSubjectCode =
+    subjectCode && (hasExactMatch || (editing && subjectCode === editing.subjectCode))
+      ? subjectCode
+      : selectedSubject?.code ?? '';
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -989,6 +1004,9 @@ function AdminResourceModal({
     if (!editing && !selectedSubject) {
       return setError('Select a valid subject.');
     }
+    if (editing && !effectiveSubjectCode) {
+      return setError('Select a valid subject for this semester.');
+    }
     setBusy(true);
     try {
       if (editing) {
@@ -1000,7 +1018,7 @@ function AdminResourceModal({
           department: dept,
           level,
           term,
-          subjectCode: selectedSubject?.code || subjectCode || editing.subjectCode,
+          subjectCode: effectiveSubjectCode,
           status: editing.status,
         });
       } else {
@@ -1036,10 +1054,16 @@ function AdminResourceModal({
           </select>
         </div>
         <select
-          value={selectedSubject?.code ?? subjectCode}
+          value={effectiveSubjectCode}
           onChange={(e) => setSubjectCode(e.target.value)}
           className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3 py-2 text-xs font-semibold"
         >
+          {editing && editing.subjectCode && !filteredSubjects.some((s) => s.code === editing.subjectCode) && (
+            <option value={editing.subjectCode}>{editing.subjectCode} (current)</option>
+          )}
+          {filteredSubjects.length === 0 && !editing && (
+            <option value="">No subjects for this semester</option>
+          )}
           {filteredSubjects.map((s) => (
             <option key={s.id} value={s.code}>{s.code} — {s.name}</option>
           ))}

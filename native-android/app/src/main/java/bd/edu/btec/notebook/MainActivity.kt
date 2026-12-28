@@ -216,16 +216,25 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         updateInfo = AppUpdater.checkForUpdate(context)
     }
 
+    // Keep Compose user state synced with FirebaseAuth
+    DisposableEffect(repo.auth) {
+        val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { auth ->
+            user = auth.currentUser
+        }
+        repo.auth.addAuthStateListener(listener)
+        onDispose { repo.auth.removeAuthStateListener(listener) }
+    }
+
     // Native browser-free Google Sign-In via Google Play Services
     val webClientId = remember {
         val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
         if (id != 0) context.getString(id) else ""
     }
     val gso = remember(webClientId) {
-        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestIdToken(webClientId)
-            .requestEmail()
-            .build()
+        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).apply {
+            if (webClientId.isNotBlank()) requestIdToken(webClientId)
+            requestEmail()
+        }.build()
     }
     val googleSignInClient = remember(gso) { GoogleSignIn.getClient(context, gso) }
 
@@ -259,41 +268,44 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
 
     fun startGoogleSignIn() {
         googleSignInClient.signOut().addOnCompleteListener {
-            signInLauncher.launch(googleSignInClient.signInIntent)
+            try {
+                signInLauncher.launch(googleSignInClient.signInIntent)
+            } catch (_: Exception) {
+                scope.launch { snackbarHostState.showSnackbar("Google Sign-In unavailable on this device.") }
+            }
         }
     }
 
-    // Track auth state + admin role + realtime pending queues
-    DisposableEffect(user?.uid) {
-        var resReg: ListenerRegistration? = null
-        var labReg: ListenerRegistration? = null
+    // Track auth state + admin role + realtime pending queues safely with auto-cancellation
+    LaunchedEffect(user?.uid) {
         val currentUser = user
+        isAdmin = false
+        pendingResources = emptyList()
+        pendingLabs = emptyList()
         if (currentUser == null) {
-            isAdmin = false
-            pendingResources = emptyList()
-            pendingLabs = emptyList()
             if (activeTab == AppTab.ADMIN) activeTab = AppTab.HOME
-        } else {
-            scope.launch {
-                val allowed = repo.checkIsAdmin(currentUser)
-                isAdmin = allowed
-                if (!allowed) {
-                    if (activeTab == AppTab.ADMIN) activeTab = AppTab.HOME
-                    return@launch
-                }
-                resReg = repo.listenPendingResources(
-                    onData = { pendingResources = it },
-                    onError = { },
-                )
-                labReg = repo.listenPendingLabs(
-                    onData = { pendingLabs = it },
-                    onError = { },
-                )
-            }
+            return@LaunchedEffect
         }
-        onDispose {
-            resReg?.remove()
-            labReg?.remove()
+        val allowed = repo.checkIsAdmin(currentUser)
+        if (repo.auth.currentUser?.uid != currentUser.uid) return@LaunchedEffect
+        isAdmin = allowed
+        if (!allowed) {
+            if (activeTab == AppTab.ADMIN) activeTab = AppTab.HOME
+            return@LaunchedEffect
+        }
+        val resReg = repo.listenPendingResources(
+            onData = { pendingResources = it },
+            onError = { },
+        )
+        val labReg = repo.listenPendingLabs(
+            onData = { pendingLabs = it },
+            onError = { },
+        )
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            resReg.remove()
+            labReg.remove()
         }
     }
 

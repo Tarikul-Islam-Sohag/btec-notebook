@@ -225,7 +225,10 @@ service cloud.firestore {
         && request.resource.data.submittedBy == request.auth.token.get('name', 'BTEC Student');
       allow update: if isAdmin()
         && isValidResource(request.resource.data)
-        && areImmutableFieldsUnchanged(['ownerId', 'uploadDate', 'submittedBy']);
+        && (
+          !('ownerId' in resource.data)
+          || areImmutableFieldsUnchanged(['ownerId', 'uploadDate', 'submittedBy'])
+        );
       allow delete: if isAdmin();
     }
 
