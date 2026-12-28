@@ -1,7 +1,7 @@
 {
-  "versionCode": 18,
-  "versionName": "2.12.0",
+  "versionCode": 19,
+  "versionName": "2.13.0",
   "apkUrl": "https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk",
-  "changelog": "Added darktarikul@gmail.com as a verified Admin account across Firestore rules, Web app, and Native Android app.",
+  "changelog": "Major stability update: fixed PDF reader vertical-mode resume hang, annotation overwrite bug, and OutOfMemoryError crashes; fixed URL validation, auth listener leaks, and added interactive subject selector in Admin Panel.",
   "mandatory": false
 }

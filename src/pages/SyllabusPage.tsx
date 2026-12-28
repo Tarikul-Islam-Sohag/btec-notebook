@@ -14,7 +14,7 @@ interface SyllabusPageProps {
 
 const DEPT_FULL_NAME: Record<DepartmentCode, string> = {
   AE: 'Apparel Engineering',
-  WPE: 'Wet Process Engineering',
+  WPE: 'Wet Processing Engineering',
   YE: 'Yarn Engineering',
   FE: 'Fabric Engineering',
 };
