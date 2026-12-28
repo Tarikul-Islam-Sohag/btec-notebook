@@ -16,7 +16,7 @@ export function loadRecentViewed(): RecentViewedItem[] {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((x) => x && typeof x.url === 'string') : [];
+    return Array.isArray(parsed) ? parsed.filter((x) => x && typeof x.url === 'string').slice(0, 10) : [];
   } catch {
     return [];
   }
@@ -25,7 +25,7 @@ export function loadRecentViewed(): RecentViewedItem[] {
 export function recordRecentViewed(item: Omit<RecentViewedItem, 'viewedAt'>): RecentViewedItem[] {
   try {
     const entry: RecentViewedItem = { ...item, viewedAt: new Date().toISOString() };
-    const next = [entry, ...loadRecentViewed().filter((x) => x.url !== item.url)].slice(0, 15);
+    const next = [entry, ...loadRecentViewed().filter((x) => x.url !== item.url)].slice(0, 10);
     window.localStorage.setItem(KEY, JSON.stringify(next));
     window.dispatchEvent(new Event('btec-recent-updated'));
     return next;

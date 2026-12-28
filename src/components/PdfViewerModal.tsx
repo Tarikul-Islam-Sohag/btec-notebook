@@ -1230,62 +1230,54 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           )}
         </div>
 
-        {/* Bottom Scrubber / Go-to-Page Bar */}
+        {/* Compact Go-to-Page Stepper Pill */}
         {showToolbars && !useIframeFallback && numPages > 0 && (
-          <footer className="flex items-center gap-3 px-4 py-2 border-t border-[#E2E8F0] dark:border-[#262626] bg-white dark:bg-[#0D0D0D] shrink-0">
-            <button
-              type="button"
-              onClick={() => goToPage(currentPage - 1)}
-              disabled={currentPage <= 1}
-              aria-label="Previous page"
-              className="w-7 h-7 rounded-full hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F] flex items-center justify-center disabled:opacity-30 shrink-0"
-            >
-              <Icon name="chevron_left" className="text-[18px]" />
-            </button>
+          <footer className="flex items-center justify-center px-3 py-1.5 border-t border-[#E2E8F0] dark:border-[#262626] bg-white dark:bg-[#0D0D0D] shrink-0">
+            <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10">
+              <button
+                type="button"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage <= 1}
+                aria-label="Previous page"
+                className="w-7 h-7 rounded-full hover:bg-primary/15 flex items-center justify-center disabled:opacity-30 shrink-0"
+              >
+                <Icon name="chevron_left" className="text-[18px]" />
+              </button>
 
-            <input
-              type="range"
-              min={1}
-              max={numPages}
-              value={currentPage}
-              onChange={(e) => goToPage(Number(e.target.value))}
-              aria-label="Page scrubber"
-              className="flex-1 accent-primary cursor-pointer"
-            />
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const parsed = parseInt(pageInput, 10);
-                if (!Number.isNaN(parsed)) goToPage(parsed);
-              }}
-              className="flex items-center gap-1 shrink-0"
-            >
-              <input
-                type="text"
-                inputMode="numeric"
-                value={pageInput}
-                onChange={(e) => setPageInput(e.target.value)}
-                onBlur={() => {
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
                   const parsed = parseInt(pageInput, 10);
                   if (!Number.isNaN(parsed)) goToPage(parsed);
-                  else setPageInput(String(currentPage));
                 }}
-                aria-label="Go to page"
-                className="w-11 px-1.5 py-0.5 text-center rounded-lg border border-[#CBD5E1] dark:border-[#333] bg-[#F8FAFC] dark:bg-[#1A1A1A] text-xs font-mono font-semibold outline-none focus:border-primary"
-              />
-              <span className="text-xs font-mono text-[#64748B] dark:text-[#A3A3A3]">/ {numPages}</span>
-            </form>
+                className="flex items-center gap-1 shrink-0 px-1"
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={pageInput}
+                  onChange={(e) => setPageInput(e.target.value)}
+                  onBlur={() => {
+                    const parsed = parseInt(pageInput, 10);
+                    if (!Number.isNaN(parsed)) goToPage(parsed);
+                    else setPageInput(String(currentPage));
+                  }}
+                  aria-label="Go to page"
+                  className="w-10 px-1 py-0.5 text-center rounded-md bg-white dark:bg-[#1A1A1A] border border-primary/25 text-xs font-mono font-bold text-primary outline-none focus:border-primary"
+                />
+                <span className="text-xs font-mono font-semibold text-primary/80">/ {numPages}</span>
+              </form>
 
-            <button
-              type="button"
-              onClick={() => goToPage(currentPage + 1)}
-              disabled={currentPage >= numPages}
-              aria-label="Next page"
-              className="w-7 h-7 rounded-full hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F] flex items-center justify-center disabled:opacity-30 shrink-0"
-            >
-              <Icon name="chevron_right" className="text-[18px]" />
-            </button>
+              <button
+                type="button"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage >= numPages}
+                aria-label="Next page"
+                className="w-7 h-7 rounded-full hover:bg-primary/15 flex items-center justify-center disabled:opacity-30 shrink-0"
+              >
+                <Icon name="chevron_right" className="text-[18px]" />
+              </button>
+            </div>
           </footer>
         )}
 

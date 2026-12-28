@@ -84,7 +84,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     }
 
     fun recordViewed(item: RecentlyViewedItem) {
-        val updated = (listOf(item) + recentlyViewed.filterNot { it.url == item.url }).take(15)
+        val updated = (listOf(item) + recentlyViewed.filterNot { it.url == item.url }).take(10)
         recentlyViewed = updated
         saveRecentlyViewed(prefs, updated)
     }
@@ -731,7 +731,7 @@ private fun loadRecentlyViewed(prefs: android.content.SharedPreferences): List<R
                     )
                 )
             }
-        }
+        }.take(10)
     } catch (_: Exception) {
         emptyList()
     }

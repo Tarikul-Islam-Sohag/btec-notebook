@@ -172,6 +172,29 @@ private fun resolveDirectPdfUrl(target: PdfViewerTarget): String? {
     return "https://drive.google.com/uc?export=download&id=$id"
 }
 
+private const val MAX_CACHED_PDFS = 10
+
+private fun prunePdfCache(dir: File, keepFile: File? = null) {
+    try {
+        // Delete stale temporary partial downloads
+        dir.listFiles()?.forEach { f ->
+            if (f.name.endsWith(".part") && f != keepFile) {
+                f.delete()
+            }
+        }
+        val pdfs = dir.listFiles { f -> f.isFile && f.name.endsWith(".pdf") }
+            ?.sortedByDescending { it.lastModified() }
+            ?: return
+        if (pdfs.size > MAX_CACHED_PDFS) {
+            pdfs.drop(MAX_CACHED_PDFS).forEach { old ->
+                if (old != keepFile) old.delete()
+            }
+        }
+    } catch (_: Exception) {
+        // best-effort cleanup
+    }
+}
+
 private suspend fun downloadPdfToCache(
     context: Context,
     url: String,
@@ -182,6 +205,8 @@ private suspend fun downloadPdfToCache(
     val safeName = url.hashCode().toString().replace("-", "n") + ".pdf"
     val file = File(dir, safeName)
     if (file.exists() && file.length() > 1000L && isPdfFile(file)) {
+        file.setLastModified(System.currentTimeMillis())
+        prunePdfCache(dir, keepFile = file)
         onProgress(1f)
         return@withContext file
     }
@@ -219,6 +244,8 @@ private suspend fun downloadPdfToCache(
         }
         if (file.exists()) file.delete()
         temp.renameTo(file)
+        file.setLastModified(System.currentTimeMillis())
+        prunePdfCache(dir, keepFile = file)
         onProgress(1f)
         file
     } finally {
@@ -1162,34 +1189,49 @@ fun PdfViewerScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        // Compact Page Scrubber
+                        // Compact Go-to-Page Stepper Pill (no bulky slider)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.Center,
                         ) {
-                            Slider(
-                                value = currentPage.toFloat(),
-                                onValueChange = { jumpToPage(it.toInt()) },
-                                valueRange = 1f..max(1, pageCount).toFloat(),
-                                modifier = Modifier.weight(1f).height(26.dp),
-                            )
                             Surface(
-                                onClick = {
-                                    goToPageInput = currentPage.toString()
-                                    goToPageDialogOpen = true
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
                             ) {
-                                Text(
-                                    text = "$currentPage / $pageCount",
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                ) {
+                                    IconButton(
+                                        onClick = { jumpToPage(currentPage - 1) },
+                                        enabled = currentPage > 1,
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.ChevronLeft, "Previous page", modifier = Modifier.size(18.dp))
+                                    }
+                                    Text(
+                                        text = "$currentPage / $pageCount",
+                                        fontSize = 11.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                goToPageInput = currentPage.toString()
+                                                goToPageDialogOpen = true
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                                    )
+                                    IconButton(
+                                        onClick = { jumpToPage(currentPage + 1) },
+                                        enabled = currentPage < pageCount,
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.ChevronRight, "Next page", modifier = Modifier.size(18.dp))
+                                    }
+                                }
                             }
                         }
 
