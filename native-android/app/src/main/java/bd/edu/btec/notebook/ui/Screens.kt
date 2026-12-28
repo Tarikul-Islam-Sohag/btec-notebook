@@ -75,7 +75,7 @@ private fun <T> SegmentedSelector(
 }
 
 @Composable
-private fun EmptyStateCard(icon: ImageVector, title: String, subtitle: String) {
+fun EmptyStateCard(icon: ImageVector, title: String, subtitle: String) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
