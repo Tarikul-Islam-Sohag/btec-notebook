@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "bd.edu.btec.notebook",
+      "sha256_cert_fingerprints": [
+        "81:9D:63:A7:39:BB:61:D3:EC:4B:36:3F:8F:A2:59:C5:F9:87:C1:C2:55:C2:46:B0:C7:32:C3:8F:3E:44:92:D6"
+      ]
+    }
+  }
+]

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BTEC NOTEBOOK — Login (Android)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <main class="min-h-screen flex flex-col justify-between max-w-md mx-auto px-page-margin py-section">
+
+    <!-- Top Affiliation Pill -->
+    <header class="flex items-center justify-center pt-gutter-sm">
+      <span class="inline-flex items-center gap-gutter-xs px-3 py-1 rounded-full bg-light-surface-container text-light-primary font-label text-label-md" data-design-text-token="label-md">
+        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">verified</span>
+        <span>Barishal Textile Engineering College · BUTEX</span>
+      </span>
+    </header>
+
+    <!-- Centered Auth Card -->
+    <section
+      aria-label="Sign in to BTEC NOTEBOOK"
+      data-component-id="card-elevated"
+      data-component-type="card"
+      data-component-variant="elevated"
+      class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-xl"
+    >
+      <!-- Brand Header -->
+      <div class="flex flex-col items-center text-center gap-gutter-md">
+        <div class="w-14 h-14 rounded-lg bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[28px]" aria-hidden="true">school</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 class="font-display text-display-lg-mobile text-light-on-surface text-balance" data-design-text-token="display-lg-mobile">
+            BTEC NOTEBOOK
+          </h1>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+            Academic notes, lab reports &amp; syllabus for AE, WPE, YE, and FE students.
+          </p>
+        </div>
+      </div>
+
+      <!-- Auth Actions (Google Sign-In Only + Guest Browse) -->
+      <div class="flex flex-col gap-gutter-md">
+        <button
+          data-component-id="button-primary"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="w-full inline-flex items-center justify-center gap-gutter-sm px-5 py-3 rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 active:scale-[0.98]"
+        >
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"/>
+          </svg>
+          <span data-design-text-token="label-lg">Sign in with Google</span>
+        </button>
+
+        <a
+          href="#home"
+          data-component-id="button-secondary"
+          data-component-type="button"
+          data-component-variant="secondary"
+          class="w-full inline-flex items-center justify-center gap-gutter-sm px-5 py-3 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+        >
+          <span data-design-text-token="label-lg">Continue without login</span>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+
+      <!-- Info Note -->
+      <div class="pt-gutter-md border-t border-light-outline-variant flex items-start gap-gutter-sm">
+        <span class="material-symbols-outlined text-[18px] text-light-secondary shrink-0 mt-0.5" aria-hidden="true">info</span>
+        <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+          Browse all academic resources freely without an account. Google Sign-In is only required to submit new Drive or Telegram links.
+        </p>
+      </div>
+    </section>
+
+    <!-- Bottom Note -->
+    <footer class="text-center pb-gutter-sm">
+      <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">
+        Direct Google Drive &amp; Telegram links · No in-app file hosting
+      </span>
+    </footer>
+
+  </main>
+</body>
+</html>

@@ -1,0 +1,250 @@
+rules_version = '2';
+
+// Assumed Data Model:
+//   - admins/{userId}: isAdmin (bool, required), role (string, optional, 'admin'), email (string, optional)
+//   - departments/{deptId}: code ('AE'|'WPE'|'YE'|'FE'), name (string<=100), description (string<=300), icon (string<=50), order (int)
+//   - subjects/{subjectId}: code (string<=20), name (string<=200), department ('AE'|'WPE'|'YE'|'FE'), level (int 1..4), term (int 1..2), isPractical (bool)
+//   - resources/{resourceId}: title (string<=200), description (string<=600, optional), platform ('Drive'|'Telegram'), url (platform-matched https://..., <=1000), category (enum string<=60), department ('AE'|'WPE'|'YE'|'FE'), level (int 1..4), term (int 1..2), subjectCode (string<=20), status ('pending'|'approved'), submittedBy (string<=120, immutable), ownerId (string<=128, immutable), uploadDate (ISO-8601 string<=40, immutable)
+//   - labReports/{reportId}: title (string<=200), description (string<=600, optional), platform ('Drive'|'Telegram'), url (platform-matched https://..., <=1000), department ('AE'|'WPE'|'YE'|'FE'), level (int 1..4), term (int 1..2), subjectCode (string<=20), uploadDate (ISO-8601 string<=40, immutable), status ('pending'|'approved')
+//   - syllabus/{syllabusId}: department ('AE'|'WPE'|'YE'|'FE'), level (int 1..4), term (int 1..2), subjectCode (string<=20), subjectName (string<=200), title (string<=200), platform ('Drive'|'Telegram'), url (platform-matched https://..., <=1000), updatedDate (ISO-8601 string<=40)
+//   - bloodDonors/{donorId}: name (string<=120), bloodGroup (A+|A-|B+|B-|AB+|AB-|O+|O-), contactNumber (phone string<=30), location (string<=120), department ('AE'|'WPE'|'YE'|'FE'), batch (int 12..17), available (bool)
+//
+// Access Matrix:
+//   - admins/{userId}: get: owner or admin; list: admin; write: denied (console/Admin SDK only)
+//   - departments, subjects, syllabus, bloodDonors: get/list: public (explicitly requested public read); create/update/delete: admin only
+//   - resources: get/list: status == 'approved' OR admin OR ownerId == request.auth.uid; create: Google-authenticated with status == 'pending', ownerId == request.auth.uid, and verified submittedBy; update/delete: admin only
+//   - labReports: get/list: status == 'approved' OR admin; create/update/delete: admin only
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped owner email (verified) OR Firestore /admins/{uid} document (explicitly requested multi-admin model)
+    function isAdmin() {
+      return isAuthenticated() && (
+        (
+          request.auth.token.get('email', '') == 'assistancegfx@gmail.com'
+          && request.auth.token.get('email_verified', false) == true
+        )
+        || (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          && (
+            get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('isAdmin', false) == true
+            || get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') == 'admin'
+          )
+        )
+      );
+    }
+
+    function isValidDept(dept) {
+      return dept is string && dept in ['AE', 'WPE', 'YE', 'FE'];
+    }
+
+    function isValidLevel(lvl) {
+      return lvl is int && lvl >= 1 && lvl <= 4;
+    }
+
+    function isValidTerm(t) {
+      return t is int && (t == 1 || t == 2);
+    }
+
+    function isValidPlatform(p) {
+      return p is string && p in ['Drive', 'Telegram'];
+    }
+
+    function isValidPlatformUrl(platform, url) {
+      return url is string && url.size() >= 12 && url.size() <= 1000 && (
+        (platform == 'Drive' && url.matches("^https://(drive|docs)[.]google[.]com/.*"))
+        || (platform == 'Telegram' && url.matches("^https://(t|telegram)[.]me/.*"))
+      );
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() >= 19 && val.size() <= 40
+        && val.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}([.]\\d{1,3})?Z$");
+    }
+
+    function isValidPhone(phone) {
+      return phone is string && phone.size() >= 6 && phone.size() <= 30
+        && phone.matches("^[+0-9 ()-]+$");
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat in [
+        'Class Notes',
+        'Lecture Sheets',
+        'Previous Questions',
+        'Suggestions',
+        'Important Materials',
+        'Other Resources'
+      ];
+    }
+
+    function isValidBloodGroup(bg) {
+      return bg is string && bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidDepartment(data) {
+      return data.keys().hasAll(['code', 'name', 'description', 'icon', 'order'])
+        && data.keys().hasOnly(['code', 'name', 'description', 'icon', 'order'])
+        && isValidDept(data.code)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 300
+        && data.icon is string && data.icon.size() > 0 && data.icon.size() <= 50
+        && data.order is int && data.order >= 0 && data.order <= 100;
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['code', 'name', 'department', 'level', 'term', 'isPractical'])
+        && data.keys().hasOnly(['code', 'name', 'department', 'level', 'term', 'isPractical'])
+        && data.code is string && data.code.size() > 0 && data.code.size() <= 20
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 200
+        && isValidDept(data.department)
+        && isValidLevel(data.level)
+        && isValidTerm(data.term)
+        && data.isPractical is bool;
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll(['title', 'platform', 'url', 'category', 'department', 'level', 'term', 'subjectCode', 'status', 'submittedBy', 'ownerId', 'uploadDate'])
+        && data.keys().hasOnly(['title', 'description', 'platform', 'url', 'category', 'department', 'level', 'term', 'subjectCode', 'status', 'submittedBy', 'ownerId', 'uploadDate'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && isValidPlatform(data.platform)
+        && isValidPlatformUrl(data.platform, data.url)
+        && isValidCategory(data.category)
+        && isValidDept(data.department)
+        && isValidLevel(data.level)
+        && isValidTerm(data.term)
+        && data.subjectCode is string && data.subjectCode.size() > 0 && data.subjectCode.size() <= 20
+        && data.status is string && data.status in ['pending', 'approved']
+        && data.submittedBy is string && data.submittedBy.size() > 0 && data.submittedBy.size() <= 120
+        && data.ownerId is string && data.ownerId.size() > 0 && data.ownerId.size() <= 128
+        && isValidIsoDate(data.uploadDate);
+    }
+
+    function isValidLabReport(data) {
+      return data.keys().hasAll(['title', 'platform', 'url', 'department', 'level', 'term', 'subjectCode', 'uploadDate', 'status'])
+        && data.keys().hasOnly(['title', 'description', 'platform', 'url', 'department', 'level', 'term', 'subjectCode', 'uploadDate', 'status'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && isValidPlatform(data.platform)
+        && isValidPlatformUrl(data.platform, data.url)
+        && isValidDept(data.department)
+        && isValidLevel(data.level)
+        && isValidTerm(data.term)
+        && data.subjectCode is string && data.subjectCode.size() > 0 && data.subjectCode.size() <= 20
+        && isValidIsoDate(data.uploadDate)
+        && data.status is string && data.status in ['pending', 'approved'];
+    }
+
+    function isValidSyllabus(data) {
+      return data.keys().hasAll(['department', 'level', 'term', 'subjectCode', 'subjectName', 'title', 'platform', 'url', 'updatedDate'])
+        && data.keys().hasOnly(['department', 'level', 'term', 'subjectCode', 'subjectName', 'title', 'platform', 'url', 'updatedDate'])
+        && isValidDept(data.department)
+        && isValidLevel(data.level)
+        && isValidTerm(data.term)
+        && data.subjectCode is string && data.subjectCode.size() > 0 && data.subjectCode.size() <= 20
+        && data.subjectName is string && data.subjectName.size() > 0 && data.subjectName.size() <= 200
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && isValidPlatform(data.platform)
+        && isValidPlatformUrl(data.platform, data.url)
+        && isValidIsoDate(data.updatedDate);
+    }
+
+    function isValidBloodDonor(data) {
+      return data.keys().hasAll(['name', 'bloodGroup', 'contactNumber', 'location', 'department', 'batch', 'available'])
+        && data.keys().hasOnly(['name', 'bloodGroup', 'contactNumber', 'location', 'department', 'batch', 'available'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isValidBloodGroup(data.bloodGroup)
+        && isValidPhone(data.contactNumber)
+        && data.location is string && data.location.size() > 0 && data.location.size() <= 120
+        && isValidDept(data.department)
+        && data.batch is int && data.batch >= 12 && data.batch <= 17
+        && data.available is bool;
+    }
+
+    // Admins collection (managed only from Firestore console / Admin SDK)
+    match /admins/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Public academic metadata (read-only for public; admin writes only)
+    match /departments/{deptId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidDepartment(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /subjects/{subjectId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidSubject(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /syllabus/{syllabusId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidSyllabus(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Read-only Blood Donor Directory explicitly requested as public read; admin writes only
+    match /bloodDonors/{donorId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidBloodDonor(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Submitted resources: public reads approved only; Google signed-in users create pending only; admins approve/delete
+    match /resources/{resourceId} {
+      allow get: if resource != null && (
+        resource.data.get('status', '') == 'approved'
+        || isAdmin()
+        || (isAuthenticated() && resource.data.get('ownerId', '') == request.auth.uid)
+      );
+      allow list: if resource.data.status == 'approved'
+        || isAdmin()
+        || (isAuthenticated() && resource.data.ownerId == request.auth.uid);
+      allow create: if isAuthenticated()
+        && isValidResource(request.resource.data)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.submittedBy == request.auth.token.get('name', 'BTEC Student');
+      allow update: if isAdmin()
+        && isValidResource(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'uploadDate', 'submittedBy']);
+      allow delete: if isAdmin();
+    }
+
+    // Lab reports: public reads approved only; admin manages writes
+    match /labReports/{reportId} {
+      allow get: if resource != null && (
+        resource.data.get('status', '') == 'approved' || isAdmin()
+      );
+      allow list: if resource.data.status == 'approved' || isAdmin();
+      allow create: if isAdmin() && isValidLabReport(request.resource.data);
+      allow update: if isAdmin()
+        && isValidLabReport(request.resource.data)
+        && areImmutableFieldsUnchanged(['uploadDate']);
+      allow delete: if isAdmin();
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

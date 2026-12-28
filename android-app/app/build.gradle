@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+
+android {
+    namespace 'bd.edu.btec.notebook'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId "bd.edu.btec.notebook"
+        minSdk 24
+        targetSdk 35
+        versionCode 3
+        versionName "1.0.2"
+
+        resValue "string", "appName", "BTEC NOTEBOOK"
+        resValue "string", "launcherName", "BTEC Notebook"
+        resValue "string", "hostName", "btec-notebook-844426524507.asia-east1.run.app"
+        resValue "string", "defaultUrl", "https://btec-notebook-844426524507.asia-east1.run.app/"
+        resValue "string", "assetStatements", '''[
+          {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+              "namespace": "web",
+              "site": "https://btec-notebook-844426524507.asia-east1.run.app"
+            }
+          }
+        ]'''
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

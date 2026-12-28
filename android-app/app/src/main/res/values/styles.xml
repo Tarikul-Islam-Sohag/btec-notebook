@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.BtecNotebook" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">@color/colorPrimary</item>
+        <item name="android:statusBarColor">@color/colorPrimary</item>
+        <item name="android:navigationBarColor">@color/colorSurface</item>
+    </style>
+
+    <style name="Theme.Launcher" parent="Theme.BtecNotebook">
+        <item name="android:windowBackground">@color/colorPrimary</item>
+    </style>
+</resources>

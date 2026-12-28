@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BTEC NOTEBOOK — Community</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-screen bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body">
+  <div class="min-h-screen p-gutter-md lg:p-gutter-lg flex flex-col lg:flex-row gap-gutter-lg max-w-screen-2xl mx-auto">
+
+    <!-- Slim Left Sidebar (Shell Parity) -->
+    <aside class="w-full lg:w-60 shrink-0 flex flex-col justify-between py-gutter-sm px-gutter-xs gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <a href="../home/HomeDashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm">
+          <span class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu_book</span>
+          </span>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-light-on-background dark:text-dark-on-background tracking-tight" data-design-text-token="title-md">BTEC NOTEBOOK</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-outline" data-design-text-token="mono-sm">BUTEX Affiliated</span>
+          </div>
+        </a>
+
+        <a
+          href="../notes/NotesBrowser.html"
+          data-component-id="button-add-sidebar"
+          data-component-type="button"
+          data-component-variant="secondary"
+          class="w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-light-primary transition-colors duration-state-change ease-state-change"
+        >
+          <span class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">add_circle</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Add File</span>
+          </span>
+          <span class="flex items-center gap-gutter-xs" aria-hidden="true">
+            <span class="w-2 h-2 rounded-full bg-dept-ae"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-wpe"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-ye"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-fe"></span>
+          </span>
+        </a>
+
+        <nav aria-label="Primary Navigation" class="flex flex-row lg:flex-col gap-gutter-xs overflow-x-auto">
+          <a href="../home/HomeDashboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Home</span>
+          </a>
+          <a href="../notes/NotesBrowser.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">folder_open</span>
+            <span data-design-text-token="label-lg">Notes</span>
+          </a>
+          <a href="CommunityHub.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">diversity_3</span>
+            <span data-design-text-token="label-lg">Community</span>
+          </a>
+          <a href="../syllabus/SyllabusDirectory.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">assignment</span>
+            <span data-design-text-token="label-lg">Syllabus</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="hidden lg:flex items-center gap-gutter-xs px-gutter-md text-light-on-surface-variant dark:text-dark-outline">
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Barishal Textile Engineering College</span>
+      </div>
+    </aside>
+
+    <!-- Crisp White Main Canvas -->
+    <main class="flex-1 min-w-0 bg-light-surface dark:bg-dark-surface rounded-lg border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- Top Header Bar (Shell Parity) -->
+      <header class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <h1 class="font-headline text-headline-lg uppercase tracking-tight text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">COMMUNITY</h1>
+
+        <form
+          data-component-id="searchbar-standard"
+          data-component-type="searchbar"
+          data-component-variant="standard"
+          role="search"
+          onsubmit="event.preventDefault();"
+          class="flex-1 max-w-md min-w-56 flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-light-primary transition-colors duration-state-change ease-state-change"
+        >
+          <button type="submit" aria-label="Search community" class="inline-flex items-center justify-center text-light-outline dark:text-dark-outline">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">search</span>
+          </button>
+          <input
+            id="community-search"
+            type="search"
+            oninput="filterCommunity()"
+            aria-label="Search donors or lab reports"
+            placeholder="Search donor location or lab report..."
+            class="w-full bg-transparent border-0 p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:ring-0"
+          />
+        </form>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button
+            type="button"
+            onclick="toggleDarkMode()"
+            aria-label="Toggle dark mode"
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change"
+          >
+            <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="toggleGoogleAuth(this)"
+            data-component-id="button-secondary"
+            data-component-type="button"
+            data-component-variant="secondary"
+            class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:border-light-primary transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">account_circle</span>
+            <span data-design-text-token="label-md">Sign in with Google</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Community Section Tabs: Blood Donation | Lab Reports -->
+      <div role="tablist" aria-label="Community sections" class="flex items-center gap-gutter-sm">
+        <button type="button" role="tab" aria-selected="true" onclick="switchTab('blood', this)" class="comm-tab inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-lg">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">bloodtype</span>
+          <span data-design-text-token="label-lg">Blood Donation</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" onclick="switchTab('labs', this)" class="comm-tab inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-lg">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">science</span>
+          <span data-design-text-token="label-lg">Lab Reports</span>
+        </button>
+      </div>
+
+      <!-- Panel 1: Blood Donation (Read-Only Database View) -->
+      <section id="panel-blood" aria-label="Blood Donation Directory" class="flex flex-col gap-gutter-lg">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <!-- Blood Group Filter Pills -->
+          <div class="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Blood group filter">
+            <button type="button" onclick="filterBlood('All', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">All</button>
+            <button type="button" onclick="filterBlood('A+', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">A+</button>
+            <button type="button" onclick="filterBlood('A-', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">A-</button>
+            <button type="button" onclick="filterBlood('B+', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">B+</button>
+            <button type="button" onclick="filterBlood('B-', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">B-</button>
+            <button type="button" onclick="filterBlood('AB+', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">AB+</button>
+            <button type="button" onclick="filterBlood('AB-', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">AB-</button>
+            <button type="button" onclick="filterBlood('O+', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">O+</button>
+            <button type="button" onclick="filterBlood('O-', this)" class="blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">O-</button>
+          </div>
+
+          <!-- Location Filter -->
+          <select id="location-filter" onchange="filterCommunity()" aria-label="Filter by location" class="rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-md py-gutter-xs font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+            <option value="All">All Locations</option>
+            <option value="Barishal Sadar">Barishal Sadar</option>
+            <option value="Nobogram Road">Nobogram Road</option>
+            <option value="Rupatali">Rupatali</option>
+            <option value="Nathullabad">Nathullabad</option>
+          </select>
+        </div>
+
+        <!-- Donor Cards Grid (Read-Only) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md items-stretch">
+          <article data-blood="B+" data-loc="Barishal Sadar" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="donor-card h-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Tanvir Hasan</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">WPE • Batch 15 • Barishal Sadar</p>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-pastel-coral text-on-pastel-coral font-headline text-label-md" data-design-text-token="label-md">B+</span>
+            </header>
+            <p class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">+880 1712-345678</p>
+            <footer class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Available Now</span>
+              <a href="tel:+8801712345678" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">call</span>
+                <span data-design-text-token="label-md">Call Donor</span>
+              </a>
+            </footer>
+          </article>
+
+          <article data-blood="O+" data-loc="Nobogram Road" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="donor-card h-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Nafisa Rahman</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">AE • Batch 16 • Nobogram Road</p>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-pastel-coral text-on-pastel-coral font-headline text-label-md" data-design-text-token="label-md">O+</span>
+            </header>
+            <p class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">+880 1819-224466</p>
+            <footer class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Available Now</span>
+              <a href="tel:+8801819224466" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">call</span>
+                <span data-design-text-token="label-md">Call Donor</span>
+              </a>
+            </footer>
+          </article>
+
+          <article data-blood="A+" data-loc="Rupatali" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="donor-card h-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Mehedi Hasan</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">FE • Batch 14 • Rupatali</p>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-pastel-coral text-on-pastel-coral font-headline text-label-md" data-design-text-token="label-md">A+</span>
+            </header>
+            <p class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">+880 1911-889900</p>
+            <footer class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm text-light-outline dark:text-dark-outline" data-design-text-token="label-sm">Next Eligible: Jan 2027</span>
+              <a href="tel:+8801911889900" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">call</span>
+                <span data-design-text-token="label-md">Call Donor</span>
+              </a>
+            </footer>
+          </article>
+
+          <article data-blood="AB+" data-loc="Nathullabad" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="donor-card h-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Sadia Afrin</h3>
+                <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">YE • Batch 17 • Nathullabad</p>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-pastel-coral text-on-pastel-coral font-headline text-label-md" data-design-text-token="label-md">AB+</span>
+            </header>
+            <p class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">+880 1670-112233</p>
+            <footer class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Available Now</span>
+              <a href="tel:+8801670112233" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">call</span>
+                <span data-design-text-token="label-md">Call Donor</span>
+              </a>
+            </footer>
+          </article>
+        </div>
+      </section>
+
+      <!-- Panel 2: Lab Reports -->
+      <section id="panel-labs" aria-label="Lab Reports Directory" hidden class="flex flex-col gap-gutter-lg">
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <select id="lab-dept" onchange="filterCommunity()" aria-label="Department" class="rounded-full border border-light-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-md py-gutter-xs font-label text-label-md">
+            <option value="All">All Departments</option>
+            <option value="AE">AE</option>
+            <option value="WPE">WPE</option>
+            <option value="YE">YE</option>
+            <option value="FE">FE</option>
+          </select>
+          <select id="lab-level" onchange="filterCommunity()" aria-label="Level" class="rounded-full border border-light-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-md py-gutter-xs font-label text-label-md">
+            <option value="All">All Levels</option>
+            <option value="1">Level 1</option>
+            <option value="2">Level 2</option>
+            <option value="3">Level 3</option>
+            <option value="4">Level 4</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md items-stretch">
+          <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" data-dept="WPE" data-level="3" class="lab-card h-full rounded-lg bg-pastel-mint text-on-pastel-mint p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">22 Dec 2026</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+            </header>
+            <div>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">WPE-302 • Level 3</span>
+              <h3 class="font-headline text-title-md mt-gutter-xs" data-design-text-token="title-md">Scouring &amp; Bleaching Weight Loss Lab</h3>
+            </div>
+            <footer>
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface text-light-on-surface" data-design-text-token="mono-sm">Google Drive</span>
+            </footer>
+          </a>
+
+          <a href="https://t.me" target="_blank" rel="noopener noreferrer" data-dept="FE" data-level="2" class="lab-card h-full rounded-lg bg-pastel-blue text-on-pastel-blue p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">19 Dec 2026</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+            </header>
+            <div>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">FE-202 • Level 2</span>
+              <h3 class="font-headline text-title-md mt-gutter-xs" data-design-text-token="title-md">Woven Fabric GSM &amp; EPI/PPI Analysis</h3>
+            </div>
+            <footer>
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface text-light-on-surface" data-design-text-token="mono-sm">Telegram</span>
+            </footer>
+          </a>
+
+          <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" data-dept="AE" data-level="3" class="lab-card h-full rounded-lg bg-pastel-yellow text-on-pastel-yellow p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">14 Dec 2026</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+            </header>
+            <div>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">AE-304 • Level 3</span>
+              <h3 class="font-headline text-title-md mt-gutter-xs" data-design-text-token="title-md">Marker Efficiency &amp; Fabric Consumption</h3>
+            </div>
+            <footer>
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface text-light-on-surface" data-design-text-token="mono-sm">Google Drive</span>
+            </footer>
+          </a>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let currentBlood = 'All';
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.comm-tab').forEach(b => {
+        b.className = 'comm-tab inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-lg';
+        b.setAttribute('aria-selected', 'false');
+      });
+      btn.className = 'comm-tab inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-lg';
+      btn.setAttribute('aria-selected', 'true');
+      document.getElementById('panel-blood').hidden = tab !== 'blood';
+      document.getElementById('panel-labs').hidden = tab !== 'labs';
+    }
+    function filterBlood(group, btn) {
+      currentBlood = group;
+      document.querySelectorAll('.blood-pill').forEach(b => {
+        b.className = 'blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md';
+      });
+      btn.className = 'blood-pill px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md';
+      filterCommunity();
+    }
+    function filterCommunity() {
+      const loc = document.getElementById('location-filter').value;
+      const q = document.getElementById('community-search').value.trim().toLowerCase();
+      document.querySelectorAll('.donor-card').forEach(card => {
+        const matchB = currentBlood === 'All' || card.dataset.blood === currentBlood;
+        const matchL = loc === 'All' || card.dataset.loc === loc;
+        const matchQ = !q || card.textContent.toLowerCase().includes(q);
+        card.hidden = !(matchB && matchL && matchQ);
+      });
+      const ld = document.getElementById('lab-dept').value;
+      const ll = document.getElementById('lab-level').value;
+      document.querySelectorAll('.lab-card').forEach(card => {
+        const matchD = ld === 'All' || card.dataset.dept === ld;
+        const matchLvl = ll === 'All' || card.dataset.level === ll;
+        const matchQ = !q || card.textContent.toLowerCase().includes(q);
+        card.hidden = !(matchD && matchLvl && matchQ);
+      });
+    }
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function toggleGoogleAuth(btn) {
+      const label = btn.querySelector('[data-design-text-token]');
+      label.textContent = label.textContent.includes('Sign in') ? 'Signed in (BTEC)' : 'Sign in with Google';
+    }
+  </script>
+</body>
+</html>

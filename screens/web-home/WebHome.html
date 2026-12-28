@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BTEC NOTEBOOK — Home (Web)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-light-background border-b border-light-outline-variant">
+      <div class="max-w-6xl mx-auto px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-xl">
+        <!-- Brand Mark -->
+        <a href="#home" class="flex items-center gap-gutter-md shrink-0">
+          <div class="w-10 h-10 rounded-md bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">school</span>
+          </div>
+          <div>
+            <span class="font-display text-title-lg text-light-on-surface block leading-tight" data-design-text-token="title-lg">BTEC NOTEBOOK</span>
+            <span class="font-label text-label-sm text-light-on-surface-variant block" data-design-text-token="label-sm">Barishal Textile Engineering College · BUTEX</span>
+          </div>
+        </a>
+
+        <!-- Main Navigation (3 items) -->
+        <nav aria-label="Main navigation" class="flex items-center gap-gutter-sm">
+          <a href="#home" aria-current="page" class="inline-flex items-center gap-gutter-xs px-4 py-2 rounded-full bg-light-surface-container text-light-primary font-label text-label-lg">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Home</span>
+          </a>
+          <a href="#notes" class="inline-flex items-center gap-gutter-xs px-4 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+            <span data-design-text-token="label-lg">Notes</span>
+          </a>
+          <a href="#syllabus" class="inline-flex items-center gap-gutter-xs px-4 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">description</span>
+            <span data-design-text-token="label-lg">Syllabus</span>
+          </a>
+        </nav>
+
+        <!-- Subtle Sign in with Google -->
+        <button
+          data-component-id="button-secondary"
+          data-component-type="button"
+          data-component-variant="secondary"
+          type="button"
+          class="inline-flex items-center justify-center gap-gutter-sm px-4 py-2 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary shrink-0"
+        >
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">login</span>
+          <span data-design-text-token="label-lg">Sign in with Google</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-gutter-xl py-section flex flex-col gap-section">
+
+      <!-- Hero & Search Banner -->
+      <section aria-label="Search resources" class="bg-light-background border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col md:flex-row md:items-center justify-between gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm max-w-xl">
+          <h1 class="font-display text-display-lg text-light-on-surface text-balance" data-design-text-token="display-lg">
+            BTEC NOTEBOOK
+          </h1>
+          <p class="font-body text-body-lg text-light-on-surface-variant text-pretty" data-design-text-token="body-lg">
+            Browse class notes, lecture sheets, lab reports, and syllabus documents across AE, WPE, YE, and FE—open directly in Google Drive or Telegram without login.
+          </p>
+        </div>
+
+        <form
+          data-component-id="searchbar-standard"
+          data-component-type="searchbar"
+          data-component-variant="standard"
+          role="search"
+          class="flex items-center w-full md:max-w-md bg-light-surface-container-low border border-light-outline-variant rounded-full px-gutter-lg py-3 gap-gutter-sm focus-within:border-light-primary focus-within:bg-light-background transition-colors duration-state-change ease-state-change shrink-0"
+        >
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant shrink-0" aria-hidden="true">search</span>
+          <input
+            id="web-home-search"
+            type="search"
+            aria-label="Search resources"
+            placeholder="Search resources..."
+            class="w-full bg-transparent border-0 p-0 text-light-on-surface placeholder:text-light-on-surface-variant font-body text-body-md focus:ring-0"
+          />
+          <button
+            type="submit"
+            aria-label="Submit search"
+            class="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-primary hover:bg-light-surface-container transition-colors duration-state-change ease-state-change shrink-0"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- 4 Quick Cards -->
+      <section aria-label="Quick access" class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Explore Resources</h2>
+          <span class="font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Open access · No account needed to browse</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-lg items-stretch">
+          <!-- Card 1: Notes -->
+          <a
+            href="#notes"
+            data-component-id="card-interactive"
+            data-component-type="card"
+            data-component-variant="interactive"
+            class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+          >
+            <div class="w-12 h-12 rounded-md bg-light-surface-container text-light-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">menu_book</span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Notes</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">AE, WPE, YE &amp; FE subjects across Level 1–4.</p>
+            </header>
+          </a>
+
+          <!-- Card 2: Lab Reports -->
+          <a
+            href="#lab-reports"
+            data-component-id="card-interactive"
+            data-component-type="card"
+            data-component-variant="interactive"
+            class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+          >
+            <div class="w-12 h-12 rounded-md bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">science</span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Lab Reports</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Practical lab manuals &amp; experiment sheets.</p>
+            </header>
+          </a>
+
+          <!-- Card 3: Syllabus -->
+          <a
+            href="#syllabus"
+            data-component-id="card-interactive"
+            data-component-type="card"
+            data-component-variant="interactive"
+            class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-md transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+          >
+            <div class="w-12 h-12 rounded-md bg-light-surface-container text-light-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">description</span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Syllabus</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Official BUTEX syllabus by Level &amp; Term.</p>
+            </header>
+          </a>
+        </div>
+      </section>
+
+      <!-- Recently Added Section -->
+      <section aria-label="Recently added" class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Recently added</h2>
+          <span class="font-label text-label-md text-light-secondary" data-design-text-token="label-md">Opens directly in Google Drive or Telegram</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+          <!-- Resource 1 -->
+          <article
+            data-component-id="card-action"
+            data-component-type="card"
+            data-component-variant="action"
+            class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md"
+          >
+            <div class="flex flex-col gap-gutter-sm">
+              <header class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span class="font-code text-code-md text-light-primary tabular-nums" data-design-text-token="code-md">WPE 101 · Level-1 Term-1</span>
+                  <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Polymer Science &amp; Engineering Notes</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-primary font-label text-label-sm shrink-0" data-design-text-token="label-sm">Drive</span>
+              </header>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                Class Notes · Polymerization mechanisms, degree of polymerization &amp; thermal transitions.
+              </p>
+            </div>
+            <footer class="flex items-center justify-between pt-3 border-t border-light-outline-variant">
+              <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">27 Dec 2026</span>
+              <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs text-light-primary font-label text-label-lg hover:underline">
+                <span data-design-text-token="label-lg">Open in Drive</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Resource 2 -->
+          <article
+            data-component-id="card-action"
+            data-component-type="card"
+            data-component-variant="action"
+            class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md"
+          >
+            <div class="flex flex-col gap-gutter-sm">
+              <header class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span class="font-code text-code-md text-light-primary tabular-nums" data-design-text-token="code-md">AE 201 · Level-2 Term-1</span>
+                  <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Apparel Production-I Lecture Sheet</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Telegram</span>
+              </header>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                Lecture Sheets · Sewing room machinery, needle geometry &amp; ISO stitch classifications.
+              </p>
+            </div>
+            <footer class="flex items-center justify-between pt-3 border-t border-light-outline-variant">
+              <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">26 Dec 2026</span>
+              <a href="https://t.me" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs text-light-secondary font-label text-label-lg hover:underline">
+                <span data-design-text-token="label-lg">Open in Telegram</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Resource 3 -->
+          <article
+            data-component-id="card-action"
+            data-component-type="card"
+            data-component-variant="action"
+            class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md"
+          >
+            <div class="flex flex-col gap-gutter-sm">
+              <header class="flex items-start justify-between gap-gutter-sm">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span class="font-code text-code-md text-light-primary tabular-nums" data-design-text-token="code-md">FE 205 · Level-2 Term-2</span>
+                  <h3 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Weaving-I Previous Questions (2019–2025)</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-light-surface-container-low text-light-primary font-label text-label-sm shrink-0" data-design-text-token="label-sm">Drive</span>
+              </header>
+              <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+                Previous Questions · Compiled BUTEX semester final question bank for Fabric Engineering.
+              </p>
+            </div>
+            <footer class="flex items-center justify-between pt-3 border-t border-light-outline-variant">
+              <span class="font-label text-label-sm text-light-on-surface-variant tabular-nums" data-design-text-token="label-sm">25 Dec 2026</span>
+              <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs text-light-primary font-label text-label-lg hover:underline">
+                <span data-design-text-token="label-lg">Open in Drive</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
+              </a>
+            </footer>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <!-- Minimal Footer -->
+    <footer class="bg-light-background border-t border-light-outline-variant py-gutter-lg">
+      <div class="max-w-6xl mx-auto px-gutter-xl flex flex-col sm:flex-row items-center justify-between gap-gutter-sm">
+        <span class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+          BTEC NOTEBOOK · Barishal Textile Engineering College (Affiliated with BUTEX)
+        </span>
+        <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">
+          Sign in with Google to submit new resource links
+        </span>
+      </div>
+    </footer>
+
+  </div>
+</body>
+</html>

@@ -1,0 +1,547 @@
+import { useCallback, useEffect, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  onSnapshot,
+  query,
+  updateDoc,
+  where,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  normalizeLocalhostIfNeeded,
+  OperationType,
+  signInWithGoogle,
+  signOutUser,
+} from './firebase';
+import type {
+  AppTab,
+  BloodDonor,
+  CommunityTab,
+  Department,
+  DepartmentCode,
+  LabReportItem,
+  ResourceCategory,
+  ResourceItem,
+  Subject,
+  SyllabusItem,
+} from './types';
+import { detectPlatform } from './types';
+import { Sidebar } from './components/Sidebar';
+import { CanvasHeader } from './components/CanvasHeader';
+import { BottomNav } from './components/BottomNav';
+import { AuthNoticeBanner } from './components/AuthNoticeBanner';
+import { AddResourceModal } from './components/AddResourceModal';
+import { Icon } from './components/Icons';
+import { HomePage } from './pages/HomePage';
+import { NotesPage } from './pages/NotesPage';
+import { CommunityPage } from './pages/CommunityPage';
+import { SyllabusPage } from './pages/SyllabusPage';
+import { AdminPage } from './pages/AdminPage';
+
+const THEME_STORAGE_KEY = 'btec-notebook-theme';
+
+const PAGE_META: Record<AppTab, { title: string; placeholder: string }> = {
+  home: { title: 'BTEC NOTEBOOK', placeholder: 'Search resources, subject codes...' },
+  notes: { title: 'ALL NOTES', placeholder: 'Search subject or code...' },
+  community: { title: 'BLOOD DONORS', placeholder: 'Search blood group or location...' },
+  syllabus: { title: 'SYLLABUS', placeholder: 'Search subject syllabus...' },
+  admin: { title: 'ADMIN APPROVAL', placeholder: 'Search pending file or subject...' },
+};
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [communityTab, setCommunityTab] = useState<CommunityTab>('blood');
+  const [notesInitialDept, setNotesInitialDept] = useState<DepartmentCode | null>(null);
+  const [notesInitialSubject, setNotesInitialSubject] = useState<Subject | null>(null);
+  const [searchByTab, setSearchByTab] = useState<Record<AppTab, string>>({
+    home: '',
+    notes: '',
+    community: '',
+    syllabus: '',
+    admin: '',
+  });
+
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [authNotice, setAuthNotice] = useState<{
+    message: string;
+    showOpenInBrowser: boolean;
+  } | null>(null);
+
+  const [toast, setToast] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
+
+  const [addModalState, setAddModalState] = useState<{
+    open: boolean;
+    subject: Subject | null;
+    category: ResourceCategory;
+  }>({ open: false, subject: null, category: 'Class Notes' });
+
+  // Public data loaded from Firestore
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [labReports, setLabReports] = useState<LabReportItem[]>([]);
+  const [syllabus, setSyllabus] = useState<SyllabusItem[]>([]);
+  const [bloodDonors, setBloodDonors] = useState<BloodDonor[]>([]);
+  const [loadingPublic, setLoadingPublic] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Admin-only pending queues
+  const [pendingResources, setPendingResources] = useState<ResourceItem[]>([]);
+  const [pendingLabs, setPendingLabs] = useState<LabReportItem[]>([]);
+
+  const showToast = useCallback((kind: 'success' | 'error', message: string) => {
+    setToast({ kind, message });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 4500);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, darkMode ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors
+    }
+  }, [darkMode]);
+
+  useEffect(() => {
+    normalizeLocalhostIfNeeded();
+  }, []);
+
+  const loadPublicData = useCallback(async () => {
+    setLoadingPublic(true);
+    setLoadError(null);
+    try {
+      const [deptSnap, subjSnap, resSnap, labSnap, sylSnap, donorSnap] = await Promise.all([
+        getDocs(collection(db, 'departments')).catch((e) =>
+          handleFirestoreError(e, OperationType.LIST, 'departments')
+        ),
+        getDocs(collection(db, 'subjects')).catch((e) =>
+          handleFirestoreError(e, OperationType.LIST, 'subjects')
+        ),
+        getDocs(query(collection(db, 'resources'), where('status', '==', 'approved'))).catch((e) =>
+          handleFirestoreError(e, OperationType.LIST, 'resources')
+        ),
+        getDocs(query(collection(db, 'labReports'), where('status', '==', 'approved'))).catch((e) =>
+          handleFirestoreError(e, OperationType.LIST, 'labReports')
+        ),
+        getDocs(collection(db, 'syllabus')).catch((e) =>
+          handleFirestoreError(e, OperationType.LIST, 'syllabus')
+        ),
+        getDocs(collection(db, 'bloodDonors')).catch((e) =>
+          handleFirestoreError(e, OperationType.LIST, 'bloodDonors')
+        ),
+      ]);
+
+      setDepartments(
+        deptSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Department, 'id'>) }))
+          .sort((a, b) => a.order - b.order)
+      );
+      setSubjects(
+        subjSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Subject, 'id'>) }))
+      );
+      setResources(
+        resSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceItem, 'id'>) }))
+      );
+      setLabReports(
+        labSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LabReportItem, 'id'>) }))
+      );
+      setSyllabus(
+        sylSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SyllabusItem, 'id'>) }))
+      );
+      setBloodDonors(
+        donorSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<BloodDonor, 'id'>) }))
+          .sort((a, b) => Number(b.available) - Number(a.available))
+      );
+    } catch {
+      setLoadError('Could not load academic resources right now. Please check your connection and retry.');
+    } finally {
+      setLoadingPublic(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPublicData();
+  }, [loadPublicData]);
+
+  useEffect(() => {
+    let unsubPendingRes: Unsubscribe | null = null;
+    let unsubPendingLabs: Unsubscribe | null = null;
+
+    const clearAdminListeners = () => {
+      unsubPendingRes?.();
+      unsubPendingLabs?.();
+      unsubPendingRes = null;
+      unsubPendingLabs = null;
+      setPendingResources([]);
+      setPendingLabs([]);
+    };
+
+    const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+      clearAdminListeners();
+      setIsAdmin(false);
+
+      if (!currentUser) {
+        setActiveTab((prev) => (prev === 'admin' ? 'home' : prev));
+        return;
+      }
+
+      let adminAllowed = false;
+      try {
+        const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
+        if (adminSnap.exists()) {
+          const data = adminSnap.data();
+          adminAllowed = data?.isAdmin === true || data?.role === 'admin';
+        }
+      } catch {
+        adminAllowed = false;
+      }
+
+      if (
+        !adminAllowed &&
+        currentUser.emailVerified &&
+        currentUser.email === 'assistancegfx@gmail.com'
+      ) {
+        adminAllowed = true;
+      }
+
+      setIsAdmin(adminAllowed);
+      if (!adminAllowed) {
+        setActiveTab((prev) => (prev === 'admin' ? 'home' : prev));
+        return;
+      }
+
+      unsubPendingRes = onSnapshot(
+        query(collection(db, 'resources'), where('status', '==', 'pending')),
+        (snap) => {
+          setPendingResources(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceItem, 'id'>) }))
+          );
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'resources')
+      );
+
+      unsubPendingLabs = onSnapshot(
+        query(collection(db, 'labReports'), where('status', '==', 'pending')),
+        (snap) => {
+          setPendingLabs(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LabReportItem, 'id'>) }))
+          );
+        },
+        (err) => handleFirestoreError(err, OperationType.LIST, 'labReports')
+      );
+    });
+
+    return () => {
+      unsubAuth();
+      clearAdminListeners();
+    };
+  }, []);
+
+  async function handleSignIn(): Promise<boolean> {
+    setSigningIn(true);
+    setAuthNotice(null);
+    const result = await signInWithGoogle();
+    setSigningIn(false);
+
+    if (result.user) {
+      showToast('success', `Signed in as ${result.user.displayName || 'Google User'}`);
+      return true;
+    }
+
+    if (result.errorMessage) {
+      setAuthNotice({
+        message: result.errorMessage,
+        showOpenInBrowser: result.needsExternalBrowser,
+      });
+    }
+    return false;
+  }
+
+  async function handleSignOut() {
+    try {
+      await signOutUser();
+      setActiveTab('home');
+      showToast('success', 'Signed out successfully.');
+    } catch {
+      showToast('error', 'Failed to sign out. Please try again.');
+    }
+  }
+
+  function handleNavigate(
+    tab: AppTab,
+    opts?: { communityTab?: CommunityTab; dept?: DepartmentCode; subject?: Subject }
+  ) {
+    if (opts?.communityTab) setCommunityTab(opts.communityTab);
+    if (opts?.dept) {
+      setNotesInitialDept(opts.dept);
+      setNotesInitialSubject(null);
+    }
+    if (opts?.subject) {
+      setNotesInitialSubject(opts.subject);
+      setNotesInitialDept(opts.subject.department);
+    }
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function openAddModal(subject: Subject | null = null, category: ResourceCategory = 'Class Notes') {
+    if (!auth.currentUser) {
+      const ok = await handleSignIn();
+      if (!ok) return;
+    }
+    setAddModalState({ open: true, subject, category });
+  }
+
+  async function handleSubmitResource(payload: {
+    subject: Subject;
+    title: string;
+    url: string;
+    category: ResourceCategory;
+    description: string;
+  }) {
+    let activeUser = auth.currentUser;
+    if (!activeUser) {
+      const ok = await handleSignIn();
+      if (!ok) throw new Error('Please sign in with Google to submit a resource link.');
+      activeUser = auth.currentUser;
+    }
+    if (!activeUser) throw new Error('Sign-in required.');
+
+    const newDoc = {
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      platform: detectPlatform(payload.url),
+      url: payload.url.trim(),
+      category: payload.category,
+      department: payload.subject.department,
+      level: payload.subject.level,
+      term: payload.subject.term,
+      subjectCode: payload.subject.code,
+      status: 'pending' as const,
+      submittedBy: (activeUser.displayName || 'BTEC Student').slice(0, 120),
+      ownerId: activeUser.uid,
+      uploadDate: new Date().toISOString(),
+    };
+
+    try {
+      await addDoc(collection(db, 'resources'), newDoc);
+      setAddModalState((prev) => ({ ...prev, open: false }));
+      showToast('success', 'Submitted! Your link will appear after Admin approval.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'resources');
+    }
+  }
+
+  async function handleApproveResource(id: string) {
+    try {
+      await updateDoc(doc(db, 'resources', id), { status: 'approved' });
+      showToast('success', 'Resource approved and published.');
+      await loadPublicData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `resources/${id}`);
+    }
+  }
+
+  async function handleDeleteResource(id: string) {
+    try {
+      await deleteDoc(doc(db, 'resources', id));
+      showToast('success', 'Submission rejected and removed.');
+      await loadPublicData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `resources/${id}`);
+    }
+  }
+
+  async function handleApproveLab(id: string) {
+    try {
+      await updateDoc(doc(db, 'labReports', id), { status: 'approved' });
+      showToast('success', 'Lab report approved and published.');
+      await loadPublicData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `labReports/${id}`);
+    }
+  }
+
+  async function handleDeleteLab(id: string) {
+    try {
+      await deleteDoc(doc(db, 'labReports', id));
+      showToast('success', 'Lab report rejected and removed.');
+      await loadPublicData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `labReports/${id}`);
+    }
+  }
+
+  const totalPending = pendingResources.length + pendingLabs.length;
+  const meta = PAGE_META[activeTab];
+
+  return (
+    <div className="min-h-screen bg-[#F1F5F9] dark:bg-[#000000] text-[#0F172A] dark:text-[#FFFFFF]">
+      <div className="min-h-screen max-w-screen-2xl mx-auto p-3 sm:p-4 lg:p-6 pb-24 lg:pb-6 flex flex-col lg:flex-row gap-4 lg:gap-6">
+        {/* Desktop Slim Left Sidebar */}
+        <Sidebar
+          activeTab={activeTab}
+          onNavigate={(tab) => handleNavigate(tab)}
+          onQuickAdd={() => openAddModal(null, 'Class Notes')}
+          isAdmin={isAdmin}
+          pendingCount={totalPending}
+        />
+
+        {/* Crisp White Main Canvas Panel */}
+        <main className="flex-1 min-w-0 canvas-panel p-4 sm:p-6 lg:p-8 flex flex-col gap-6 lg:gap-8">
+          <CanvasHeader
+            title={meta.title}
+            searchPlaceholder={meta.placeholder}
+            searchValue={searchByTab[activeTab]}
+            onSearchChange={(val) =>
+              setSearchByTab((prev) => ({ ...prev, [activeTab]: val }))
+            }
+            user={user}
+            isAdmin={isAdmin}
+            pendingCount={totalPending}
+            darkMode={darkMode}
+            onToggleDarkMode={() => setDarkMode((d) => !d)}
+            onSignIn={handleSignIn}
+            onSignOut={handleSignOut}
+            onNavigate={(tab) => handleNavigate(tab)}
+            signingIn={signingIn}
+          />
+
+          {authNotice && (
+            <AuthNoticeBanner
+              message={authNotice.message}
+              showOpenInBrowser={authNotice.showOpenInBrowser}
+              onDismiss={() => setAuthNotice(null)}
+            />
+          )}
+
+          {loadError && (
+            <div
+              role="alert"
+              className="rounded-card bg-error-container text-error-on-container px-4 py-3 text-sm font-medium flex items-center justify-between gap-3"
+            >
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={loadPublicData}
+                className="px-3.5 py-1 rounded-full bg-error text-white text-xs font-semibold"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {activeTab === 'home' && (
+            <HomePage
+              departments={departments}
+              subjects={subjects}
+              resources={resources}
+              searchQuery={searchByTab.home}
+              loading={loadingPublic}
+              onNavigate={handleNavigate}
+              onQuickAdd={() => openAddModal(null, 'Class Notes')}
+            />
+          )}
+
+          {activeTab === 'notes' && (
+            <NotesPage
+              subjects={subjects}
+              resources={resources}
+              searchQuery={searchByTab.notes}
+              loading={loadingPublic}
+              initialDept={notesInitialDept}
+              initialSubject={notesInitialSubject}
+              onAddFileForSubject={(subj, cat) => openAddModal(subj, cat)}
+            />
+          )}
+
+          {activeTab === 'community' && (
+            <CommunityPage
+              key={communityTab}
+              initialTab={communityTab}
+              bloodDonors={bloodDonors}
+              labReports={labReports}
+              subjects={subjects}
+              searchQuery={searchByTab.community}
+              loading={loadingPublic}
+            />
+          )}
+
+          {activeTab === 'syllabus' && (
+            <SyllabusPage
+              syllabus={syllabus}
+              searchQuery={searchByTab.syllabus}
+              loading={loadingPublic}
+            />
+          )}
+
+          {activeTab === 'admin' && isAdmin && (
+            <AdminPage
+              pendingResources={pendingResources}
+              pendingLabs={pendingLabs}
+              searchQuery={searchByTab.admin}
+              onApproveResource={handleApproveResource}
+              onDeleteResource={handleDeleteResource}
+              onApproveLab={handleApproveLab}
+              onDeleteLab={handleDeleteLab}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <BottomNav activeTab={activeTab} onNavigate={(tab) => handleNavigate(tab)} />
+
+      {/* Global Add Resource Modal */}
+      {addModalState.open && (
+        <AddResourceModal
+          subjects={subjects}
+          initialSubject={addModalState.subject}
+          defaultCategory={addModalState.category}
+          onClose={() => setAddModalState((prev) => ({ ...prev, open: false }))}
+          onSubmit={handleSubmitResource}
+        />
+      )}
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed left-1/2 -translate-x-1/2 bottom-20 lg:bottom-6 z-50 px-4 py-2.5 rounded-full shadow-lg text-sm font-medium flex items-center gap-2 max-w-[92vw] ${
+            toast.kind === 'error'
+              ? 'bg-error text-white'
+              : 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A]'
+          }`}
+        >
+          <Icon name={toast.kind === 'error' ? 'error' : 'check_circle'} className="text-[18px] shrink-0" filled />
+          <span className="truncate">{toast.message}</span>
+        </div>
+      )}
+    </div>
+  );
+}

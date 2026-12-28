@@ -1,0 +1,757 @@
+package bd.edu.btec.notebook
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import bd.edu.btec.notebook.data.*
+import bd.edu.btec.notebook.ui.*
+import bd.edu.btec.notebook.ui.theme.BtecNotebookTheme
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        FirebaseApp.initializeApp(this)
+        setContent {
+            BtecNotebookApp(activity = this)
+        }
+    }
+}
+
+@Composable
+private fun BtecNotebookApp(activity: ComponentActivity) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val prefs = remember { context.getSharedPreferences("btec_prefs", Context.MODE_PRIVATE) }
+    val repo = remember { BtecRepository() }
+
+    var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
+
+    DisposableEffect(darkMode) {
+        val barStyle = if (darkMode) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        activity.enableEdgeToEdge(
+            statusBarStyle = barStyle,
+            navigationBarStyle = barStyle,
+        )
+        onDispose {}
+    }
+    var activeTab by remember { mutableStateOf(AppTab.HOME) }
+    var savedDept by remember { mutableStateOf(prefs.getString("last_dept", "YE") ?: "YE") }
+    var savedLevel by remember { mutableIntStateOf(prefs.getInt("last_level", 1).coerceIn(1, 4)) }
+    var savedTerm by remember { mutableIntStateOf(prefs.getInt("last_term", 1).coerceIn(1, 2)) }
+    var openedSubject by remember { mutableStateOf<Subject?>(null) }
+    var pdfTarget by remember { mutableStateOf<PdfViewerTarget?>(null) }
+
+    var recentlyViewed by remember {
+        mutableStateOf(loadRecentlyViewed(prefs))
+    }
+
+    fun recordViewed(item: RecentlyViewedItem) {
+        val updated = (listOf(item) + recentlyViewed.filterNot { it.url == item.url }).take(15)
+        recentlyViewed = updated
+        saveRecentlyViewed(prefs, updated)
+    }
+
+    fun clearViewed() {
+        recentlyViewed = emptyList()
+        prefs.edit().remove("recently_viewed_json").apply()
+    }
+
+    fun updateDept(d: String) {
+        savedDept = d
+        prefs.edit().putString("last_dept", d).apply()
+    }
+    fun updateLevel(l: Int) {
+        savedLevel = l
+        prefs.edit().putInt("last_level", l).apply()
+    }
+    fun updateTerm(t: Int) {
+        savedTerm = t
+        prefs.edit().putInt("last_term", t).apply()
+    }
+
+    BackHandler(enabled = pdfTarget != null || openedSubject != null) {
+        if (pdfTarget != null) {
+            pdfTarget = null
+        } else {
+            openedSubject = null
+        }
+    }
+
+    val searchMap = remember {
+        mutableStateMapOf(
+            AppTab.HOME to "",
+            AppTab.NOTES to "",
+            AppTab.BLOOD to "",
+            AppTab.SYLLABUS to "",
+            AppTab.ADMIN to "",
+        )
+    }
+
+    var user by remember { mutableStateOf<FirebaseUser?>(repo.auth.currentUser) }
+    var isAdmin by remember { mutableStateOf(false) }
+
+    var departments by remember { mutableStateOf<List<Department>>(emptyList()) }
+    var subjects by remember { mutableStateOf<List<Subject>>(emptyList()) }
+    var resources by remember { mutableStateOf<List<ResourceItem>>(emptyList()) }
+    var labReports by remember { mutableStateOf<List<LabReportItem>>(emptyList()) }
+    var syllabus by remember { mutableStateOf<List<SyllabusItem>>(emptyList()) }
+    var bloodDonors by remember { mutableStateOf<List<BloodDonor>>(emptyList()) }
+    var loadingPublic by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+
+    var pendingResources by remember { mutableStateOf<List<ResourceItem>>(emptyList()) }
+    var pendingLabs by remember { mutableStateOf<List<LabReportItem>>(emptyList()) }
+
+    var addModalOpen by remember { mutableStateOf(false) }
+    var addModalSubject by remember { mutableStateOf<Subject?>(null) }
+    var addModalCategory by remember { mutableStateOf("Class Notes") }
+    var pendingOpenAddAfterLogin by remember { mutableStateOf(false) }
+
+    var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var updateDismissed by remember { mutableStateOf(false) }
+    var isDownloadingUpdate by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf(0f) }
+    var downloadedApkFile by remember { mutableStateOf<File?>(null) }
+    var needsInstallPermission by remember { mutableStateOf(false) }
+    var updateError by remember { mutableStateOf<String?>(null) }
+
+    fun openExternal(url: String) {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            scope.launch { snackbarHostState.showSnackbar("No app found to open this link.") }
+        }
+    }
+
+    fun callNumber(phone: String) {
+        try {
+            val clean = phone.filter { it.isDigit() || it == '+' }
+            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean")))
+        } catch (_: Exception) {
+            scope.launch { snackbarHostState.showSnackbar("Could not open dialer.") }
+        }
+    }
+
+    suspend fun refreshPublicData() {
+        loadingPublic = true
+        loadError = null
+        try {
+            val data = repo.loadPublicData()
+            departments = data.departments
+            subjects = data.subjects
+            resources = data.resources
+            labReports = data.labReports
+            syllabus = data.syllabus
+            bloodDonors = data.bloodDonors
+        } catch (e: Exception) {
+            loadError = e.message ?: "Unable to load resources. Check internet connection."
+        } finally {
+            loadingPublic = false
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshPublicData() }
+    LaunchedEffect(Unit) {
+        updateInfo = AppUpdater.checkForUpdate(context)
+    }
+
+    // Native browser-free Google Sign-In via Google Play Services
+    val webClientId = remember {
+        val id = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+        if (id != 0) context.getString(id) else ""
+    }
+    val gso = remember(webClientId) {
+        GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(webClientId)
+            .requestEmail()
+            .build()
+    }
+    val googleSignInClient = remember(gso) { GoogleSignIn.getClient(context, gso) }
+
+    val signInLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        try {
+            val account = task.getResult(ApiException::class.java)
+            val idToken = account.idToken ?: throw IllegalStateException("No ID token received")
+            val cred = GoogleAuthProvider.getCredential(idToken, null)
+            scope.launch {
+                try {
+                    val authRes = repo.auth.signInWithCredential(cred).await()
+                    user = authRes.user
+                    snackbarHostState.showSnackbar("Signed in as ${authRes.user?.displayName ?: "Google User"}")
+                    if (pendingOpenAddAfterLogin) {
+                        pendingOpenAddAfterLogin = false
+                        addModalOpen = true
+                    }
+                } catch (e: Exception) {
+                    pendingOpenAddAfterLogin = false
+                    snackbarHostState.showSnackbar("Sign-in failed: ${e.message}")
+                }
+            }
+        } catch (e: Exception) {
+            pendingOpenAddAfterLogin = false
+            scope.launch { snackbarHostState.showSnackbar("Google Sign-In cancelled or unavailable.") }
+        }
+    }
+
+    fun startGoogleSignIn() {
+        googleSignInClient.signOut().addOnCompleteListener {
+            signInLauncher.launch(googleSignInClient.signInIntent)
+        }
+    }
+
+    // Track auth state + admin role + realtime pending queues
+    DisposableEffect(user?.uid) {
+        var resReg: ListenerRegistration? = null
+        var labReg: ListenerRegistration? = null
+        val currentUser = user
+        if (currentUser == null) {
+            isAdmin = false
+            pendingResources = emptyList()
+            pendingLabs = emptyList()
+            if (activeTab == AppTab.ADMIN) activeTab = AppTab.HOME
+        } else {
+            scope.launch {
+                val allowed = repo.checkIsAdmin(currentUser)
+                isAdmin = allowed
+                if (!allowed) {
+                    if (activeTab == AppTab.ADMIN) activeTab = AppTab.HOME
+                    return@launch
+                }
+                resReg = repo.listenPendingResources(
+                    onData = { pendingResources = it },
+                    onError = { },
+                )
+                labReg = repo.listenPendingLabs(
+                    onData = { pendingLabs = it },
+                    onError = { },
+                )
+            }
+        }
+        onDispose {
+            resReg?.remove()
+            labReg?.remove()
+        }
+    }
+
+    val activeOpened = openedSubject
+    var subjectSearchQuery by remember(activeOpened?.id) { mutableStateOf("") }
+
+    val (title, placeholder) = when (activeTab) {
+        AppTab.HOME -> "BTEC NOTEBOOK" to "Search notes or subject code..."
+        AppTab.NOTES -> "Notes" to "Search any subject or code..."
+        AppTab.BLOOD -> "Blood Donors" to "Search blood group or location..."
+        AppTab.SYLLABUS -> "Syllabus" to ""
+        AppTab.ADMIN -> "Admin Approval" to "Search pending queue..."
+    }
+
+    fun requestAddFile(subject: Subject?, category: String) {
+        addModalSubject = subject
+        addModalCategory = category
+        if (repo.auth.currentUser == null) {
+            pendingOpenAddAfterLogin = true
+            startGoogleSignIn()
+        } else {
+            addModalOpen = true
+        }
+    }
+
+    val activePdf = pdfTarget
+    fun openSmart(url: String) {
+        val matchedRes = resources.firstOrNull { it.url == url }
+        val matchedSyl = syllabus.firstOrNull { it.url == url }
+        val label = matchedRes?.title ?: matchedSyl?.title ?: "PDF Document"
+        val code = matchedRes?.subjectCode ?: matchedSyl?.subjectCode ?: "DOC"
+        val platform = matchedRes?.platform ?: matchedSyl?.platform ?: detectPlatform(url)
+        val cat = matchedRes?.category ?: if (matchedSyl != null) "Syllabus" else ""
+
+        recordViewed(
+            RecentlyViewedItem(
+                title = label,
+                subjectCode = code,
+                platform = platform,
+                url = url,
+                category = cat,
+                viewedAt = nowIsoUtc(),
+            )
+        )
+
+        val isDriveFile = extractDriveFileId(url) != null
+        val isPdfUrl = url.lowercase().endsWith(".pdf")
+        if (isDriveFile || isPdfUrl) {
+            pdfTarget = PdfViewerTarget(title = label, originalUrl = url)
+        } else {
+            openExternal(url)
+        }
+    }
+
+    fun openSyllabusPdf(item: SyllabusItem) {
+        val direct = "https://btec-notebook-844426524507.asia-east1.run.app/download/syllabus/BTEC-Syllabus-${item.department}-L${item.level}-T${item.term}.pdf"
+        recordViewed(
+            RecentlyViewedItem(
+                title = item.title,
+                subjectCode = item.subjectCode,
+                platform = "Drive",
+                url = item.url,
+                category = "Syllabus",
+                viewedAt = nowIsoUtc(),
+                directPdfUrl = direct,
+            )
+        )
+        pdfTarget = PdfViewerTarget(
+            title = item.title,
+            originalUrl = item.url,
+            directPdfUrl = direct,
+        )
+    }
+
+    fun openRecentItem(item: RecentlyViewedItem) {
+        recordViewed(item.copy(viewedAt = nowIsoUtc()))
+        val isDriveFile = extractDriveFileId(item.url) != null
+        val isPdfUrl = item.url.lowercase().endsWith(".pdf")
+        if (!item.directPdfUrl.isNullOrBlank() || isDriveFile || isPdfUrl) {
+            pdfTarget = PdfViewerTarget(
+                title = item.title,
+                originalUrl = item.url,
+                directPdfUrl = item.directPdfUrl,
+            )
+        } else {
+            openExternal(item.url)
+        }
+    }
+
+    BtecNotebookTheme(darkTheme = darkMode) {
+        if (activePdf != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+            ) {
+                PdfViewerScreen(
+                    target = activePdf,
+                    onBack = { pdfTarget = null },
+                    onOpenExternal = ::openExternal,
+                )
+            }
+        } else if (activeOpened != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+            ) {
+                SubjectDetailScreen(
+                    subject = activeOpened,
+                    resources = resources,
+                    darkMode = darkMode,
+                    onBack = { openedSubject = null },
+                    onOpenUrl = ::openSmart,
+                    onAddFile = { cat -> requestAddFile(activeOpened, cat) },
+                )
+            }
+        } else Scaffold(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                BtecTopHeader(
+                    title = title,
+                    searchPlaceholder = placeholder,
+                    searchQuery = searchMap[activeTab].orEmpty(),
+                    onSearchChange = { searchMap[activeTab] = it },
+                    user = user,
+                    isAdmin = isAdmin,
+                    pendingCount = pendingResources.size + pendingLabs.size,
+                    darkMode = darkMode,
+                    onToggleDarkMode = {
+                        darkMode = !darkMode
+                        prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                    },
+                    onSignIn = { startGoogleSignIn() },
+                    onSignOut = {
+                        repo.auth.signOut()
+                        googleSignInClient.signOut()
+                        user = null
+                        isAdmin = false
+                        openedSubject = null
+                        activeTab = AppTab.HOME
+                        scope.launch { snackbarHostState.showSnackbar("Signed out.") }
+                    },
+                    onOpenAdmin = {
+                        if (isAdmin) {
+                            openedSubject = null
+                            activeTab = AppTab.ADMIN
+                        }
+                    },
+                    onLogoClick = {
+                        openedSubject = null
+                        activeTab = AppTab.HOME
+                    },
+                    showSearchBar = activeTab != AppTab.SYLLABUS,
+                )
+            },
+            bottomBar = {
+                BtecBottomNav(
+                    activeTab = if (activeTab == AppTab.ADMIN) AppTab.HOME else activeTab,
+                    onSelect = {
+                        openedSubject = null
+                        activeTab = it
+                    },
+                )
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+            ) {
+                when {
+                    loadError != null && departments.isEmpty() -> {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(24.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                loadError!!,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                            Button(onClick = { scope.launch { refreshPublicData() } }) {
+                                Text("Retry")
+                            }
+                        }
+                    }
+
+                    activeTab == AppTab.HOME -> HomeScreen(
+                        departments = departments,
+                        subjects = subjects,
+                        resources = resources,
+                        recentlyViewed = recentlyViewed,
+                        searchQuery = searchMap[AppTab.HOME].orEmpty(),
+                        loading = loadingPublic,
+                        darkMode = darkMode,
+                        onOpenUrl = ::openSmart,
+                        onOpenRecent = ::openRecentItem,
+                        onClearRecent = ::clearViewed,
+                        onNavigateDept = { dept ->
+                            updateDept(dept)
+                            openedSubject = null
+                            activeTab = AppTab.NOTES
+                        },
+                        onOpenSubject = { subj -> openedSubject = subj },
+                        onNavigateTab = { tab ->
+                            openedSubject = null
+                            activeTab = tab
+                        },
+                        onQuickAdd = { requestAddFile(null, "Class Notes") },
+                    )
+
+                    activeTab == AppTab.NOTES -> NotesScreen(
+                        subjects = subjects,
+                        resources = resources,
+                        searchQuery = searchMap[AppTab.NOTES].orEmpty(),
+                        loading = loadingPublic,
+                        darkMode = darkMode,
+                        selectedDept = savedDept,
+                        selectedLevel = savedLevel,
+                        selectedTerm = savedTerm,
+                        onSelectDept = ::updateDept,
+                        onSelectLevel = ::updateLevel,
+                        onSelectTerm = ::updateTerm,
+                        onOpenSubject = { subj -> openedSubject = subj },
+                    )
+
+                    activeTab == AppTab.BLOOD -> BloodScreen(
+                        bloodDonors = bloodDonors,
+                        searchQuery = searchMap[AppTab.BLOOD].orEmpty(),
+                        loading = loadingPublic,
+                        darkMode = darkMode,
+                        onCallDonor = ::callNumber,
+                    )
+
+                    activeTab == AppTab.SYLLABUS -> SyllabusScreen(
+                        syllabus = syllabus,
+                        selectedDept = savedDept,
+                        onSelectDept = ::updateDept,
+                        loading = loadingPublic,
+                        darkMode = darkMode,
+                        onOpenSyllabusPdf = ::openSyllabusPdf,
+                    )
+
+                    activeTab == AppTab.ADMIN && isAdmin -> AdminApprovalScreen(
+                        pendingResources = pendingResources,
+                        pendingLabs = pendingLabs,
+                        searchQuery = searchMap[AppTab.ADMIN].orEmpty(),
+                        darkMode = darkMode,
+                        onOpenUrl = ::openExternal,
+                        onApproveResource = { id ->
+                            scope.launch {
+                                try {
+                                    repo.approveResource(id)
+                                    snackbarHostState.showSnackbar("Approved and published.")
+                                    refreshPublicData()
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onRejectResource = { id ->
+                            scope.launch {
+                                try {
+                                    repo.deleteResource(id)
+                                    snackbarHostState.showSnackbar("Rejected and deleted.")
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onApproveLab = { id ->
+                            scope.launch {
+                                try {
+                                    repo.approveLab(id)
+                                    snackbarHostState.showSnackbar("Lab report approved.")
+                                    refreshPublicData()
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onRejectLab = { id ->
+                            scope.launch {
+                                try {
+                                    repo.deleteLab(id)
+                                    snackbarHostState.showSnackbar("Lab report deleted.")
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        if (addModalOpen) {
+            AddResourceSheet(
+                subjects = subjects,
+                initialSubject = addModalSubject,
+                defaultCategory = addModalCategory,
+                onDismiss = { addModalOpen = false },
+                onSubmit = { subj, t, u, c, d ->
+                    val current = repo.auth.currentUser ?: throw IllegalStateException("Please sign in first.")
+                    repo.submitPendingResource(current, subj, t, u, c, d)
+                    snackbarHostState.showSnackbar("Submitted! Will appear after Admin approval.")
+                },
+            )
+        }
+
+        val pendingUpdate = updateInfo
+        if (pendingUpdate != null && (!updateDismissed || pendingUpdate.mandatory)) {
+            val currentVer = remember { AppUpdater.getCurrentVersionName(context) }
+            AlertDialog(
+                onDismissRequest = {
+                    if (!pendingUpdate.mandatory && !isDownloadingUpdate) {
+                        updateDismissed = true
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                title = {
+                    Text(
+                        text = "Update Available (v${pendingUpdate.versionName})",
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Current: v$currentVer → New: v${pendingUpdate.versionName}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = pendingUpdate.changelog,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (isDownloadingUpdate) {
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { updateProgress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text = "Downloading update... ${(updateProgress * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        if (needsInstallPermission && downloadedApkFile != null) {
+                            Text(
+                                text = "Allow \"Install unknown apps\" for BTEC NOTEBOOK once, then return and tap Install Update.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        updateError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    val apkReady = downloadedApkFile
+                    Button(
+                        enabled = !isDownloadingUpdate,
+                        onClick = {
+                            updateError = null
+                            if (apkReady != null && apkReady.exists()) {
+                                if (AppUpdater.canInstallPackages(context)) {
+                                    needsInstallPermission = false
+                                    try {
+                                        AppUpdater.installApk(context, apkReady)
+                                    } catch (e: Exception) {
+                                        updateError = e.message ?: "Could not open installer."
+                                    }
+                                } else {
+                                    needsInstallPermission = true
+                                    try {
+                                        AppUpdater.openInstallPermissionSettings(context)
+                                    } catch (e: Exception) {
+                                        updateError = e.message ?: "Could not open permission settings."
+                                    }
+                                }
+                            } else {
+                                isDownloadingUpdate = true
+                                updateProgress = 0f
+                                scope.launch {
+                                    try {
+                                        val file = AppUpdater.downloadApk(
+                                            context = context,
+                                            apkUrl = pendingUpdate.apkUrl,
+                                            onProgress = { p -> updateProgress = p },
+                                        )
+                                        downloadedApkFile = file
+                                        if (AppUpdater.canInstallPackages(context)) {
+                                            needsInstallPermission = false
+                                            AppUpdater.installApk(context, file)
+                                        } else {
+                                            needsInstallPermission = true
+                                        }
+                                    } catch (e: Exception) {
+                                        updateError = e.message ?: "Download failed. Please try again."
+                                    } finally {
+                                        isDownloadingUpdate = false
+                                    }
+                                }
+                            }
+                        },
+                    ) {
+                        val label = when {
+                            isDownloadingUpdate -> "Downloading..."
+                            apkReady != null && apkReady.exists() && needsInstallPermission && !AppUpdater.canInstallPackages(context) -> "Allow & Install"
+                            apkReady != null && apkReady.exists() -> "Install Update"
+                            else -> "Update Now"
+                        }
+                        Text(label)
+                    }
+                },
+                dismissButton = {
+                    if (!pendingUpdate.mandatory && !isDownloadingUpdate) {
+                        TextButton(onClick = { updateDismissed = true }) {
+                            Text("Later")
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+private fun loadRecentlyViewed(prefs: android.content.SharedPreferences): List<RecentlyViewedItem> {
+    val raw = prefs.getString("recently_viewed_json", null) ?: return emptyList()
+    return try {
+        val arr = JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val url = obj.optString("url", "")
+                if (url.isBlank()) continue
+                add(
+                    RecentlyViewedItem(
+                        title = obj.optString("title", "Document"),
+                        subjectCode = obj.optString("subjectCode", "DOC"),
+                        platform = obj.optString("platform", "Drive"),
+                        url = url,
+                        category = obj.optString("category", ""),
+                        viewedAt = obj.optString("viewedAt", ""),
+                        directPdfUrl = obj.optString("directPdfUrl", "").ifBlank { null },
+                    )
+                )
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun saveRecentlyViewed(prefs: android.content.SharedPreferences, items: List<RecentlyViewedItem>) {
+    val arr = JSONArray()
+    items.take(15).forEach { item ->
+        arr.put(
+            JSONObject().apply {
+                put("title", item.title)
+                put("subjectCode", item.subjectCode)
+                put("platform", item.platform)
+                put("url", item.url)
+                put("category", item.category)
+                put("viewedAt", item.viewedAt)
+                if (!item.directPdfUrl.isNullOrBlank()) put("directPdfUrl", item.directPdfUrl)
+            }
+        )
+    }
+    prefs.edit().putString("recently_viewed_json", arr.toString()).apply()
+}
+

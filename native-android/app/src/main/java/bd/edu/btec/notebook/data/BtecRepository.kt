@@ -1,0 +1,247 @@
+package bd.edu.btec.notebook.data
+
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.tasks.await
+
+data class PublicDataBundle(
+    val departments: List<Department>,
+    val subjects: List<Subject>,
+    val resources: List<ResourceItem>,
+    val labReports: List<LabReportItem>,
+    val syllabus: List<SyllabusItem>,
+    val bloodDonors: List<BloodDonor>,
+)
+
+class BtecRepository {
+    val auth: FirebaseAuth = FirebaseAuth.getInstance()
+    val db: FirebaseFirestore = FirebaseFirestore.getInstance(
+        FirebaseApp.getInstance(),
+        "btec-notebook-db",
+    )
+
+    suspend fun loadPublicData(): PublicDataBundle = coroutineScope {
+        val deptD = async { db.collection("departments").get().await() }
+        val subjD = async { db.collection("subjects").get().await() }
+        val resD = async {
+            db.collection("resources").whereEqualTo("status", "approved").get().await()
+        }
+        val labD = async {
+            db.collection("labReports").whereEqualTo("status", "approved").get().await()
+        }
+        val sylD = async { db.collection("syllabus").get().await() }
+        val donorD = async { db.collection("bloodDonors").get().await() }
+
+        val departments = deptD.await().documents.map { d ->
+            Department(
+                id = d.id,
+                code = d.getString("code").orEmpty(),
+                name = d.getString("name").orEmpty(),
+                description = d.getString("description").orEmpty(),
+                icon = d.getString("icon") ?: "school",
+                order = (d.getLong("order") ?: 0L).toInt(),
+            )
+        }.sortedBy { it.order }
+
+        val subjects = subjD.await().documents.map { d ->
+            Subject(
+                id = d.id,
+                code = d.getString("code").orEmpty(),
+                name = d.getString("name").orEmpty(),
+                department = d.getString("department") ?: "AE",
+                level = (d.getLong("level") ?: 1L).toInt(),
+                term = (d.getLong("term") ?: 1L).toInt(),
+                isPractical = d.getBoolean("isPractical") ?: false,
+            )
+        }
+
+        val resources = resD.await().documents.map { d ->
+            ResourceItem(
+                id = d.id,
+                title = d.getString("title").orEmpty(),
+                description = d.getString("description").orEmpty(),
+                platform = d.getString("platform") ?: "Drive",
+                url = d.getString("url").orEmpty(),
+                category = d.getString("category") ?: "Class Notes",
+                department = d.getString("department") ?: "AE",
+                level = (d.getLong("level") ?: 1L).toInt(),
+                term = (d.getLong("term") ?: 1L).toInt(),
+                subjectCode = d.getString("subjectCode").orEmpty(),
+                status = d.getString("status") ?: "approved",
+                submittedBy = d.getString("submittedBy").orEmpty(),
+                ownerId = d.getString("ownerId").orEmpty(),
+                uploadDate = d.getString("uploadDate").orEmpty(),
+            )
+        }
+
+        val labReports = labD.await().documents.map { d ->
+            LabReportItem(
+                id = d.id,
+                title = d.getString("title").orEmpty(),
+                description = d.getString("description").orEmpty(),
+                platform = d.getString("platform") ?: "Drive",
+                url = d.getString("url").orEmpty(),
+                department = d.getString("department") ?: "AE",
+                level = (d.getLong("level") ?: 1L).toInt(),
+                term = (d.getLong("term") ?: 1L).toInt(),
+                subjectCode = d.getString("subjectCode").orEmpty(),
+                uploadDate = d.getString("uploadDate").orEmpty(),
+                status = d.getString("status") ?: "approved",
+            )
+        }
+
+        val syllabus = sylD.await().documents.map { d ->
+            SyllabusItem(
+                id = d.id,
+                department = d.getString("department") ?: "AE",
+                level = (d.getLong("level") ?: 1L).toInt(),
+                term = (d.getLong("term") ?: 1L).toInt(),
+                subjectCode = d.getString("subjectCode").orEmpty(),
+                subjectName = d.getString("subjectName").orEmpty(),
+                title = d.getString("title").orEmpty(),
+                platform = d.getString("platform") ?: "Drive",
+                url = d.getString("url").orEmpty(),
+                updatedDate = d.getString("updatedDate").orEmpty(),
+            )
+        }
+
+        val donors = donorD.await().documents.map { d ->
+            BloodDonor(
+                id = d.id,
+                name = d.getString("name").orEmpty(),
+                bloodGroup = d.getString("bloodGroup") ?: "O+",
+                contactNumber = d.getString("contactNumber").orEmpty(),
+                location = d.getString("location").orEmpty(),
+                department = d.getString("department") ?: "AE",
+                batch = (d.getLong("batch") ?: 14L).toInt(),
+                available = d.getBoolean("available") ?: false,
+            )
+        }.sortedByDescending { it.available }
+
+        PublicDataBundle(departments, subjects, resources, labReports, syllabus, donors)
+    }
+
+    suspend fun checkIsAdmin(user: FirebaseUser): Boolean {
+        try {
+            val snap = db.collection("admins").document(user.uid).get().await()
+            if (snap.exists()) {
+                val isAdminFlag = snap.getBoolean("isAdmin") == true
+                val roleAdmin = snap.getString("role") == "admin"
+                if (isAdminFlag || roleAdmin) return true
+            }
+        } catch (_: Exception) {
+        }
+        return user.isEmailVerified && user.email == "assistancegfx@gmail.com"
+    }
+
+    fun listenPendingResources(
+        onData: (List<ResourceItem>) -> Unit,
+        onError: (Exception) -> Unit,
+    ): ListenerRegistration {
+        return db.collection("resources")
+            .whereEqualTo("status", "pending")
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    onError(err)
+                    return@addSnapshotListener
+                }
+                val list = snap?.documents.orEmpty().map { d ->
+                    ResourceItem(
+                        id = d.id,
+                        title = d.getString("title").orEmpty(),
+                        description = d.getString("description").orEmpty(),
+                        platform = d.getString("platform") ?: "Drive",
+                        url = d.getString("url").orEmpty(),
+                        category = d.getString("category") ?: "Class Notes",
+                        department = d.getString("department") ?: "AE",
+                        level = (d.getLong("level") ?: 1L).toInt(),
+                        term = (d.getLong("term") ?: 1L).toInt(),
+                        subjectCode = d.getString("subjectCode").orEmpty(),
+                        status = d.getString("status") ?: "pending",
+                        submittedBy = d.getString("submittedBy").orEmpty(),
+                        ownerId = d.getString("ownerId").orEmpty(),
+                        uploadDate = d.getString("uploadDate").orEmpty(),
+                    )
+                }
+                onData(list)
+            }
+    }
+
+    fun listenPendingLabs(
+        onData: (List<LabReportItem>) -> Unit,
+        onError: (Exception) -> Unit,
+    ): ListenerRegistration {
+        return db.collection("labReports")
+            .whereEqualTo("status", "pending")
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    onError(err)
+                    return@addSnapshotListener
+                }
+                val list = snap?.documents.orEmpty().map { d ->
+                    LabReportItem(
+                        id = d.id,
+                        title = d.getString("title").orEmpty(),
+                        description = d.getString("description").orEmpty(),
+                        platform = d.getString("platform") ?: "Drive",
+                        url = d.getString("url").orEmpty(),
+                        department = d.getString("department") ?: "AE",
+                        level = (d.getLong("level") ?: 1L).toInt(),
+                        term = (d.getLong("term") ?: 1L).toInt(),
+                        subjectCode = d.getString("subjectCode").orEmpty(),
+                        uploadDate = d.getString("uploadDate").orEmpty(),
+                        status = d.getString("status") ?: "pending",
+                    )
+                }
+                onData(list)
+            }
+    }
+
+    suspend fun submitPendingResource(
+        user: FirebaseUser,
+        subject: Subject,
+        title: String,
+        url: String,
+        category: String,
+        description: String,
+    ) {
+        val displayName = user.displayName?.takeIf { it.isNotBlank() }?.take(120) ?: "BTEC Student"
+        val docData = hashMapOf<String, Any>(
+            "title" to title.trim().take(200),
+            "description" to description.trim().take(600),
+            "platform" to detectPlatform(url),
+            "url" to url.trim(),
+            "category" to category,
+            "department" to subject.department,
+            "level" to subject.level,
+            "term" to subject.term,
+            "subjectCode" to subject.code,
+            "status" to "pending",
+            "submittedBy" to displayName,
+            "ownerId" to user.uid,
+            "uploadDate" to nowIsoUtc(),
+        )
+        db.collection("resources").add(docData).await()
+    }
+
+    suspend fun approveResource(id: String) {
+        db.collection("resources").document(id).update("status", "approved").await()
+    }
+
+    suspend fun deleteResource(id: String) {
+        db.collection("resources").document(id).delete().await()
+    }
+
+    suspend fun approveLab(id: String) {
+        db.collection("labReports").document(id).update("status", "approved").await()
+    }
+
+    suspend fun deleteLab(id: String) {
+        db.collection("labReports").document(id).delete().await()
+    }
+}

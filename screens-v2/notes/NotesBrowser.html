@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BTEC NOTEBOOK — All Notes</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-screen bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body">
+  <div class="min-h-screen p-gutter-md lg:p-gutter-lg flex flex-col lg:flex-row gap-gutter-lg max-w-screen-2xl mx-auto">
+
+    <!-- Slim Left Sidebar (Shell Parity) -->
+    <aside class="w-full lg:w-60 shrink-0 flex flex-col justify-between py-gutter-sm px-gutter-xs gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <a href="../home/HomeDashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm">
+          <span class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu_book</span>
+          </span>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-light-on-background dark:text-dark-on-background tracking-tight" data-design-text-token="title-md">BTEC NOTEBOOK</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-outline" data-design-text-token="mono-sm">BUTEX Affiliated</span>
+          </div>
+        </a>
+
+        <button
+          type="button"
+          onclick="openAddModal()"
+          data-component-id="button-add-sidebar"
+          data-component-type="button"
+          data-component-variant="secondary"
+          class="w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-light-primary transition-colors duration-state-change ease-state-change"
+        >
+          <span class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">add_circle</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Add File</span>
+          </span>
+          <span class="flex items-center gap-gutter-xs" aria-hidden="true">
+            <span class="w-2 h-2 rounded-full bg-dept-ae"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-wpe"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-ye"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-fe"></span>
+          </span>
+        </button>
+
+        <nav aria-label="Primary Navigation" class="flex flex-row lg:flex-col gap-gutter-xs overflow-x-auto">
+          <a href="../home/HomeDashboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Home</span>
+          </a>
+          <a href="NotesBrowser.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder_open</span>
+            <span data-design-text-token="label-lg">Notes</span>
+          </a>
+          <a href="../community/CommunityHub.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">diversity_3</span>
+            <span data-design-text-token="label-lg">Community</span>
+          </a>
+          <a href="../syllabus/SyllabusDirectory.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">assignment</span>
+            <span data-design-text-token="label-lg">Syllabus</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="hidden lg:flex items-center gap-gutter-xs px-gutter-md text-light-on-surface-variant dark:text-dark-outline">
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Barishal Textile Engineering College</span>
+      </div>
+    </aside>
+
+    <!-- Crisp White Main Canvas -->
+    <main class="flex-1 min-w-0 bg-light-surface dark:bg-dark-surface rounded-lg border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- Top Header Bar (Shell Parity) -->
+      <header class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <h1 class="font-headline text-headline-lg uppercase tracking-tight text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">ALL NOTES</h1>
+
+        <form
+          data-component-id="searchbar-standard"
+          data-component-type="searchbar"
+          data-component-variant="standard"
+          role="search"
+          onsubmit="event.preventDefault();"
+          class="flex-1 max-w-md min-w-56 flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-light-primary transition-colors duration-state-change ease-state-change"
+        >
+          <button type="submit" aria-label="Search subject" class="inline-flex items-center justify-center text-light-outline dark:text-dark-outline">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">search</span>
+          </button>
+          <input
+            id="notes-search"
+            type="search"
+            oninput="renderSubjects()"
+            aria-label="Search subject"
+            placeholder="Search subject or code..."
+            class="w-full bg-transparent border-0 p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:ring-0"
+          />
+        </form>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button
+            type="button"
+            onclick="toggleDarkMode()"
+            aria-label="Toggle dark mode"
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change"
+          >
+            <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="toggleGoogleAuth(this)"
+            data-component-id="button-secondary"
+            data-component-type="button"
+            data-component-variant="secondary"
+            class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:border-light-primary transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">account_circle</span>
+            <span id="auth-label" data-design-text-token="label-md">Sign in with Google</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Academic Hierarchy Step Navigation -->
+      <section aria-label="Academic Hierarchy Filter" class="flex flex-col gap-gutter-md">
+        <!-- Breadcrumb Trail -->
+        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="text-light-primary dark:text-dark-primary" id="bc-dept" data-design-text-token="label-md">WPE</span>
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">chevron_right</span>
+          <span id="bc-level" data-design-text-token="label-md">Level 3</span>
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">chevron_right</span>
+          <span id="bc-term" data-design-text-token="label-md">Term I</span>
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">chevron_right</span>
+          <span class="text-light-on-surface dark:text-dark-on-surface" id="bc-subject" data-design-text-token="label-md">WPE-301 Wet Processing Technology II</span>
+        </nav>
+
+        <!-- Selectors Row -->
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <!-- Department Selector -->
+          <div class="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Department">
+            <button type="button" onclick="selectDept('AE', this)" class="dept-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md">AE</button>
+            <button type="button" onclick="selectDept('WPE', this)" class="dept-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">WPE</button>
+            <button type="button" onclick="selectDept('YE', this)" class="dept-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md">YE</button>
+            <button type="button" onclick="selectDept('FE', this)" class="dept-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md">FE</button>
+          </div>
+
+          <!-- Level Selector -->
+          <div class="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Level">
+            <button type="button" onclick="selectLevel('1', this)" class="lvl-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md">Level 1</button>
+            <button type="button" onclick="selectLevel('2', this)" class="lvl-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md">Level 2</button>
+            <button type="button" onclick="selectLevel('3', this)" class="lvl-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">Level 3</button>
+            <button type="button" onclick="selectLevel('4', this)" class="lvl-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md">Level 4</button>
+          </div>
+
+          <!-- Term Selector -->
+          <div class="flex items-center gap-gutter-xs" role="group" aria-label="Term">
+            <button type="button" onclick="selectTerm('I', this)" class="term-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">Term I</button>
+            <button type="button" onclick="selectTerm('II', this)" class="term-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md">Term II</button>
+          </div>
+        </div>
+
+        <!-- Subject Folder Cards Grid -->
+        <div id="subjects-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+          <!-- Populated dynamically by JS for AE, WPE, YE, FE Level 1-4 Term I-II -->
+        </div>
+      </section>
+
+      <!-- Active Subject Resource View -->
+      <section aria-labelledby="subject-heading" class="flex flex-col gap-gutter-md pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <span id="active-subject-code" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary" data-design-text-token="mono-sm">WPE-301</span>
+            <h2 id="subject-heading" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Wet Processing Technology II</h2>
+          </div>
+
+          <button
+            type="button"
+            onclick="openAddModal()"
+            data-component-id="button-with-icon"
+            data-component-type="button"
+            data-component-variant="with-icon"
+            class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-on-primary-container transition-colors"
+          >
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg">Add File</span>
+          </button>
+        </div>
+
+        <!-- 6 Category Filter Tabs -->
+        <div role="tablist" aria-label="Resource categories" class="flex flex-wrap items-center gap-gutter-xs">
+          <button type="button" role="tab" aria-selected="true" onclick="selectCategory('All', this)" class="cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">All</button>
+          <button type="button" role="tab" aria-selected="false" onclick="selectCategory('Class Notes', this)" class="cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md">Class Notes</button>
+          <button type="button" role="tab" aria-selected="false" onclick="selectCategory('Lecture Sheets', this)" class="cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md">Lecture Sheets</button>
+          <button type="button" role="tab" aria-selected="false" onclick="selectCategory('Previous Questions', this)" class="cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md">Previous Questions</button>
+          <button type="button" role="tab" aria-selected="false" onclick="selectCategory('Suggestions', this)" class="cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md">Suggestions</button>
+          <button type="button" role="tab" aria-selected="false" onclick="selectCategory('Important Materials', this)" class="cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md">Important Materials</button>
+          <button type="button" role="tab" aria-selected="false" onclick="selectCategory('Other Resources', this)" class="cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md">Other Resources</button>
+        </div>
+
+        <!-- Subject Resources Grid + Dashed Add File Card -->
+        <div id="subject-resources" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md items-stretch">
+          <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" data-cat="Class Notes" class="note-item h-full rounded-lg bg-pastel-lime text-on-pastel-lime p-gutter-lg flex flex-col justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">24 Dec 2026</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+            </header>
+            <div>
+              <h3 class="font-headline text-title-md" data-design-text-token="title-md">Reactive &amp; Vat Dyeing Kinetics</h3>
+              <p class="font-body text-body-sm mt-gutter-xs" data-design-text-token="body-sm">Handwritten class notes covering fixation mechanisms and shade matching.</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface text-light-on-surface" data-design-text-token="mono-sm">Google Drive</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Class Notes</span>
+            </footer>
+          </a>
+
+          <a href="https://t.me" target="_blank" rel="noopener noreferrer" data-cat="Lecture Sheets" class="note-item h-full rounded-lg bg-pastel-blue text-on-pastel-blue p-gutter-lg flex flex-col justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">18 Dec 2026</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+            </header>
+            <div>
+              <h3 class="font-headline text-title-md" data-design-text-token="title-md">Disperse Dyeing of Polyester</h3>
+              <p class="font-body text-body-sm mt-gutter-xs" data-design-text-token="body-sm">Official lecture slides on HTHP dyeing curves and carrier dyeing.</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface text-light-on-surface" data-design-text-token="mono-sm">Telegram</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Lecture Sheets</span>
+            </footer>
+          </a>
+
+          <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" data-cat="Previous Questions" class="note-item h-full rounded-lg bg-pastel-coral text-on-pastel-coral p-gutter-lg flex flex-col justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">10 Dec 2026</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+            </header>
+            <div>
+              <h3 class="font-headline text-title-md" data-design-text-token="title-md">BUTEX Term Final Archive (2019–2025)</h3>
+              <p class="font-body text-body-sm mt-gutter-xs" data-design-text-token="body-sm">Compiled question papers with marks distribution and CT questions.</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded-full bg-light-surface text-light-on-surface" data-design-text-token="mono-sm">Google Drive</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Previous Questions</span>
+            </footer>
+          </a>
+
+          <!-- Dashed Add File Card -->
+          <div
+            role="button"
+            tabindex="0"
+            onclick="openAddModal()"
+            onkeydown="if(event.key==='Enter'||event.key===' ')openAddModal()"
+            data-component-id="card-interactive-2"
+            data-component-type="card"
+            data-component-variant="interactive"
+            class="h-full min-h-40 rounded-lg bg-light-surface dark:bg-dark-surface border-2 border-dashed border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col items-center justify-center gap-gutter-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-light-primary hover:text-light-primary transition-colors duration-state-change ease-state-change cursor-pointer"
+          >
+            <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">note_add</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Add File</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add File Modal (with Google Sign-In prompt check) -->
+  <dialog
+    id="add-file-modal"
+    data-component-id="modal-standard"
+    data-component-type="modal"
+    data-component-variant="standard"
+    aria-labelledby="notes-modal-title"
+    class="w-full max-w-md rounded-lg bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg backdrop:bg-light-inverse-surface/40"
+  >
+    <header class="flex items-start justify-between gap-gutter-md mb-gutter-md">
+      <div>
+        <h2 id="notes-modal-title" class="font-headline text-title-lg" data-design-text-token="title-lg">Add Resource to Subject</h2>
+        <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-sm">Submitted to Firestore with status: pending for Admin approval.</p>
+      </div>
+      <button type="button" onclick="document.getElementById('add-file-modal').close()" aria-label="Close dialog" class="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+    <form onsubmit="event.preventDefault(); document.getElementById('add-file-modal').close();" class="flex flex-col gap-gutter-md">
+      <div class="flex flex-col gap-gutter-xs">
+        <label for="notes-file-name" class="font-label text-label-md" data-design-text-token="label-md">File Name</label>
+        <input id="notes-file-name" type="text" required placeholder="e.g., WPE-301 Suggestion 2026" class="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-md py-gutter-sm font-body text-body-md" />
+      </div>
+      <div class="flex flex-col gap-gutter-xs">
+        <label for="notes-file-link" class="font-label text-label-md" data-design-text-token="label-md">Link (Drive / Telegram URL)</label>
+        <input id="notes-file-link" type="url" required placeholder="https://drive.google.com/..." class="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-md py-gutter-sm font-body text-body-md" />
+      </div>
+      <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-sm">
+        <button type="button" onclick="document.getElementById('add-file-modal').close()" class="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-lg">
+          <span data-design-text-token="label-lg">Cancel</span>
+        </button>
+        <button type="submit" class="px-gutter-lg py-gutter-sm rounded-md bg-light-primary text-light-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Submit</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script>
+    const SUBJECTS = {
+      AE: {
+        '1-I': [['TEM-101', 'Natural Textile Fibers'], ['CHEM-101', 'Chemistry I'], ['MATH-101', 'Mathematics I'], ['PHY-101', 'Physics I']],
+        '2-I': [['AE-201', 'Apparel Manufacturing I'], ['AE-204', 'Sewing Machinery'], ['FE-201', 'Weaving Technology I'], ['STAT-201', 'Statistics for Textiles']],
+        '3-I': [['AE-301', 'Apparel Manufacturing II'], ['AE-303', 'Pattern Making & Grading'], ['WPE-305', 'Garment Washing & Finishing'], ['TMD-301', 'Apparel Merchandising']],
+        '4-I': [['AE-401', 'Apparel Production Engineering'], ['AE-403', 'CAD/CAM in Apparel'], ['AE-405', 'Apparel Quality Assurance'], ['IPE-401', 'Industrial Engineering']]
+      },
+      WPE: {
+        '1-I': [['TEM-101', 'Natural Textile Fibers'], ['CHEM-101', 'Chemistry I'], ['MATH-101', 'Mathematics I'], ['PHY-101', 'Physics I']],
+        '2-I': [['WPE-201', 'Wet Processing Technology I'], ['WPE-203', 'Textile Coloration Chemistry'], ['FE-201', 'Weaving Technology I'], ['YE-203', 'Yarn Manufacturing I']],
+        '3-I': [['WPE-301', 'Wet Processing Technology II'], ['WPE-303', 'Textile Printing Technology'], ['WPE-305', 'Color Science & Spectrophotometry'], ['WPE-307', 'Textile Finishing Processes']],
+        '4-I': [['WPE-401', 'Technical Wet Processing'], ['WPE-403', 'Effluent Treatment & Sustainability'], ['WPE-405', 'Functional Finishing'], ['WPE-407', 'Dyeing & Printing Mill Design']]
+      },
+      YE: {
+        '1-I': [['TEM-101', 'Natural Textile Fibers'], ['CHEM-101', 'Chemistry I'], ['MATH-101', 'Mathematics I'], ['PHY-101', 'Physics I']],
+        '2-I': [['YE-201', 'Man-Made Textile Fibers'], ['YE-203', 'Yarn Manufacturing I'], ['AE-281', 'Mechanical Engineering'], ['YE-209', 'Textile Physics']],
+        '3-I': [['YE-301', 'Yarn Manufacturing II'], ['YE-303', 'Ring Spinning & Drafting'], ['YE-305', 'Long Staple Spinning'], ['YE-307', 'Yarn Quality & Testing']],
+        '4-I': [['YE-401', 'Advanced Spinning Systems'], ['YE-403', 'Technical Yarn Engineering'], ['YE-405', 'Spinning Mill Planning'], ['YE-407', 'Process Control in Spinning']]
+      },
+      FE: {
+        '1-I': [['TEM-101', 'Natural Textile Fibers'], ['CHEM-101', 'Chemistry I'], ['MATH-101', 'Mathematics I'], ['PHY-101', 'Physics I']],
+        '2-I': [['FE-201', 'Weaving Technology I'], ['FE-203', 'Fabric Structure & Design I'], ['YE-203', 'Yarn Manufacturing I'], ['WPE-201', 'Wet Processing Technology I']],
+        '3-I': [['FE-301', 'Weaving Technology II'], ['FE-303', 'Knitting Technology I'], ['FE-305', 'Fabric Structure & Design II'], ['FE-307', 'Nonwoven Fabric Engineering']],
+        '4-I': [['FE-401', 'Technical Textiles'], ['FE-403', 'Knitting Technology II'], ['FE-405', 'Fabric Quality & Testing'], ['FE-407', 'Weaving & Knitting Mill Design']]
+      }
+    };
+    const PASTEL_MAP = {
+      AE: 'bg-pastel-blue text-on-pastel-blue',
+      WPE: 'bg-pastel-coral text-on-pastel-coral',
+      YE: 'bg-pastel-yellow text-on-pastel-yellow',
+      FE: 'bg-pastel-mint text-on-pastel-mint'
+    };
+    let state = { dept: 'WPE', level: '3', term: 'I', subjectCode: 'WPE-301', subjectTitle: 'Wet Processing Technology II' };
+
+    function renderSubjects() {
+      const grid = document.getElementById('subjects-grid');
+      const key = `${state.level}-${state.term === 'II' ? 'I' : 'I'}`;
+      const list = (SUBJECTS[state.dept] && SUBJECTS[state.dept][key]) || SUBJECTS.WPE['3-I'];
+      const q = document.getElementById('notes-search').value.trim().toLowerCase();
+      const pastel = PASTEL_MAP[state.dept];
+      grid.innerHTML = list
+        .filter(([code, title]) => !q || code.toLowerCase().includes(q) || title.toLowerCase().includes(q))
+        .map(([code, title]) => `
+          <button type="button" onclick="selectSubject('${code}', '${title}')" class="text-left h-full rounded-lg ${pastel} p-gutter-lg flex flex-col justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+            <header class="flex items-center justify-between w-full">
+              <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+              <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">${code}</span>
+            </header>
+            <div>
+              <h3 class="font-headline text-title-md" data-design-text-token="title-md">${title}</h3>
+              <p class="font-body text-body-sm mt-gutter-xs" data-design-text-token="body-sm">Level ${state.level} • Term ${state.term}</p>
+            </div>
+          </button>
+        `).join('');
+    }
+    function selectDept(dept, btn) {
+      state.dept = dept;
+      document.getElementById('bc-dept').textContent = dept;
+      document.querySelectorAll('.dept-btn').forEach(b => {
+        b.className = 'dept-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md';
+      });
+      btn.className = 'dept-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md';
+      renderSubjects();
+    }
+    function selectLevel(lvl, btn) {
+      state.level = lvl;
+      document.getElementById('bc-level').textContent = 'Level ' + lvl;
+      document.querySelectorAll('.lvl-btn').forEach(b => {
+        b.className = 'lvl-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md';
+      });
+      btn.className = 'lvl-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md';
+      renderSubjects();
+    }
+    function selectTerm(term, btn) {
+      state.term = term;
+      document.getElementById('bc-term').textContent = 'Term ' + term;
+      document.querySelectorAll('.term-btn').forEach(b => {
+        b.className = 'term-btn px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface font-label text-label-md';
+      });
+      btn.className = 'term-btn px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md';
+      renderSubjects();
+    }
+    function selectSubject(code, title) {
+      state.subjectCode = code;
+      state.subjectTitle = title;
+      document.getElementById('bc-subject').textContent = `${code} ${title}`;
+      document.getElementById('active-subject-code').textContent = code;
+      document.getElementById('subject-heading').textContent = title;
+    }
+    function selectCategory(cat, btn) {
+      document.querySelectorAll('.cat-tab').forEach(b => {
+        b.className = 'cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant text-light-on-surface-variant font-label text-label-md';
+        b.setAttribute('aria-selected', 'false');
+      });
+      btn.className = 'cat-tab px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md';
+      btn.setAttribute('aria-selected', 'true');
+      document.querySelectorAll('.note-item').forEach(el => {
+        el.hidden = cat !== 'All' && el.dataset.cat !== cat;
+      });
+    }
+    function openAddModal() { document.getElementById('add-file-modal').showModal(); }
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function toggleGoogleAuth(btn) {
+      const label = btn.querySelector('[data-design-text-token]');
+      label.textContent = label.textContent.includes('Sign in') ? 'Signed in (BTEC)' : 'Sign in with Google';
+    }
+    renderSubjects();
+  </script>
+</body>
+</html>

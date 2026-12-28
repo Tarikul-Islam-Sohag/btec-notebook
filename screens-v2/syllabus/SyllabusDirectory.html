@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BTEC NOTEBOOK — Syllabus</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="min-h-screen bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body">
+  <div class="min-h-screen p-gutter-md lg:p-gutter-lg flex flex-col lg:flex-row gap-gutter-lg max-w-screen-2xl mx-auto">
+
+    <!-- Slim Left Sidebar (Shell Parity) -->
+    <aside class="w-full lg:w-60 shrink-0 flex flex-col justify-between py-gutter-sm px-gutter-xs gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <a href="../home/HomeDashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm">
+          <span class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu_book</span>
+          </span>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-light-on-background dark:text-dark-on-background tracking-tight" data-design-text-token="title-md">BTEC NOTEBOOK</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-outline" data-design-text-token="mono-sm">BUTEX Affiliated</span>
+          </div>
+        </a>
+
+        <a
+          href="../notes/NotesBrowser.html"
+          data-component-id="button-add-sidebar"
+          data-component-type="button"
+          data-component-variant="secondary"
+          class="w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-light-primary transition-colors duration-state-change ease-state-change"
+        >
+          <span class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">add_circle</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Add File</span>
+          </span>
+          <span class="flex items-center gap-gutter-xs" aria-hidden="true">
+            <span class="w-2 h-2 rounded-full bg-dept-ae"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-wpe"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-ye"></span>
+            <span class="w-2 h-2 rounded-full bg-dept-fe"></span>
+          </span>
+        </a>
+
+        <nav aria-label="Primary Navigation" class="flex flex-row lg:flex-col gap-gutter-xs overflow-x-auto">
+          <a href="../home/HomeDashboard.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Home</span>
+          </a>
+          <a href="../notes/NotesBrowser.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">folder_open</span>
+            <span data-design-text-token="label-lg">Notes</span>
+          </a>
+          <a href="../community/CommunityHub.html" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">diversity_3</span>
+            <span data-design-text-token="label-lg">Community</span>
+          </a>
+          <a href="SyllabusDirectory.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">assignment</span>
+            <span data-design-text-token="label-lg">Syllabus</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="hidden lg:flex items-center gap-gutter-xs px-gutter-md text-light-on-surface-variant dark:text-dark-outline">
+        <span class="font-body text-body-sm" data-design-text-token="body-sm">Barishal Textile Engineering College</span>
+      </div>
+    </aside>
+
+    <!-- Crisp White Main Canvas -->
+    <main class="flex-1 min-w-0 bg-light-surface dark:bg-dark-surface rounded-lg border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg lg:p-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- Top Header Bar (Shell Parity) -->
+      <header class="flex flex-wrap items-center justify-between gap-gutter-md pb-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant">
+        <h1 class="font-headline text-headline-lg uppercase tracking-tight text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">SYLLABUS</h1>
+
+        <form
+          data-component-id="searchbar-standard"
+          data-component-type="searchbar"
+          data-component-variant="standard"
+          role="search"
+          onsubmit="event.preventDefault();"
+          class="flex-1 max-w-md min-w-56 flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant focus-within:border-light-primary transition-colors duration-state-change ease-state-change"
+        >
+          <button type="submit" aria-label="Search syllabus" class="inline-flex items-center justify-center text-light-outline dark:text-dark-outline">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">search</span>
+          </button>
+          <input
+            id="syllabus-search"
+            type="search"
+            oninput="filterSyllabus()"
+            aria-label="Search syllabus"
+            placeholder="Search subject syllabus..."
+            class="w-full bg-transparent border-0 p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:ring-0"
+          />
+        </form>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button
+            type="button"
+            onclick="toggleDarkMode()"
+            aria-label="Toggle dark mode"
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change"
+          >
+            <span id="theme-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="toggleGoogleAuth(this)"
+            data-component-id="button-secondary"
+            data-component-type="button"
+            data-component-variant="secondary"
+            class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:border-light-primary transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">account_circle</span>
+            <span data-design-text-token="label-md">Sign in with Google</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Department -> Level -> Term Filters -->
+      <section aria-label="Syllabus Filters" class="flex flex-wrap items-center gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Department">
+          <button type="button" onclick="setSylDept('All', this)" class="syl-dept px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md">All Depts</button>
+          <button type="button" onclick="setSylDept('AE', this)" class="syl-dept px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">AE</button>
+          <button type="button" onclick="setSylDept('WPE', this)" class="syl-dept px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">WPE</button>
+          <button type="button" onclick="setSylDept('YE', this)" class="syl-dept px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">YE</button>
+          <button type="button" onclick="setSylDept('FE', this)" class="syl-dept px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md">FE</button>
+        </div>
+        <select id="syl-level" onchange="filterSyllabus()" aria-label="Level" class="rounded-full border border-light-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-md py-gutter-xs font-label text-label-md">
+          <option value="All">All Levels</option>
+          <option value="1">Level 1</option>
+          <option value="2">Level 2</option>
+          <option value="3">Level 3</option>
+          <option value="4">Level 4</option>
+        </select>
+        <select id="syl-term" onchange="filterSyllabus()" aria-label="Term" class="rounded-full border border-light-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container px-gutter-md py-gutter-xs font-label text-label-md">
+          <option value="All">All Terms</option>
+          <option value="I">Term I</option>
+          <option value="II">Term II</option>
+        </select>
+      </section>
+
+      <!-- Syllabus Folder Grid (Direct External Links) -->
+      <section aria-label="BUTEX Syllabus Documents" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+        <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" data-dept="AE" data-level="2" data-term="I" class="syl-card h-full rounded-lg bg-pastel-blue text-on-pastel-blue p-gutter-lg flex flex-col justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+          <header class="flex items-center justify-between">
+            <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+          </header>
+          <div>
+            <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">AE • Level 2 Term I</span>
+            <h3 class="font-headline text-title-md mt-gutter-xs" data-design-text-token="title-md">AE-201 Apparel Manufacturing I Syllabus</h3>
+          </div>
+          <footer class="font-label text-label-sm" data-design-text-token="label-sm">BUTEX Official PDF</footer>
+        </a>
+
+        <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" data-dept="WPE" data-level="3" data-term="I" class="syl-card h-full rounded-lg bg-pastel-coral text-on-pastel-coral p-gutter-lg flex flex-col justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+          <header class="flex items-center justify-between">
+            <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+          </header>
+          <div>
+            <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">WPE • Level 3 Term I</span>
+            <h3 class="font-headline text-title-md mt-gutter-xs" data-design-text-token="title-md">WPE-301 Wet Processing II Syllabus</h3>
+          </div>
+          <footer class="font-label text-label-sm" data-design-text-token="label-sm">BUTEX Official PDF</footer>
+        </a>
+
+        <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" data-dept="YE" data-level="3" data-term="I" class="syl-card h-full rounded-lg bg-pastel-yellow text-on-pastel-yellow p-gutter-lg flex flex-col justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+          <header class="flex items-center justify-between">
+            <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+          </header>
+          <div>
+            <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">YE • Level 3 Term I</span>
+            <h3 class="font-headline text-title-md mt-gutter-xs" data-design-text-token="title-md">YE-303 Ring Spinning Syllabus</h3>
+          </div>
+          <footer class="font-label text-label-sm" data-design-text-token="label-sm">BUTEX Official PDF</footer>
+        </a>
+
+        <a href="https://drive.google.com" target="_blank" rel="noopener noreferrer" data-dept="FE" data-level="4" data-term="I" class="syl-card h-full rounded-lg bg-pastel-mint text-on-pastel-mint p-gutter-lg flex flex-col justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+          <header class="flex items-center justify-between">
+            <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">folder</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">open_in_new</span>
+          </header>
+          <div>
+            <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">FE • Level 4 Term I</span>
+            <h3 class="font-headline text-title-md mt-gutter-xs" data-design-text-token="title-md">FE-401 Technical Textiles Syllabus</h3>
+          </div>
+          <footer class="font-label text-label-sm" data-design-text-token="label-sm">BUTEX Official PDF</footer>
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let currentDept = 'All';
+    function setSylDept(dept, btn) {
+      currentDept = dept;
+      document.querySelectorAll('.syl-dept').forEach(b => {
+        b.className = 'syl-dept px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant font-label text-label-md';
+      });
+      btn.className = 'syl-dept px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-md';
+      filterSyllabus();
+    }
+    function filterSyllabus() {
+      const lvl = document.getElementById('syl-level').value;
+      const term = document.getElementById('syl-term').value;
+      const q = document.getElementById('syllabus-search').value.trim().toLowerCase();
+      document.querySelectorAll('.syl-card').forEach(card => {
+        const mD = currentDept === 'All' || card.dataset.dept === currentDept;
+        const mL = lvl === 'All' || card.dataset.level === lvl;
+        const mT = term === 'All' || card.dataset.term === term;
+        const mQ = !q || card.textContent.toLowerCase().includes(q);
+        card.hidden = !(mD && mL && mT && mQ);
+      });
+    }
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function toggleGoogleAuth(btn) {
+      const label = btn.querySelector('[data-design-text-token]');
+      label.textContent = label.textContent.includes('Sign in') ? 'Signed in (BTEC)' : 'Sign in with Google';
+    }
+  </script>
+</body>
+</html>

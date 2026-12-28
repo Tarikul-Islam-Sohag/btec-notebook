@@ -1,0 +1,122 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Administrator record keyed by Firebase Auth UID. Assigned directly from Firestore console.",
+      "type": "object",
+      "properties": {
+        "isAdmin": { "type": "boolean", "description": "True when user has admin privileges." },
+        "role": { "type": "string", "description": "Role string, must be 'admin'.", "maxLength": 20 },
+        "email": { "type": "string", "description": "Admin email address for console clarity.", "maxLength": 200 }
+      },
+      "required": ["isAdmin"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Engineering department at Barishal Textile Engineering College.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 10, "pattern": "^(AE|WPE|YE|FE)$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 300 },
+        "icon": { "type": "string", "maxLength": 50 },
+        "order": { "type": "number" }
+      },
+      "required": ["code", "name", "description", "icon", "order"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Academic subject under a department, level, and term.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 20 },
+        "name": { "type": "string", "maxLength": 200 },
+        "department": { "type": "string", "pattern": "^(AE|WPE|YE|FE)$" },
+        "level": { "type": "number" },
+        "term": { "type": "number" },
+        "isPractical": { "type": "boolean" }
+      },
+      "required": ["code", "name", "department", "level", "term", "isPractical"]
+    },
+    "Resource": {
+      "title": "Resource",
+      "description": "Submitted academic resource pointing to Google Drive or Telegram.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 600 },
+        "platform": { "type": "string", "pattern": "^(Drive|Telegram)$" },
+        "url": { "type": "string", "maxLength": 1000, "pattern": "^https://.*" },
+        "category": { "type": "string", "maxLength": 60 },
+        "department": { "type": "string", "pattern": "^(AE|WPE|YE|FE)$" },
+        "level": { "type": "number" },
+        "term": { "type": "number" },
+        "subjectCode": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "pattern": "^(pending|approved)$" },
+        "submittedBy": { "type": "string", "maxLength": 120 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "uploadDate": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["title", "platform", "url", "category", "department", "level", "term", "subjectCode", "status", "submittedBy", "ownerId", "uploadDate"]
+    },
+    "LabReport": {
+      "title": "LabReport",
+      "description": "Practical lab report or manual link hosted on Google Drive or Telegram.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 600 },
+        "platform": { "type": "string", "pattern": "^(Drive|Telegram)$" },
+        "url": { "type": "string", "maxLength": 1000, "pattern": "^https://.*" },
+        "department": { "type": "string", "pattern": "^(AE|WPE|YE|FE)$" },
+        "level": { "type": "number" },
+        "term": { "type": "number" },
+        "subjectCode": { "type": "string", "maxLength": 20 },
+        "uploadDate": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "pattern": "^(pending|approved)$" }
+      },
+      "required": ["title", "platform", "url", "department", "level", "term", "subjectCode", "uploadDate", "status"]
+    },
+    "SyllabusItem": {
+      "title": "SyllabusItem",
+      "description": "External syllabus document link for a subject/term.",
+      "type": "object",
+      "properties": {
+        "department": { "type": "string", "pattern": "^(AE|WPE|YE|FE)$" },
+        "level": { "type": "number" },
+        "term": { "type": "number" },
+        "subjectCode": { "type": "string", "maxLength": 20 },
+        "subjectName": { "type": "string", "maxLength": 200 },
+        "title": { "type": "string", "maxLength": 200 },
+        "platform": { "type": "string", "pattern": "^(Drive|Telegram)$" },
+        "url": { "type": "string", "maxLength": 1000, "pattern": "^https://.*" },
+        "updatedDate": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["department", "level", "term", "subjectCode", "subjectName", "title", "platform", "url", "updatedDate"]
+    },
+    "BloodDonor": {
+      "title": "BloodDonor",
+      "description": "Read-only student blood donor directory record managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "bloodGroup": { "type": "string", "pattern": "^(A|B|AB|O)[+-]$" },
+        "contactNumber": { "type": "string", "maxLength": 30 },
+        "location": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "pattern": "^(AE|WPE|YE|FE)$" },
+        "batch": { "type": "number" },
+        "available": { "type": "boolean" }
+      },
+      "required": ["name", "bloodGroup", "contactNumber", "location", "department", "batch", "available"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": { "schema": "Admin", "description": "Admin role documents keyed by Firebase Auth UID." },
+    "/departments/{deptId}": { "schema": "Department", "description": "AE, WPE, YE, FE department metadata." },
+    "/subjects/{subjectId}": { "schema": "Subject", "description": "Complete BTEC subject catalog." },
+    "/resources/{resourceId}": { "schema": "Resource", "description": "Academic notes and resource links with pending/approved workflow." },
+    "/labReports/{reportId}": { "schema": "LabReport", "description": "Practical lab reports and experiment manuals." },
+    "/syllabus/{syllabusId}": { "schema": "SyllabusItem", "description": "External syllabus document links." },
+    "/bloodDonors/{donorId}": { "schema": "BloodDonor", "description": "Read-only BTEC student blood donor directory." }
+  }
+}

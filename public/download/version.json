@@ -1,0 +1,7 @@
+{
+  "versionCode": 11,
+  "versionName": "2.5.0",
+  "apkUrl": "https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk",
+  "changelog": "Two-finger pinch-to-zoom & double-tap zoom in PDF Reader, automatic resume from your last read page, Home now shows Recently Viewed files instead of Recently Added, and Community tab replaced with a clean Blood Donors directory.",
+  "mandatory": false
+}
