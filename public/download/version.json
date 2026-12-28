@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "2.10.0",
+  "versionCode": 17,
+  "versionName": "2.11.0",
   "apkUrl": "https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk",
-  "changelog": "Fixed PDF getting stuck at 100% on reopen and guaranteed every PDF resumes from the exact last read page without resetting to page 1.",
+  "changelog": "Added full Admin Panel with Overview dashboard, Pending approval queue, and direct CRUD management for Resources, Syllabus PDFs, Subjects, and Blood Donors.",
   "mandatory": false
 }

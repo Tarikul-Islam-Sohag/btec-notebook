@@ -8,7 +8,7 @@
 
 - **Everything in one place.** Students normally hunt through dozens of Drive links, Telegram groups, and messy folders before every exam. BTEC NOTEBOOK organizes **279+ real study files** across **291 BUTEX courses** by Department, Level, and Term.
 - **Public browse, zero friction.** Anyone can browse notes, read syllabus PDFs, and look up blood donors without signing in. Google Sign-In is only needed when submitting a new resource link or approving submissions as an admin.
-- **Built for real student phones.** The Android app (`v2.10.0`) is 100% native Kotlin + Jetpack Compose—no Chrome/WebView dependency, no freezing, **True Pure Black (`#000000`) AMOLED Dark Mode**, a **modern floating PDF Reader** (centroid-locked pinch-to-zoom, Light/Sepia/Dark themes, annotations, sticky notes, rotation, horizontal/vertical modes, compact `‹ X / Y ›` page jump, and auto 10-PDF cache cleanup), and a **Saved / Pinned PDFs** tab.
+- **Built for real student phones.** The Android app (`v2.11.0`) is 100% native Kotlin + Jetpack Compose—no Chrome/WebView dependency, no freezing, **True Pure Black (`#000000`) AMOLED Dark Mode**, a **modern floating PDF Reader** (centroid-locked pinch-to-zoom, Light/Sepia/Dark themes, annotations, sticky notes, rotation, horizontal/vertical modes, compact `‹ X / Y ›` page jump, and auto 10-PDF cache cleanup), a **Saved / Pinned PDFs** tab, and a full **Admin Panel**.
 - **No bloat.** No ads, no analytics, no social feed, no mandatory in-app file hosting.
 
 ---
@@ -17,10 +17,10 @@
 
 | Platform | Download |
 |---|---|
-| **Android** 7.0+ (`minSdk 24`) | [GitHub Releases (`v2.10.0`)](https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest) or [Direct APK Download](https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk) |
+| **Android** 7.0+ (`minSdk 24`) | [GitHub Releases (`v2.11.0`)](https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest) or [Direct APK Download](https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk) |
 | **Web App** (Desktop & Mobile) | [btec-notebook-844426524507.asia-east1.run.app](https://btec-notebook-844426524507.asia-east1.run.app) |
 
-Latest release: **`v2.10.0`** (`versionCode: 16`). Once installed, future updates notify you automatically inside the app.
+Latest release: **`v2.11.0`** (`versionCode: 17`). Once installed, future updates notify you automatically inside the app.
 
 ---
 
