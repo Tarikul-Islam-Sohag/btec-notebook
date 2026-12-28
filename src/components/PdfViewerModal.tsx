@@ -114,7 +114,14 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const containerRef = useRef<HTMLDivElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  const pinchStartRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const pinchStartRef = useRef<{
+    dist: number;
+    zoom: number;
+    midX: number;
+    midY: number;
+    scrollLeft: number;
+    scrollTop: number;
+  } | null>(null);
 
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
@@ -425,22 +432,40 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     goToPage(searchMatches[next].page);
   };
 
-  // Pinch-to-zoom on touch screens
+  // Centroid-locked pinch-to-zoom on touch screens
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
+    const scroller = scrollAreaRef.current;
+    if (e.touches.length === 2 && scroller) {
+      const rect = scroller.getBoundingClientRect();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStartRef.current = { dist: Math.hypot(dx, dy), zoom };
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+      pinchStartRef.current = {
+        dist: Math.hypot(dx, dy),
+        zoom,
+        midX,
+        midY,
+        scrollLeft: scroller.scrollLeft,
+        scrollTop: scroller.scrollTop,
+      };
     }
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && pinchStartRef.current) {
+    const scroller = scrollAreaRef.current;
+    if (e.touches.length === 2 && pinchStartRef.current && scroller) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       const dist = Math.hypot(dx, dy);
-      const scale = dist / Math.max(1, pinchStartRef.current.dist);
-      setZoom(Math.min(3.5, Math.max(0.6, Number((pinchStartRef.current.zoom * scale).toFixed(2)))));
+      const start = pinchStartRef.current;
+      const nextZoom = Math.min(3.5, Math.max(0.6, Number((start.zoom * (dist / Math.max(1, start.dist))).toFixed(2))));
+      const ratio = nextZoom / Math.max(0.1, start.zoom);
+      setZoom(nextZoom);
+      window.requestAnimationFrame(() => {
+        scroller.scrollLeft = (start.scrollLeft + start.midX) * ratio - start.midX;
+        scroller.scrollTop = (start.scrollTop + start.midY) * ratio - start.midY;
+      });
     }
   };
 

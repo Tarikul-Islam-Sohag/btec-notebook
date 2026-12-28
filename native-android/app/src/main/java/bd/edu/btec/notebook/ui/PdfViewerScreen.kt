@@ -18,26 +18,30 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -45,12 +49,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.outlined.RotateRight
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -59,6 +67,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -98,10 +107,10 @@ data class PdfViewerTarget(
     val directPdfUrl: String? = null,
 )
 
-private enum class ReadingTheme(val label: String) {
-    LIGHT("Light"),
-    SEPIA("Sepia"),
-    NIGHT("Dark"),
+private enum class ReadingTheme(val label: String, val swatch: Long) {
+    LIGHT("Light", 0xFFFFFFFFL),
+    SEPIA("Sepia", 0xFFF4E6D2L),
+    NIGHT("Dark", 0xFF0A0A0AL),
 }
 
 private enum class PdfViewMode {
@@ -118,9 +127,9 @@ private enum class PdfAnnotTool(val label: String) {
 
 private enum class DrawerTab(val label: String) {
     THUMBNAILS("Pages"),
-    OUTLINE("Outline"),
     BOOKMARKS("Saved"),
     NOTES("Notes"),
+    OUTLINE("Outline"),
 }
 
 private data class PdfStickyNote(
@@ -458,12 +467,16 @@ fun PdfViewerScreen(
     var renderer by remember(target) { mutableStateOf<PdfRenderer?>(null) }
     var pfd by remember(target) { mutableStateOf<ParcelFileDescriptor?>(null) }
 
+    // True focal-point zoom + pan state
     var zoom by remember(target) { mutableFloatStateOf(1f) }
+    var panOffset by remember(target) { mutableStateOf(Offset.Zero) }
+    var viewportWidthPx by remember { mutableFloatStateOf(1f) }
+    var viewportHeightPx by remember { mutableFloatStateOf(1f) }
+
     var fitPage by remember(target) { mutableStateOf(false) }
     var rotation by remember(target) { mutableIntStateOf(0) }
     var viewMode by remember(target) { mutableStateOf(PdfViewMode.VERTICAL) }
     var readingTheme by remember(target) { mutableStateOf(ReadingTheme.LIGHT) }
-    var immersive by remember(target) { mutableStateOf(false) }
     var showChrome by remember(target) { mutableStateOf(true) }
 
     var moreMenuExpanded by remember { mutableStateOf(false) }
@@ -471,6 +484,7 @@ fun PdfViewerScreen(
     var searchQuery by remember { mutableStateOf("") }
     var drawerOpen by remember { mutableStateOf(false) }
     var drawerTab by remember { mutableStateOf(DrawerTab.THUMBNAILS) }
+    var toolsSheetOpen by remember { mutableStateOf(false) }
     var goToPageDialogOpen by remember { mutableStateOf(false) }
     var goToPageInput by remember { mutableStateOf("") }
 
@@ -484,7 +498,7 @@ fun PdfViewerScreen(
     var notes by remember(progressKey) { mutableStateOf(loadNotes(progressPrefs, progressKey)) }
     var annotations by remember(progressKey) { mutableStateOf(loadAnnotations(progressPrefs, progressKey)) }
 
-    var resumedBanner by remember(target) { mutableStateOf<String?>(null) }
+    var toastMsg by remember(target) { mutableStateOf<String?>(null) }
     val renderMutex = remember(target) { Mutex() }
     val listState = rememberLazyListState()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { max(1, pageCount) })
@@ -501,6 +515,36 @@ fun PdfViewerScreen(
         }
     }
 
+    fun clampOffset(raw: Offset, scale: Float): Offset {
+        val maxX = (viewportWidthPx * (scale - 1f)) / 2f
+        val maxY = (viewportHeightPx * (scale - 1f)) / 2f
+        return Offset(
+            x = raw.x.coerceIn(-maxX, maxX),
+            y = raw.y.coerceIn(-maxY, maxY),
+        )
+    }
+
+    fun applyZoomAt(newScaleRaw: Float, focalPoint: Offset, panDelta: Offset = Offset.Zero) {
+        val newScale = newScaleRaw.coerceIn(1f, 4f)
+        if (newScale <= 1.01f) {
+            zoom = 1f
+            panOffset = Offset.Zero
+            return
+        }
+        val oldScale = zoom
+        val appliedZoom = newScale / oldScale
+        val center = Offset(viewportWidthPx / 2f, viewportHeightPx / 2f)
+        val rel = focalPoint - center - panOffset
+        val rawOffset = panOffset + panDelta + rel * (1f - appliedZoom)
+        zoom = newScale
+        panOffset = clampOffset(rawOffset, newScale)
+    }
+
+    fun resetZoom() {
+        zoom = 1f
+        panOffset = Offset.Zero
+    }
+
     fun saveProgress(index: Int, offset: Int) {
         if (pageCount <= 0) return
         progressPrefs.edit()
@@ -513,16 +557,12 @@ fun PdfViewerScreen(
         if (pageCount <= 0) return
         val idx = (pageOneBased - 1).coerceIn(0, pageCount - 1)
         scope.launch {
-            if (viewMode == PdfViewMode.VERTICAL) {
-                listState.scrollToItem(idx)
-            } else {
-                pagerState.scrollToPage(idx)
-            }
+            if (viewMode == PdfViewMode.VERTICAL) listState.scrollToItem(idx)
+            else pagerState.scrollToPage(idx)
         }
     }
 
-    // Search across notes and bookmarks
-    val searchResults = remember(searchQuery, notes, bookmarks) {
+    val searchResults = remember(searchQuery, notes, bookmarks, pageCount) {
         val q = searchQuery.trim().lowercase()
         if (q.isEmpty()) emptyList()
         else {
@@ -545,9 +585,7 @@ fun PdfViewerScreen(
             return@LaunchedEffect
         }
         try {
-            val file = downloadPdfToCache(context, directUrl) { p ->
-                downloadProgress = p
-            }
+            val file = downloadPdfToCache(context, directUrl) { p -> downloadProgress = p }
             cachedFile = file
             val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             val pdfRenderer = PdfRenderer(descriptor)
@@ -560,7 +598,7 @@ fun PdfViewerScreen(
             if (savedPage in 0 until pdfRenderer.pageCount && (savedPage > 0 || savedOffset > 0)) {
                 listState.scrollToItem(savedPage, savedOffset)
                 pagerState.scrollToPage(savedPage)
-                resumedBanner = "Resumed from page ${savedPage + 1}"
+                toastMsg = "Resumed from page ${savedPage + 1}"
             }
         } catch (e: Exception) {
             errorMsg = e.message ?: "Unable to open this PDF inside the app."
@@ -569,10 +607,10 @@ fun PdfViewerScreen(
         }
     }
 
-    LaunchedEffect(resumedBanner) {
-        if (resumedBanner != null) {
-            delay(2500)
-            resumedBanner = null
+    LaunchedEffect(toastMsg) {
+        if (toastMsg != null) {
+            delay(2300)
+            toastMsg = null
         }
     }
 
@@ -600,33 +638,257 @@ fun PdfViewerScreen(
     }
 
     val canvasBg = when (readingTheme) {
-        ReadingTheme.NIGHT -> Color(0xFF050505)
+        ReadingTheme.NIGHT -> Color(0xFF000000)
         ReadingTheme.SEPIA -> Color(0xFFF3E9DC)
-        ReadingTheme.LIGHT -> MaterialTheme.colorScheme.background
+        ReadingTheme.LIGHT -> Color(0xFFF1F5F9)
     }
-    val chromeVisible = !immersive || showChrome
+    val chromeBg = when (readingTheme) {
+        ReadingTheme.NIGHT -> Color(0xEE121212)
+        ReadingTheme.SEPIA -> Color(0xF2FAF3E8)
+        ReadingTheme.LIGHT -> MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+    }
+    val chromeContent = when (readingTheme) {
+        ReadingTheme.NIGHT -> Color.White
+        ReadingTheme.SEPIA -> Color(0xFF3B2F2F)
+        ReadingTheme.LIGHT -> MaterialTheme.colorScheme.onSurface
+    }
+    val chromeBorder = when (readingTheme) {
+        ReadingTheme.NIGHT -> Color(0xFF262626)
+        ReadingTheme.SEPIA -> Color(0xFFE3D5C1)
+        ReadingTheme.LIGHT -> MaterialTheme.colorScheme.outlineVariant
+    }
+
     val isBookmarked = bookmarks.contains(currentPage)
     val pageNotesCount = notes.count { it.page == currentPage }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(canvasBg),
     ) {
-        // Clean Top Bar
-        if (chromeVisible) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-                modifier = Modifier.fillMaxWidth(),
+        // Full-bleed PDF Viewport with EXACT focal-point pinch-to-zoom & smooth panning
+        when {
+            loading -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = chromeBg,
+                        border = BorderStroke(1.dp, chromeBorder),
+                        modifier = Modifier.fillMaxWidth(0.85f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(Icons.Outlined.PictureAsPdf, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                            Text("Opening document...", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = chromeContent)
+                            LinearProgressIndicator(
+                                progress = { if (downloadProgress > 0f) downloadProgress else 0.15f },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            )
+                            if (downloadProgress > 0f) {
+                                Text("${(downloadProgress * 100).toInt()}%", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = chromeContent.copy(alpha = 0.65f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            errorMsg != null -> {
+                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = chromeBg,
+                        border = BorderStroke(1.dp, chromeBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(Icons.Outlined.PictureAsPdf, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp))
+                            Text("Open in Google Drive", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = chromeContent)
+                            Text(errorMsg!!, fontSize = 13.sp, color = chromeContent.copy(alpha = 0.7f))
+                            Button(
+                                onClick = { onOpenExternal(target.originalUrl) },
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Open Externally")
+                            }
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                val activeRenderer = renderer
+                if (activeRenderer != null && pageCount > 0) {
+                    val colorFilter = readingColorFilter(readingTheme)
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(0.dp))
+                            // Double-tap zooms directly into the tapped point (or resets to 1x)
+                            .pointerInput(target, annotTool) {
+                                detectTapGestures(
+                                    onTap = {
+                                        if (annotTool == PdfAnnotTool.NONE) {
+                                            showChrome = !showChrome
+                                        }
+                                    },
+                                    onDoubleTap = { tapOffset ->
+                                        if (zoom > 1.2f) resetZoom()
+                                        else applyZoomAt(2.2f, tapOffset)
+                                    },
+                                )
+                            }
+                            // True centroid-locked pinch-to-zoom & smooth 1-finger pan when zoomed
+                            .pointerInput(target, annotTool) {
+                                awaitEachGesture {
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        val pressed = event.changes.count { it.pressed }
+                                        if (pressed >= 2) {
+                                            val zoomChange = event.calculateZoom()
+                                            val panChange = event.calculatePan()
+                                            val centroid = event.calculateCentroid(useCurrent = true)
+                                            if (centroid != Offset.Unspecified && (zoomChange != 1f || panChange != Offset.Zero)) {
+                                                applyZoomAt(zoom * zoomChange, centroid, panChange)
+                                                event.changes.forEach { it.consume() }
+                                            }
+                                        } else if (pressed == 1 && zoom > 1.02f && annotTool == PdfAnnotTool.NONE) {
+                                            val panChange = event.calculatePan()
+                                            if (panChange != Offset.Zero) {
+                                                val next = clampOffset(panOffset + panChange, zoom)
+                                                if (next != panOffset) {
+                                                    panOffset = next
+                                                    event.changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        }
+                                    } while (event.changes.any { it.pressed })
+                                }
+                            },
+                    ) {
+                        SideEffect {
+                            viewportWidthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                            viewportHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+                        }
+
+                        // Apply smooth centered scale + focal-point translation
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                    translationX = panOffset.x
+                                    translationY = panOffset.y
+                                },
+                        ) {
+                            if (viewMode == PdfViewMode.VERTICAL) {
+                                LazyColumn(
+                                    state = listState,
+                                    userScrollEnabled = zoom <= 1.02f && annotTool == PdfAnnotTool.NONE,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        start = 12.dp,
+                                        end = 12.dp,
+                                        top = if (showChrome) 76.dp else 16.dp,
+                                        bottom = if (showChrome) 150.dp else 24.dp,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    items(pageCount, key = { it }) { pageIndex ->
+                                        val pNum = pageIndex + 1
+                                        PdfPageItem(
+                                            renderer = activeRenderer,
+                                            pageIndex = pageIndex,
+                                            renderMutex = renderMutex,
+                                            rotation = rotation,
+                                            colorFilter = colorFilter,
+                                            fitPage = fitPage,
+                                            annotTool = annotTool,
+                                            annotColorHex = annotColorHex,
+                                            annotations = annotations.filter { it.page == pNum },
+                                            onAddAnnotation = { newAnn ->
+                                                val next = annotations + newAnn
+                                                annotations = next
+                                                saveAnnotations(progressPrefs, progressKey, next)
+                                            },
+                                        )
+                                    }
+                                }
+                            } else {
+                                HorizontalPager(
+                                    state = pagerState,
+                                    userScrollEnabled = zoom <= 1.02f && annotTool == PdfAnnotTool.NONE,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(
+                                        horizontal = 12.dp,
+                                        vertical = if (showChrome) 80.dp else 18.dp,
+                                    ),
+                                ) { pageIndex ->
+                                    val pNum = pageIndex + 1
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        PdfPageItem(
+                                            renderer = activeRenderer,
+                                            pageIndex = pageIndex,
+                                            renderMutex = renderMutex,
+                                            rotation = rotation,
+                                            colorFilter = colorFilter,
+                                            fitPage = true,
+                                            annotTool = annotTool,
+                                            annotColorHex = annotColorHex,
+                                            annotations = annotations.filter { it.page == pNum },
+                                            onAddAnnotation = { newAnn ->
+                                                val next = annotations + newAnn
+                                                annotations = next
+                                                saveAnnotations(progressPrefs, progressKey, next)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Modern Floating Top Bar
+        AnimatedVisibility(
+            visible = showChrome,
+            enter = slideInVertically { -it } + fadeIn(),
+            exit = slideOutVertically { -it } + fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = chromeBg,
+                    border = BorderStroke(1.dp, chromeBorder),
+                    modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(22.dp), clip = false),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         IconButton(
                             onClick = {
@@ -634,9 +896,9 @@ fun PdfViewerScreen(
                                 saveProgress(idx, 0)
                                 onBack()
                             },
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(38.dp),
                         ) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", modifier = Modifier.size(20.dp))
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = chromeContent, modifier = Modifier.size(20.dp))
                         }
 
                         Column(Modifier.weight(1f)) {
@@ -644,65 +906,54 @@ fun PdfViewerScreen(
                                 text = target.title,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
+                                color = chromeContent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = when {
-                                    loading -> "Loading PDF... ${(downloadProgress * 100).toInt()}%"
-                                    pageCount > 0 -> "Page $currentPage / $pageCount • ${(zoom * 100).toInt()}%"
-                                    else -> "PDF Reader"
-                                },
+                                text = if (pageCount > 0) "Page $currentPage of $pageCount" else "PDF Reader",
                                 fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = chromeContent.copy(alpha = 0.62f),
                             )
                         }
 
                         if (pageCount > 0) {
-                            IconButton(
-                                onClick = { searchOpen = !searchOpen },
-                                modifier = Modifier.size(36.dp),
-                            ) {
+                            IconButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.size(36.dp)) {
                                 Icon(
                                     Icons.Outlined.Search,
-                                    contentDescription = "Search",
-                                    tint = if (searchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    "Search",
+                                    tint = if (searchOpen) MaterialTheme.colorScheme.primary else chromeContent,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
-
                             IconButton(
                                 onClick = {
                                     val next = if (isBookmarked) bookmarks - currentPage else (bookmarks + currentPage).sorted()
                                     bookmarks = next
                                     saveBookmarks(progressPrefs, progressKey, next)
-                                    resumedBanner = if (isBookmarked) "Removed bookmark" else "Bookmarked page $currentPage"
+                                    toastMsg = if (isBookmarked) "Bookmark removed" else "Bookmarked page $currentPage"
                                 },
                                 modifier = Modifier.size(36.dp),
                             ) {
                                 Icon(
                                     if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                    contentDescription = "Bookmark",
-                                    tint = if (isBookmarked) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurface,
+                                    "Bookmark",
+                                    tint = if (isBookmarked) Color(0xFFF59E0B) else chromeContent,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
 
                         Box {
-                            IconButton(
-                                onClick = { moreMenuExpanded = true },
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(Icons.Outlined.MoreVert, contentDescription = "More options", modifier = Modifier.size(20.dp))
+                            IconButton(onClick = { moreMenuExpanded = true }, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Outlined.MoreVert, "More", tint = chromeContent, modifier = Modifier.size(20.dp))
                             }
                             DropdownMenu(
                                 expanded = moreMenuExpanded,
                                 onDismissRequest = { moreMenuExpanded = false },
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Download for Offline") },
+                                    text = { Text("Download Offline") },
                                     leadingIcon = { Icon(Icons.Outlined.Download, null) },
                                     enabled = cachedFile != null,
                                     onClick = {
@@ -720,7 +971,7 @@ fun PdfViewerScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Share link / file") },
+                                    text = { Text("Share PDF / Link") },
                                     leadingIcon = { Icon(Icons.Outlined.Share, null) },
                                     onClick = {
                                         moreMenuExpanded = false
@@ -739,126 +990,35 @@ fun PdfViewerScreen(
                             }
                         }
                     }
+                }
 
-                    // Secondary compact control strip
-                    if (pageCount > 0) {
+                // Floating Search Bar
+                AnimatedVisibility(visible = searchOpen && pageCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = chromeBg,
+                        border = BorderStroke(1.dp, chromeBorder),
+                        modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(18.dp), clip = false),
+                    ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            FilterChip(
-                                selected = drawerOpen,
-                                onClick = { drawerOpen = true },
-                                label = { Text("Panel", fontSize = 11.sp) },
-                                leadingIcon = { Icon(Icons.Outlined.GridView, null, modifier = Modifier.size(15.dp)) },
-                            )
-                            FilterChip(
-                                selected = false,
-                                onClick = { zoom = (zoom - 0.25f).coerceAtLeast(0.75f) },
-                                label = { Text("-", fontSize = 13.sp, fontWeight = FontWeight.Bold) },
-                            )
-                            FilterChip(
-                                selected = fitPage,
-                                onClick = {
-                                    fitPage = !fitPage
-                                    zoom = if (fitPage) 0.9f else 1f
-                                },
-                                label = { Text(if (fitPage) "Fit Page" else "Fit Width", fontSize = 11.sp) },
-                            )
-                            FilterChip(
-                                selected = false,
-                                onClick = { zoom = (zoom + 0.25f).coerceAtMost(4f) },
-                                label = { Text("+", fontSize = 13.sp, fontWeight = FontWeight.Bold) },
-                            )
-                            FilterChip(
-                                selected = viewMode == PdfViewMode.HORIZONTAL,
-                                onClick = {
-                                    val targetIdx = currentPage - 1
-                                    viewMode = if (viewMode == PdfViewMode.VERTICAL) PdfViewMode.HORIZONTAL else PdfViewMode.VERTICAL
-                                    scope.launch {
-                                        if (viewMode == PdfViewMode.HORIZONTAL) pagerState.scrollToPage(targetIdx)
-                                        else listState.scrollToItem(targetIdx)
-                                    }
-                                },
-                                label = { Text(if (viewMode == PdfViewMode.VERTICAL) "Scroll" else "Flip", fontSize = 11.sp) },
-                                leadingIcon = {
-                                    Icon(
-                                        if (viewMode == PdfViewMode.VERTICAL) Icons.Outlined.ViewAgenda else Icons.Outlined.AutoStories,
-                                        null,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                },
-                            )
-                            FilterChip(
-                                selected = rotation != 0,
-                                onClick = { rotation = (rotation + 90) % 360 },
-                                label = { Text("${rotation}°", fontSize = 11.sp) },
-                                leadingIcon = { Icon(Icons.Outlined.RotateRight, null, modifier = Modifier.size(15.dp)) },
-                            )
-                            ReadingTheme.entries.forEach { mode ->
-                                FilterChip(
-                                    selected = readingTheme == mode,
-                                    onClick = { readingTheme = mode },
-                                    label = { Text(mode.label, fontSize = 11.sp) },
-                                )
-                            }
-                            FilterChip(
-                                selected = annotBarOpen,
-                                onClick = {
-                                    annotBarOpen = !annotBarOpen
-                                    if (!annotBarOpen) annotTool = PdfAnnotTool.NONE
-                                },
-                                label = { Text("Annotate", fontSize = 11.sp) },
-                                leadingIcon = { Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(15.dp)) },
-                            )
-                            FilterChip(
-                                selected = pageNotesCount > 0,
-                                onClick = { noteDialogOpen = true },
-                                label = { Text(if (pageNotesCount > 0) "Note ($pageNotesCount)" else "Note", fontSize = 11.sp) },
-                                leadingIcon = { Icon(Icons.Outlined.StickyNote2, null, modifier = Modifier.size(15.dp)) },
-                            )
-                            FilterChip(
-                                selected = immersive,
-                                onClick = {
-                                    immersive = !immersive
-                                    showChrome = !immersive
-                                },
-                                label = { Text("Full", fontSize = 11.sp) },
-                                leadingIcon = { Icon(Icons.Outlined.Fullscreen, null, modifier = Modifier.size(15.dp)) },
-                            )
-                        }
-                    }
-
-                    // Search bar (notes / bookmarks / page jump)
-                    if (searchOpen && pageCount > 0) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                placeholder = { Text("Page #, note, or bookmark...", fontSize = 12.sp) },
+                                placeholder = { Text("Jump page #, note or bookmark...", fontSize = 12.sp) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                keyboardActions = KeyboardActions(
-                                    onSearch = {
-                                        searchResults.firstOrNull()?.let { jumpToPage(it.first) }
-                                    },
-                                ),
+                                keyboardActions = KeyboardActions(onSearch = { searchResults.firstOrNull()?.let { jumpToPage(it.first) } }),
                             )
                             Text(
                                 text = if (searchResults.isNotEmpty()) "${searchHitIndex + 1}/${searchResults.size}" else "0",
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
+                                color = chromeContent.copy(alpha = 0.7f),
                             )
                             IconButton(
                                 onClick = {
@@ -868,7 +1028,7 @@ fun PdfViewerScreen(
                                     }
                                 },
                                 modifier = Modifier.size(32.dp),
-                            ) { Icon(Icons.Outlined.KeyboardArrowUp, "Previous match") }
+                            ) { Icon(Icons.Outlined.KeyboardArrowUp, "Prev", tint = chromeContent) }
                             IconButton(
                                 onClick = {
                                     if (searchResults.isNotEmpty()) {
@@ -877,281 +1037,209 @@ fun PdfViewerScreen(
                                     }
                                 },
                                 modifier = Modifier.size(32.dp),
-                            ) { Icon(Icons.Outlined.KeyboardArrowDown, "Next match") }
+                            ) { Icon(Icons.Outlined.KeyboardArrowDown, "Next", tint = chromeContent) }
                             IconButton(
                                 onClick = {
                                     searchOpen = false
                                     searchQuery = ""
                                 },
                                 modifier = Modifier.size(32.dp),
-                            ) { Icon(Icons.Outlined.Close, "Close search") }
+                            ) { Icon(Icons.Outlined.Close, "Close", tint = chromeContent) }
                         }
                     }
-
-                    // Collapsible Annotation Toolbar
-                    if (annotBarOpen && pageCount > 0) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            PdfAnnotTool.entries.forEach { tool ->
-                                FilterChip(
-                                    selected = annotTool == tool,
-                                    onClick = { annotTool = tool },
-                                    label = { Text(tool.label, fontSize = 11.sp) },
-                                )
-                            }
-                            HIGHLIGHT_SWATCHES.forEach { hex ->
-                                Surface(
-                                    onClick = { annotColorHex = hex },
-                                    shape = CircleShape,
-                                    color = Color(hex),
-                                    border = if (annotColorHex == hex) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                                    modifier = Modifier.size(22.dp),
-                                ) {}
-                            }
-                            TextButton(
-                                onClick = {
-                                    val filtered = annotations.filterNot { it.page == currentPage }
-                                    annotations = filtered
-                                    saveAnnotations(progressPrefs, progressKey, filtered)
-                                    resumedBanner = "Cleared annotations on page $currentPage"
-                                },
-                            ) {
-                                Text("Clear page", fontSize = 11.sp, color = Color(0xFFE11D48))
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                 }
             }
         }
 
-        // Main PDF Viewport
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                loading -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
+        // Floating Zoom Reset Pill (appears whenever zoomed in)
+        AnimatedVisibility(
+            visible = zoom > 1.05f && pageCount > 0,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = if (showChrome) 74.dp else 18.dp),
+        ) {
+            Surface(
+                onClick = { resetZoom() },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.shadow(6.dp, CircleShape, clip = false),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Outlined.ZoomOutMap, null, modifier = Modifier.size(15.dp))
+                    Text("${(zoom * 100).toInt()}% • Reset", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Floating Action Toast Pill
+        AnimatedVisibility(
+            visible = toastMsg != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = if (showChrome) 144.dp else 28.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF0F172A),
+                contentColor = Color.White,
+            ) {
+                Text(
+                    text = toastMsg ?: "",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
+        }
+
+        // Modern Floating Bottom Dock
+        AnimatedVisibility(
+            visible = showChrome && pageCount > 0,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Contextual Annotation Strip (only visible when Annotate is active)
+                AnimatedVisibility(visible = annotBarOpen) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = chromeBg,
+                        border = BorderStroke(1.dp, chromeBorder),
+                        modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(18.dp), clip = false),
                     ) {
-                        if (downloadProgress > 0f) {
-                            LinearProgressIndicator(
-                                progress = { downloadProgress },
-                                modifier = Modifier.fillMaxWidth(0.75f).height(6.dp),
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth(0.75f).height(6.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = if (downloadProgress > 0f) "Downloading PDF (${(downloadProgress * 100).toInt()}%)" else "Opening PDF...",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                errorMsg != null -> {
-                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth(),
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Column(
-                                modifier = Modifier.padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Icon(Icons.Outlined.PictureAsPdf, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
-                                Text("Open in Google Drive", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                Text(errorMsg!!, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Button(
-                                    onClick = { onOpenExternal(target.originalUrl) },
-                                    shape = RoundedCornerShape(12.dp),
-                                ) {
-                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(17.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Open Externally")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                else -> {
-                    val activeRenderer = renderer
-                    if (activeRenderer != null && pageCount > 0) {
-                        val hScroll = rememberScrollState()
-                        val colorFilter = readingColorFilter(readingTheme)
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .pointerInput(target, immersive) {
-                                    detectTapGestures(
-                                        onTap = {
-                                            if (immersive) showChrome = !showChrome
-                                        },
-                                        onDoubleTap = {
-                                            zoom = if (zoom > 1.2f) 1f else 2f
-                                        },
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PdfAnnotTool.entries.forEach { tool ->
+                                    FilterChip(
+                                        selected = annotTool == tool,
+                                        onClick = { annotTool = tool },
+                                        label = { Text(tool.label, fontSize = 10.5.sp) },
                                     )
                                 }
-                                .pointerInput(target) {
-                                    awaitEachGesture {
-                                        do {
-                                            val event = awaitPointerEvent()
-                                            if (event.changes.count { it.pressed } >= 2) {
-                                                val zoomFactor = event.calculateZoom()
-                                                if (zoomFactor != 1f) {
-                                                    zoom = (zoom * zoomFactor).coerceIn(0.75f, 4f)
-                                                    event.changes.forEach { it.consume() }
-                                                }
-                                            }
-                                        } while (event.changes.any { it.pressed })
-                                    }
-                                },
-                        ) {
-                            val pageWidthDp = maxWidth * zoom
-                            if (viewMode == PdfViewMode.VERTICAL) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .then(if (zoom > 1.01f) Modifier.horizontalScroll(hScroll) else Modifier),
-                                ) {
-                                    LazyColumn(
-                                        state = listState,
-                                        modifier = Modifier.width(pageWidthDp).fillMaxHeight(),
-                                        contentPadding = PaddingValues(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        items(pageCount, key = { it }) { pageIndex ->
-                                            val pNum = pageIndex + 1
-                                            PdfPageItem(
-                                                renderer = activeRenderer,
-                                                pageIndex = pageIndex,
-                                                renderMutex = renderMutex,
-                                                rotation = rotation,
-                                                colorFilter = colorFilter,
-                                                annotTool = annotTool,
-                                                annotColorHex = annotColorHex,
-                                                annotations = annotations.filter { it.page == pNum },
-                                                onAddAnnotation = { newAnn ->
-                                                    val next = annotations + newAnn
-                                                    annotations = next
-                                                    saveAnnotations(progressPrefs, progressKey, next)
-                                                },
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                HorizontalPager(
-                                    state = pagerState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                                ) { pageIndex ->
-                                    val pNum = pageIndex + 1
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .then(if (zoom > 1.01f) Modifier.horizontalScroll(hScroll) else Modifier),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Box(Modifier.width(pageWidthDp)) {
-                                            PdfPageItem(
-                                                renderer = activeRenderer,
-                                                pageIndex = pageIndex,
-                                                renderMutex = renderMutex,
-                                                rotation = rotation,
-                                                colorFilter = colorFilter,
-                                                annotTool = annotTool,
-                                                annotColorHex = annotColorHex,
-                                                annotations = annotations.filter { it.page == pNum },
-                                                onAddAnnotation = { newAnn ->
-                                                    val next = annotations + newAnn
-                                                    annotations = next
-                                                    saveAnnotations(progressPrefs, progressKey, next)
-                                                },
-                                            )
-                                        }
-                                    }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                HIGHLIGHT_SWATCHES.forEach { hex ->
+                                    Surface(
+                                        onClick = { annotColorHex = hex },
+                                        shape = CircleShape,
+                                        color = Color(hex),
+                                        border = if (annotColorHex == hex) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                                        modifier = Modifier.size(20.dp),
+                                    ) {}
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // Toast pill
-            resumedBanner?.let { msg ->
+                // Sleek Unified Dock: Scrubber + 5 Modern Quick Actions
                 Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 18.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    color = chromeBg,
+                    border = BorderStroke(1.dp, chromeBorder),
+                    modifier = Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(24.dp), clip = false),
                 ) {
-                    Text(
-                        text = msg,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                    )
-                }
-            }
-        }
-
-        // Bottom Scrubber & Go-to-Page Bar
-        if (chromeVisible && pageCount > 0) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Slider(
-                            value = currentPage.toFloat(),
-                            onValueChange = { jumpToPage(it.toInt()) },
-                            valueRange = 1f..max(1, pageCount).toFloat(),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Surface(
-                            onClick = {
-                                goToPageInput = currentPage.toString()
-                                goToPageDialogOpen = true
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        // Compact Page Scrubber
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                text = "$currentPage / $pageCount",
-                                fontSize = 11.5.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            Slider(
+                                value = currentPage.toFloat(),
+                                onValueChange = { jumpToPage(it.toInt()) },
+                                valueRange = 1f..max(1, pageCount).toFloat(),
+                                modifier = Modifier.weight(1f).height(26.dp),
+                            )
+                            Surface(
+                                onClick = {
+                                    goToPageInput = currentPage.toString()
+                                    goToPageDialogOpen = true
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            ) {
+                                Text(
+                                    text = "$currentPage / $pageCount",
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+
+                        // 5 Clean Quick Actions
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            DockActionItem(
+                                icon = Icons.Outlined.GridView,
+                                label = "Pages",
+                                active = drawerOpen,
+                                contentColor = chromeContent,
+                                onClick = { drawerOpen = true },
+                            )
+                            DockActionItem(
+                                icon = if (readingTheme == ReadingTheme.NIGHT) Icons.Outlined.DarkMode else if (readingTheme == ReadingTheme.SEPIA) Icons.Outlined.WbSunny else Icons.Outlined.LightMode,
+                                label = readingTheme.label,
+                                active = readingTheme != ReadingTheme.LIGHT,
+                                contentColor = chromeContent,
+                                onClick = {
+                                    val values = ReadingTheme.entries
+                                    readingTheme = values[(readingTheme.ordinal + 1) % values.size]
+                                    toastMsg = "${readingTheme.label} mode"
+                                },
+                            )
+                            DockActionItem(
+                                icon = Icons.Outlined.Edit,
+                                label = "Annotate",
+                                active = annotBarOpen,
+                                contentColor = chromeContent,
+                                onClick = {
+                                    annotBarOpen = !annotBarOpen
+                                    if (!annotBarOpen) annotTool = PdfAnnotTool.NONE
+                                },
+                            )
+                            DockActionItem(
+                                icon = Icons.AutoMirrored.Outlined.StickyNote2,
+                                label = if (pageNotesCount > 0) "Note ($pageNotesCount)" else "Note",
+                                active = pageNotesCount > 0,
+                                contentColor = chromeContent,
+                                onClick = { noteDialogOpen = true },
+                            )
+                            DockActionItem(
+                                icon = Icons.Outlined.Tune,
+                                label = "Tools",
+                                active = toolsSheetOpen,
+                                contentColor = chromeContent,
+                                onClick = { toolsSheetOpen = true },
                             )
                         }
                     }
@@ -1160,16 +1248,122 @@ fun PdfViewerScreen(
         }
     }
 
-    // Collapsible Drawer Sheet: Thumbnails / Outline / Bookmarks / Notes
+    // Modern Tools Sheet (Zoom, Fit, Scroll/Flip, Rotate, Clear Annotations)
+    if (toolsSheetOpen) {
+        ModalBottomSheet(onDismissRequest = { toolsSheetOpen = false }) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text("Reader Tools", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+
+                // Zoom Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Zoom", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalIconButton(onClick = { applyZoomAt(zoom - 0.35f, Offset(viewportWidthPx / 2f, viewportHeightPx / 2f)) }) {
+                            Icon(Icons.Outlined.Remove, "Zoom out")
+                        }
+                        Text("${(zoom * 100).toInt()}%", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, modifier = Modifier.widthIn(min = 48.dp))
+                        FilledTonalIconButton(onClick = { applyZoomAt(zoom + 0.35f, Offset(viewportWidthPx / 2f, viewportHeightPx / 2f)) }) {
+                            Icon(Icons.Outlined.Add, "Zoom in")
+                        }
+                    }
+                }
+
+                // Quick Toggles Grid
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ToolTile(
+                        modifier = Modifier.weight(1f),
+                        icon = if (viewMode == PdfViewMode.VERTICAL) Icons.Outlined.ViewAgenda else Icons.Outlined.AutoStories,
+                        label = if (viewMode == PdfViewMode.VERTICAL) "Scroll Mode" else "Flip Mode",
+                        active = viewMode == PdfViewMode.HORIZONTAL,
+                        onClick = {
+                            val idx = currentPage - 1
+                            viewMode = if (viewMode == PdfViewMode.VERTICAL) PdfViewMode.HORIZONTAL else PdfViewMode.VERTICAL
+                            scope.launch {
+                                if (viewMode == PdfViewMode.HORIZONTAL) pagerState.scrollToPage(idx)
+                                else listState.scrollToItem(idx)
+                            }
+                        },
+                    )
+                    ToolTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Outlined.FitScreen,
+                        label = if (fitPage) "Fit Page" else "Fit Width",
+                        active = fitPage,
+                        onClick = { fitPage = !fitPage },
+                    )
+                    ToolTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.AutoMirrored.Outlined.RotateRight,
+                        label = "Rotate ${rotation}°",
+                        active = rotation != 0,
+                        onClick = { rotation = (rotation + 90) % 360 },
+                    )
+                }
+
+                // Theme Picker Pills
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ReadingTheme.entries.forEach { mode ->
+                        Surface(
+                            onClick = { readingTheme = mode },
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(mode.swatch),
+                            border = BorderStroke(
+                                if (readingTheme == mode) 2.dp else 1.dp,
+                                if (readingTheme == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                            modifier = Modifier.weight(1f).height(46.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    mode.label,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (mode == ReadingTheme.NIGHT) Color.White else Color(0xFF0F172A),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (annotations.any { it.page == currentPage }) {
+                    TextButton(
+                        onClick = {
+                            val filtered = annotations.filterNot { it.page == currentPage }
+                            annotations = filtered
+                            saveAnnotations(progressPrefs, progressKey, filtered)
+                            toastMsg = "Cleared page $currentPage annotations"
+                            toolsSheetOpen = false
+                        },
+                        modifier = Modifier.align(Alignment.End),
+                    ) {
+                        Icon(Icons.Outlined.DeleteSweep, null, tint = Color(0xFFE11D48), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Clear annotations on page $currentPage", color = Color(0xFFE11D48))
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+            }
+        }
+    }
+
+    // Modern Panel Sheet: Thumbnails / Bookmarks / Notes / Outline
     if (drawerOpen && renderer != null) {
         ModalBottomSheet(onDismissRequest = { drawerOpen = false }) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                 TabRow(selectedTabIndex = drawerTab.ordinal) {
                     DrawerTab.entries.forEach { tab ->
                         Tab(
                             selected = drawerTab == tab,
                             onClick = { drawerTab = tab },
-                            text = { Text(tab.label, fontSize = 12.sp) },
+                            text = { Text(tab.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                         )
                     }
                 }
@@ -1197,46 +1391,38 @@ fun PdfViewerScreen(
                             }
                         }
                     }
-                    DrawerTab.OUTLINE -> {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "Use the Pages tab or Go-to-Page slider to jump directly. Embedded PDF outlines are supported on the Web Reader.",
-                                fontSize = 12.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
                     DrawerTab.BOOKMARKS -> {
                         if (bookmarks.isEmpty()) {
-                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                                Text("No bookmarks yet.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                                Text("No bookmarks yet. Tap the bookmark icon on any page.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else {
-                            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(bookmarks) { p ->
                                     Surface(
                                         onClick = {
                                             jumpToPage(p)
                                             drawerOpen = false
                                         },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceVariant,
                                     ) {
                                         Row(
-                                            Modifier.fillMaxWidth().padding(12.dp),
+                                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
-                                            Text("Page $p", fontWeight = FontWeight.SemiBold)
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Icon(Icons.Filled.Bookmark, null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
+                                                Text("Page $p", fontWeight = FontWeight.SemiBold)
+                                            }
                                             IconButton(
                                                 onClick = {
                                                     val next = bookmarks - p
                                                     bookmarks = next
                                                     saveBookmarks(progressPrefs, progressKey, next)
                                                 },
-                                            ) {
-                                                Icon(Icons.Outlined.Delete, "Remove bookmark")
-                                            }
+                                            ) { Icon(Icons.Outlined.Delete, "Remove") }
                                         }
                                     }
                                 }
@@ -1245,26 +1431,22 @@ fun PdfViewerScreen(
                     }
                     DrawerTab.NOTES -> {
                         if (notes.isEmpty()) {
-                            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
                                 Text("No sticky notes yet.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else {
                             LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(notes, key = { it.id }) { n ->
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surfaceVariant,
                                         modifier = Modifier.fillMaxWidth().clickable {
                                             jumpToPage(n.page)
                                             drawerOpen = false
                                         },
                                     ) {
-                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Row(
-                                                Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                                 Text("Page ${n.page} • ${n.date}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                                 IconButton(
                                                     onClick = {
@@ -1273,13 +1455,22 @@ fun PdfViewerScreen(
                                                         saveNotes(progressPrefs, progressKey, next)
                                                     },
                                                     modifier = Modifier.size(28.dp),
-                                                ) { Icon(Icons.Outlined.Delete, "Delete note", modifier = Modifier.size(16.dp)) }
+                                                ) { Icon(Icons.Outlined.Delete, "Delete", modifier = Modifier.size(16.dp)) }
                                             }
                                             Text(n.text, fontSize = 13.sp)
                                         }
                                     }
                                 }
                             }
+                        }
+                    }
+                    DrawerTab.OUTLINE -> {
+                        Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                "Use Pages thumbnails or the page slider to jump directly. Embedded PDF outlines are available on the Web Reader.",
+                                fontSize = 12.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -1291,7 +1482,7 @@ fun PdfViewerScreen(
     if (goToPageDialogOpen) {
         AlertDialog(
             onDismissRequest = { goToPageDialogOpen = false },
-            title = { Text("Go to Page (1 - $pageCount)") },
+            title = { Text("Jump to Page (1 – $pageCount)") },
             text = {
                 OutlinedTextField(
                     value = goToPageInput,
@@ -1323,7 +1514,7 @@ fun PdfViewerScreen(
                 OutlinedTextField(
                     value = noteDraft,
                     onValueChange = { noteDraft = it },
-                    placeholder = { Text("Write a quick formula or reminder...") },
+                    placeholder = { Text("Write a formula or quick note...") },
                     minLines = 3,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth(),
@@ -1339,7 +1530,7 @@ fun PdfViewerScreen(
                             notes = next
                             saveNotes(progressPrefs, progressKey, next)
                             noteDraft = ""
-                            resumedBanner = "Note saved to page $currentPage"
+                            toastMsg = "Note saved to page $currentPage"
                         }
                         noteDialogOpen = false
                     },
@@ -1349,6 +1540,55 @@ fun PdfViewerScreen(
                 TextButton(onClick = { noteDialogOpen = false }) { Text("Cancel") }
             },
         )
+    }
+}
+
+@Composable
+private fun DockActionItem(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    val tint = if (active) MaterialTheme.colorScheme.primary else contentColor.copy(alpha = 0.78f)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Icon(icon, label, tint = tint, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.height(2.dp))
+        Text(label, fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, color = tint, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ToolTile(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else Color.Transparent),
+        modifier = modifier.height(74.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(icon, label, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 
@@ -1390,15 +1630,15 @@ private fun PdfThumbCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         border = BorderStroke(if (active) 2.dp else 1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(4.dp)) {
             val image = bmp
             if (image != null) {
-                Image(bitmap = image.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth().height(90.dp), contentScale = ContentScale.Fit)
+                Image(bitmap = image.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxWidth().height(92.dp), contentScale = ContentScale.Fit)
             } else {
-                Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(92.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(strokeWidth = 1.5.dp, modifier = Modifier.size(16.dp))
                 }
             }
@@ -1419,6 +1659,7 @@ private fun PdfPageItem(
     renderMutex: Mutex,
     rotation: Int,
     colorFilter: ColorFilter?,
+    fitPage: Boolean,
     annotTool: PdfAnnotTool,
     annotColorHex: Long,
     annotations: List<PdfStrokeAnnotation>,
@@ -1458,9 +1699,10 @@ private fun PdfPageItem(
     }
 
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
+        border = BorderStroke(1.dp, Color(0x22000000)),
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer { rotationZ = rotation.toFloat() },
@@ -1471,12 +1713,11 @@ private fun PdfPageItem(
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = "PDF Page ${pageIndex + 1}",
-                    contentScale = ContentScale.FillWidth,
+                    contentScale = if (fitPage) ContentScale.Fit else ContentScale.FillWidth,
                     colorFilter = colorFilter,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                // Saved annotations + live drag preview overlay
                 Canvas(
                     modifier = Modifier
                         .matchParentSize()

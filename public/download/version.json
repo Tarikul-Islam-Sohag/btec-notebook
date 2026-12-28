@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "versionName": "2.6.0",
+  "versionCode": 13,
+  "versionName": "2.7.0",
   "apkUrl": "https://btec-notebook-844426524507.asia-east1.run.app/download/btec-notebook.apk",
-  "changelog": "Major PDF Reader upgrade: Light/Sepia/Dark reading themes, Vertical Scroll & Horizontal Page Flip, 90° rotation, Go-to-Page scrubber & input, Fit Width/Page, immersive full screen, Thumbnails/Bookmarks/Notes panel, pastel Highlight/Underline/Strike annotations, offline download, print & share.",
+  "changelog": "Fixed pinch-to-zoom & double-tap zoom to lock directly on your fingers' exact location with smooth panning, plus a modern redesigned floating PDF Reader UI (minimal top bar, floating bottom dock with 5 quick actions, Tools sheet, and zoom reset pill).",
   "mandatory": false
 }
