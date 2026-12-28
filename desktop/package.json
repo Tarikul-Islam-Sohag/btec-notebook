@@ -1,0 +1,54 @@
+{
+  "name": "btec-notebook-desktop",
+  "version": "2.13.0",
+  "description": "BTEC NOTEBOOK — Academic Resource & Student Utility Desktop App for Windows",
+  "author": "Md. Tarikul Islam Sohag",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:exe": "electron-builder --win"
+  },
+  "build": {
+    "appId": "bd.edu.btec.notebook.desktop",
+    "productName": "BTEC NOTEBOOK",
+    "directories": {
+      "output": "dist-electron",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "app-dist/**/*",
+      "build/icon.png",
+      "build/icon.ico"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BTEC NOTEBOOK",
+      "artifactName": "BTEC-NOTEBOOK-${version}-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "BTEC-NOTEBOOK-${version}-Portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  }
+}

@@ -1,0 +1,279 @@
+const { app, BrowserWindow, shell, Menu, dialog } = require('electron');
+const http = require('http');
+const https = require('https');
+const fs = require('fs');
+const path = require('path');
+
+const VERSION_FEED_URL =
+  'https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/version.json';
+const RELEASES_PAGE_URL =
+  'https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest';
+
+const DIST_DIR = path.join(__dirname, 'app-dist');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.pdf': 'application/pdf',
+  '.apk': 'application/vnd.android.package-archive',
+};
+
+let server = null;
+let mainWindow = null;
+
+function startStaticServer() {
+  return new Promise((resolve, reject) => {
+    const srv = http.createServer((req, res) => {
+      const urlPath = (req.url || '/').split('?')[0];
+      if (urlPath === '/healthz') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      const safePath = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, '');
+      let filePath = path.join(DIST_DIR, safePath);
+
+      if (!filePath.startsWith(DIST_DIR)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(DIST_DIR, 'index.html');
+      }
+
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const headers = { 'Content-Type': contentType };
+      if (ext === '.pdf') {
+        headers['Content-Disposition'] = `inline; filename="${path.basename(filePath)}"`;
+      }
+
+      fs.readFile(filePath, (err, data) => {
+        if (err) {
+          res.writeHead(500);
+          res.end('Internal Server Error');
+          return;
+        }
+        res.writeHead(200, headers);
+        res.end(data);
+      });
+    });
+
+    srv.on('error', reject);
+    // Bind to 'localhost' on loopback so Firebase Auth recognizes localhost origin without redirecting away
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      server = srv;
+      resolve(`http://localhost:${addr.port}`);
+    });
+  });
+}
+
+function isLocalOrigin(url) {
+  return url.startsWith('http://localhost:') || url.startsWith('http://127.0.0.1:');
+}
+
+function isAuthPopupUrl(url) {
+  if (isLocalOrigin(url)) return true;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase();
+    return (
+      host === 'accounts.google.com' ||
+      host.endsWith('.accounts.google.com') ||
+      host === 'apis.google.com' ||
+      host === 'ssl.gstatic.com' ||
+      host.endsWith('.firebaseapp.com') ||
+      host.endsWith('.googleusercontent.com') ||
+      host.endsWith('.googleapis.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isInAppViewerUrl(url) {
+  if (isLocalOrigin(url)) return true;
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase();
+    return (
+      host === 'drive.google.com' ||
+      host === 'docs.google.com' ||
+      u.pathname.toLowerCase().endsWith('.pdf')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function toCleanUserAgent(ua) {
+  return ua.replace(/\s*Electron\/[^\s]+/i, '').replace(/\s*btec-notebook-desktop\/[^\s]+/i, '');
+}
+
+async function createWindow() {
+  const baseUrl = await startStaticServer();
+  const iconPath = path.join(__dirname, 'build', 'icon.png');
+
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 900,
+    minHeight: 620,
+    title: 'BTEC NOTEBOOK',
+    icon: iconPath,
+    backgroundColor: '#F1F5F9',
+    autoHideMenuBar: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      plugins: true,
+    },
+  });
+
+  // Use clean Chrome UA so Google OAuth never blocks Electron popup
+  mainWindow.webContents.setUserAgent(toCleanUserAgent(mainWindow.webContents.getUserAgent()));
+  Menu.setApplicationMenu(null);
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAuthPopupUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 680,
+          title: 'Sign in with Google — BTEC NOTEBOOK',
+          icon: iconPath,
+          autoHideMenuBar: true,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+          },
+        },
+      };
+    }
+
+    if (isInAppViewerUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 1100,
+          height: 780,
+          title: 'PDF Viewer — BTEC NOTEBOOK',
+          icon: iconPath,
+          autoHideMenuBar: true,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            plugins: true,
+          },
+        },
+      };
+    }
+
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+
+  // Ensure popup windows also use clean Chrome UA
+  mainWindow.webContents.on('did-create-window', (childWin) => {
+    childWin.webContents.setUserAgent(toCleanUserAgent(childWin.webContents.getUserAgent()));
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith(baseUrl) && !isAuthPopupUrl(url) && !isInAppViewerUrl(url)) {
+      event.preventDefault();
+      shell.openExternal(url);
+    }
+  });
+
+  await mainWindow.loadURL(baseUrl);
+  checkForDesktopUpdate();
+}
+
+function compareVersions(a, b) {
+  const pa = String(a || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+function checkForDesktopUpdate() {
+  try {
+    const req = https.get(
+      VERSION_FEED_URL,
+      { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'btec-notebook-desktop' }, timeout: 8000 },
+      (res) => {
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          res.resume();
+          return;
+        }
+        let body = '';
+        res.on('data', (chunk) => { body += chunk; });
+        res.on('end', () => {
+          try {
+            const info = JSON.parse(body);
+            const currentVer = app.getVersion();
+            const remoteVer = String(info.desktopVersion || info.versionName || '');
+            if (!remoteVer || compareVersions(remoteVer, currentVer) <= 0) return;
+
+            const downloadUrl =
+              typeof info.desktopUrl === 'string' && info.desktopUrl.startsWith('https://github.com/Tarikul-Islam-Sohag/btec-notebook/')
+                ? info.desktopUrl
+                : RELEASES_PAGE_URL;
+
+            dialog
+              .showMessageBox(mainWindow, {
+                type: 'info',
+                title: 'Update Available',
+                message: `BTEC NOTEBOOK v${remoteVer} is available!`,
+                detail: `Current version: v${currentVer}\n\n${info.changelog || 'Bug fixes and improvements.'}`,
+                buttons: ['Download Update', 'Later'],
+                defaultId: 0,
+                cancelId: 1,
+              })
+              .then(({ response }) => {
+                if (response === 0) shell.openExternal(downloadUrl);
+              })
+              .catch(() => {});
+          } catch {
+            // ignore malformed JSON
+          }
+        });
+      }
+    );
+    req.on('error', () => {});
+    req.on('timeout', () => req.destroy());
+  } catch {
+    // offline safe
+  }
+}
+
+app.whenReady().then(createWindow);
+
+app.on('window-all-closed', () => {
+  if (server) {
+    server.close();
+    server = null;
+  }
+  if (process.platform !== 'darwin') app.quit();
+});

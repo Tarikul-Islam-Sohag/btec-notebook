@@ -25,6 +25,7 @@ node_modules/.cache/
 /public/
 /android-app/
 /native-android/
+/desktop/
 /BTEC-NOTEBOOK.apk
 /firebase-blueprint.json
 /firestore.rules

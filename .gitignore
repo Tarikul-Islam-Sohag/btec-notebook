@@ -28,3 +28,6 @@ native-android/local.properties
 .lesshst
 .wget-hsts
 upload/
+desktop/node_modules/
+desktop/dist-electron/
+desktop/app-dist/
