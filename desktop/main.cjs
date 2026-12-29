@@ -470,6 +470,83 @@ ipcMain.handle('desktop-open-external', async (_event, url) => {
   return false;
 });
 
+ipcMain.handle('desktop-download-file', async (_event, payload) => {
+  try {
+    const rawUrl = typeof payload?.url === 'string' ? payload.url : '';
+    const fileNameRaw = typeof payload?.fileName === 'string' ? payload.fileName : 'document.pdf';
+    const safeName = fileNameRaw.replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_').trim() || 'document.pdf';
+    const finalName = safeName.toLowerCase().endsWith('.pdf') ? safeName : `${safeName}.pdf`;
+
+    const downloadsDir = app.getPath('downloads');
+    const saveRes = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save PDF for Offline Reading',
+      defaultPath: path.join(downloadsDir, finalName),
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (saveRes.canceled || !saveRes.filePath) {
+      return { ok: false, canceled: true };
+    }
+
+    const destPath = saveRes.filePath;
+    const driveMatch =
+      rawUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+    const downloadUrl = driveMatch
+      ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveMatch[1])}&export=download&confirm=t`
+      : rawUrl;
+
+    await new Promise((resolve, reject) => {
+      const fileStream = fs.createWriteStream(destPath);
+      const handleRes = (upstream, depth = 0, cookies = []) => {
+        if (depth > 6) {
+          reject(new Error('Too many redirects'));
+          return;
+        }
+        const nextCookies = mergeCookies(cookies, upstream.headers['set-cookie']);
+        const status = upstream.statusCode || 0;
+        if (status >= 300 && status < 400 && upstream.headers.location) {
+          upstream.resume();
+          const nextUrl = new URL(upstream.headers.location, upstream.responseUrl || downloadUrl).toString();
+          const h = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          };
+          if (nextCookies.length > 0) h.Cookie = nextCookies.join('; ');
+          https.get(nextUrl, { headers: h, timeout: 30000 }, (r) => {
+            r.responseUrl = nextUrl;
+            handleRes(r, depth + 1, nextCookies);
+          }).on('error', reject);
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          upstream.resume();
+          reject(new Error(`Download failed (HTTP ${status})`));
+          return;
+        }
+        upstream.pipe(fileStream);
+        fileStream.on('finish', () => {
+          fileStream.close(() => resolve());
+        });
+        fileStream.on('error', reject);
+      };
+
+      const parsed = new URL(downloadUrl);
+      const transport = parsed.protocol === 'http:' ? http : https;
+      transport.get(parsed, { headers: { 'User-Agent': 'Mozilla/5.0' }, timeout: 30000 }, (r) => {
+        r.responseUrl = downloadUrl;
+        handleRes(r, 0, []);
+      }).on('error', (err) => {
+        fileStream.close();
+        fs.unlink(destPath, () => {});
+        reject(err);
+      });
+    });
+
+    return { ok: true, filePath: destPath, fileName: path.basename(destPath) };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Download failed' };
+  }
+});
+
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();

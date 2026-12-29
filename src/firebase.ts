@@ -19,6 +19,12 @@ declare global {
       isDesktop: boolean;
       openExternalLogin: () => Promise<boolean>;
       openExternalUrl: (url: string) => Promise<boolean>;
+      downloadFile?: (payload: { url: string; fileName: string }) => Promise<{
+        ok: boolean;
+        canceled?: boolean;
+        fileName?: string;
+        error?: string;
+      }>;
       onAuthToken: (
         callback: (payload: { idToken?: string; accessToken?: string }) => void
       ) => () => void;

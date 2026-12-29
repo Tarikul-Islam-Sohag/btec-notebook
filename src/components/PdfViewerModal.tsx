@@ -508,16 +508,40 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   const handleDownload = async () => {
     setMoreMenuOpen(false);
+    const fileName = `${title.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'document'}.pdf`;
+
+    if (typeof window !== 'undefined' && window.btecDesktop?.downloadFile) {
+      showToast('Choose where to save PDF...');
+      const res = await window.btecDesktop.downloadFile({
+        url: externalUrl || embedUrl,
+        fileName,
+      });
+      if (res.ok) {
+        showToast(`Saved ${res.fileName || fileName}`);
+      } else if (!res.canceled) {
+        showToast(res.error || 'Download failed.');
+      }
+      return;
+    }
+
+    const driveMatch =
+      (externalUrl || embedUrl).match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+      (externalUrl || embedUrl).match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+    const downloadHref = driveMatch
+      ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveMatch[1])}&export=download&confirm=t`
+      : embedUrl;
+
     try {
       const a = document.createElement('a');
-      a.href = embedUrl;
-      a.download = `${title.replace(/[^\w.-]+/g, '_')}.pdf`;
+      a.href = downloadHref;
+      a.download = fileName;
+      a.rel = 'noopener noreferrer';
       document.body.appendChild(a);
       a.click();
       a.remove();
       showToast('Downloading PDF for offline reading...');
     } catch {
-      window.open(externalUrl, '_blank', 'noopener,noreferrer');
+      showToast('Could not start download.');
     }
   };
 
