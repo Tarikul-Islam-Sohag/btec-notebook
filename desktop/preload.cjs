@@ -3,9 +3,15 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('btecDesktop', {
   isDesktop: true,
   openExternalLogin: () => ipcRenderer.invoke('desktop-open-login'),
+  openExternalUrl: (url) => ipcRenderer.invoke('desktop-open-external', url),
   onAuthToken: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('desktop-auth-token', listener);
     return () => ipcRenderer.removeListener('desktop-auth-token', listener);
+  },
+  onUpdateAvailable: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('desktop-update-available', listener);
+    return () => ipcRenderer.removeListener('desktop-update-available', listener);
   },
 });

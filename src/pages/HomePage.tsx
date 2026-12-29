@@ -9,6 +9,7 @@ import type {
 } from '../types';
 import { DEPT_PASTEL } from '../lib/pastels';
 import { clearRecentViewed, loadRecentViewed, type RecentViewedItem } from '../lib/recentViewed';
+import { openInAppPdf } from '../lib/openViewer';
 import { Icon } from '../components/Icons';
 import { ResourceCard } from '../components/ResourceCard';
 
@@ -240,6 +241,11 @@ export function HomePage({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={(e) => {
+                      if (openInAppPdf(item.title, item.url)) {
+                        e.preventDefault();
+                      }
+                    }}
                     className="flex items-center gap-3.5 p-3 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-brand-purple/50 transition-colors shadow-sm"
                   >
                     <div className="w-12 h-12 rounded-xl bg-card-lavender dark:bg-brand-purple/20 text-brand-purple dark:text-[#C6BFFF] flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight text-center px-1">

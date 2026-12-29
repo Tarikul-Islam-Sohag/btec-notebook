@@ -111,16 +111,18 @@ export function CanvasHeader({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={onOpenDownloads}
-            aria-label="Download Android & Windows apps"
-            title="Download Apps (Android & Windows)"
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-          >
-            <Icon name="download" className="text-[19px]" />
-            <span className="hidden sm:inline font-label text-xs font-semibold">Apps</span>
-          </button>
+          {!(typeof window !== 'undefined' && window.btecDesktop?.isDesktop) && (
+            <button
+              type="button"
+              onClick={onOpenDownloads}
+              aria-label="Download Android & Windows apps"
+              title="Download Apps (Android & Windows)"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              <Icon name="download" className="text-[19px]" />
+              <span className="hidden sm:inline font-label text-xs font-semibold">Apps</span>
+            </button>
+          )}
 
           <button
             type="button"

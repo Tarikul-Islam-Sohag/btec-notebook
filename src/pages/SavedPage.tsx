@@ -38,6 +38,15 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
     });
     if (item.embedUrl) {
       setViewer(item);
+    } else if (/drive\.google\.com/i.test(item.url)) {
+      const idMatch =
+        item.url.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+        item.url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (idMatch) {
+        setViewer({ ...item, embedUrl: `https://drive.google.com/file/d/${idMatch[1]}/preview` });
+      } else {
+        window.open(item.url, '_blank', 'noopener,noreferrer');
+      }
     } else {
       window.open(item.url, '_blank', 'noopener,noreferrer');
     }

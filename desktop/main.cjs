@@ -220,54 +220,76 @@ function compareVersions(a, b) {
   return 0;
 }
 
-function checkForDesktopUpdate() {
-  try {
+function fetchJson(url) {
+  return new Promise((resolve, reject) => {
     const req = https.get(
-      VERSION_FEED_URL,
+      url,
       { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'btec-notebook-desktop' }, timeout: 8000 },
       (res) => {
         if (res.statusCode < 200 || res.statusCode >= 300) {
           res.resume();
+          reject(new Error(`HTTP ${res.statusCode}`));
           return;
         }
         let body = '';
         res.on('data', (chunk) => { body += chunk; });
         res.on('end', () => {
           try {
-            const info = JSON.parse(body);
-            const currentVer = app.getVersion();
-            const remoteVer = String(info.desktopVersion || info.versionName || '');
-            if (!remoteVer || compareVersions(remoteVer, currentVer) <= 0) return;
-
-            const downloadUrl =
-              typeof info.desktopUrl === 'string' && info.desktopUrl.startsWith('https://github.com/Tarikul-Islam-Sohag/btec-notebook/')
-                ? info.desktopUrl
-                : RELEASES_PAGE_URL;
-
-            dialog
-              .showMessageBox(mainWindow, {
-                type: 'info',
-                title: 'Update Available',
-                message: `BTEC NOTEBOOK v${remoteVer} is available!`,
-                detail: `Current version: v${currentVer}\n\n${info.changelog || 'Bug fixes and improvements.'}`,
-                buttons: ['Download Update', 'Later'],
-                defaultId: 0,
-                cancelId: 1,
-              })
-              .then(({ response }) => {
-                if (response === 0) shell.openExternal(downloadUrl);
-              })
-              .catch(() => {});
-          } catch {
-            // ignore malformed JSON
+            resolve(JSON.parse(body));
+          } catch (e) {
+            reject(e);
           }
         });
       }
     );
-    req.on('error', () => {});
-    req.on('timeout', () => req.destroy());
-  } catch {
-    // offline safe
+    req.on('error', reject);
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+  });
+}
+
+async function checkForDesktopUpdate() {
+  const feeds = [
+    'https://btec-notebook.vercel.app/download/version.json',
+    VERSION_FEED_URL,
+  ];
+  let info = null;
+  for (const url of feeds) {
+    try {
+      info = await fetchJson(url);
+      if (info) break;
+    } catch {
+      // try next feed
+    }
+  }
+  if (!info || !mainWindow || mainWindow.isDestroyed()) return;
+
+  const currentVer = app.getVersion();
+  const remoteVer = String(info.desktopVersion || info.versionName || '');
+  if (!remoteVer || compareVersions(remoteVer, currentVer) <= 0) return;
+
+  const rawUrl = typeof info.desktopUrl === 'string' ? info.desktopUrl : '';
+  const downloadUrl =
+    rawUrl.startsWith('https://btec-notebook.vercel.app/download/') ||
+    rawUrl.startsWith('https://github.com/Tarikul-Islam-Sohag/btec-notebook/')
+      ? rawUrl
+      : 'https://btec-notebook.vercel.app/download/BTEC-NOTEBOOK-Setup.exe';
+
+  const payload = {
+    currentVersion: currentVer,
+    latestVersion: remoteVer,
+    changelog: String(info.changelog || 'Bug fixes and performance improvements.'),
+    downloadUrl,
+  };
+
+  // Send to in-app React Update Popup Modal
+  if (mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('desktop-update-available', payload);
+      }
+    });
+  } else {
+    mainWindow.webContents.send('desktop-update-available', payload);
   }
 }
 
@@ -310,6 +332,14 @@ if (process.defaultApp && process.argv.length >= 2) {
 ipcMain.handle('desktop-open-login', async () => {
   await shell.openExternal(DESKTOP_AUTH_URL);
   return true;
+});
+
+ipcMain.handle('desktop-open-external', async (_event, url) => {
+  if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
+    await shell.openExternal(url);
+    return true;
+  }
+  return false;
 });
 
 const gotTheLock = app.requestSingleInstanceLock();

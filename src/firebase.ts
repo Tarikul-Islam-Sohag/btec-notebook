@@ -18,8 +18,17 @@ declare global {
     btecDesktop?: {
       isDesktop: boolean;
       openExternalLogin: () => Promise<boolean>;
+      openExternalUrl: (url: string) => Promise<boolean>;
       onAuthToken: (
         callback: (payload: { idToken?: string; accessToken?: string }) => void
+      ) => () => void;
+      onUpdateAvailable: (
+        callback: (payload: {
+          currentVersion: string;
+          latestVersion: string;
+          changelog: string;
+          downloadUrl: string;
+        }) => void
       ) => () => void;
     };
   }

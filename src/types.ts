@@ -130,6 +130,23 @@ export function isValidResourceUrl(raw: string): boolean {
   );
 }
 
+export function toDrivePreviewUrl(raw: string): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const fileMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+  if (fileMatch) {
+    return `https://drive.google.com/file/d/${fileMatch[1]}/preview`;
+  }
+  const idMatch = trimmed.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/);
+  if (idMatch) {
+    return `https://drive.google.com/file/d/${idMatch[1]}/preview`;
+  }
+  if (/\.pdf(\?.*)?$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
+}
+
 export function formatDisplayDate(iso: string): string {
   if (!iso) return '';
   const date = new Date(iso);

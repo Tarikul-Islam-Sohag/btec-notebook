@@ -2,6 +2,7 @@ import type { Platform } from '../types';
 import { formatDisplayDate } from '../types';
 import { getResourcePastel } from '../lib/pastels';
 import { recordRecentViewed } from '../lib/recentViewed';
+import { openInAppPdf } from '../lib/openViewer';
 import { Icon } from './Icons';
 
 interface ResourceCardProps {
@@ -34,7 +35,12 @@ export function ResourceCard({
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() => recordRecentViewed({ title, subjectCode, platform, url, category })}
+      onClick={(e) => {
+        recordRecentViewed({ title, subjectCode, platform, url, category });
+        if (openInAppPdf(title, url)) {
+          e.preventDefault();
+        }
+      }}
       className={`pastel-card-lift h-full p-5 flex flex-col justify-between gap-4 ${tone}`}
     >
       <header className="flex items-center justify-between gap-2">

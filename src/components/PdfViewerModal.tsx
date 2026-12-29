@@ -200,6 +200,15 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     setUseIframeFallback(false);
     pageTextCache.current.clear();
 
+    // Google Drive preview links block direct CORS fetch in pdfjs — render instantly in embedded iframe
+    if (/^https:\/\/(drive|docs)\.google\.com\//i.test(embedUrl)) {
+      setPdfDoc(null);
+      setNumPages(0);
+      setUseIframeFallback(true);
+      setLoading(false);
+      return;
+    }
+
     const loadingTask = pdfjsLib.getDocument({
       url: embedUrl,
       withCredentials: false,

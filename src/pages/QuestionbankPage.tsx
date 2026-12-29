@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { DepartmentCode, ResourceItem } from '../types';
 import { DEPT_ORDER } from '../types';
 import { recordRecentViewed } from '../lib/recentViewed';
+import { openInAppPdf } from '../lib/openViewer';
 import { Icon } from '../components/Icons';
 
 interface QuestionbankPageProps {
@@ -135,15 +136,18 @@ export function QuestionbankPage({
               href={item.url}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() =>
+              onClick={(e) => {
                 recordRecentViewed({
                   title: item.title,
                   subjectCode: item.subjectCode,
                   platform: item.platform,
                   url: item.url,
                   category: item.category,
-                })
-              }
+                });
+                if (openInAppPdf(item.title, item.url)) {
+                  e.preventDefault();
+                }
+              }}
               className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-brand-purple/50 transition-colors shadow-sm"
             >
               <div className="w-12 h-12 rounded-xl bg-[#E7F8EE] dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-300 flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight">

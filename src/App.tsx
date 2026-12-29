@@ -47,6 +47,8 @@ import { BottomNav } from './components/BottomNav';
 import { AuthNoticeBanner } from './components/AuthNoticeBanner';
 import { AddResourceModal } from './components/AddResourceModal';
 import { DownloadAppsModal } from './components/DownloadAppsModal';
+import { PdfViewerModal } from './components/PdfViewerModal';
+import { subscribeOpenInAppPdf, type InAppPdfPayload } from './lib/openViewer';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
@@ -114,6 +116,13 @@ export default function App() {
   const [desktopCallbackUrl, setDesktopCallbackUrl] = useState<string | null>(null);
   const [desktopAuthError, setDesktopAuthError] = useState<string | null>(null);
   const [desktopAuthBusy, setDesktopAuthBusy] = useState(false);
+  const [activePdf, setActivePdf] = useState<InAppPdfPayload | null>(null);
+  const [desktopUpdate, setDesktopUpdate] = useState<{
+    currentVersion: string;
+    latestVersion: string;
+    changelog: string;
+    downloadUrl: string;
+  } | null>(null);
 
   // Public data loaded from Firestore
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -258,6 +267,18 @@ export default function App() {
       }
     });
 
+    const unsubDesktopUpdate = window.btecDesktop?.onUpdateAvailable((payload) => {
+      if (!disposed) {
+        setDesktopUpdate(payload);
+      }
+    });
+
+    const unsubOpenPdf = subscribeOpenInAppPdf((payload) => {
+      if (!disposed) {
+        setActivePdf(payload);
+      }
+    });
+
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
       const seq = ++authSeq;
       setUser(currentUser);
@@ -341,6 +362,8 @@ export default function App() {
       authSeq++;
       unsubAuth();
       unsubDesktopAuth?.();
+      unsubDesktopUpdate?.();
+      unsubOpenPdf();
       clearAdminListeners();
     };
   }, [showToast, isDesktopAuthBridge]);
@@ -938,11 +961,78 @@ export default function App() {
         />
       )}
 
-      {/* Download Android & Windows Apps Modal */}
-      <DownloadAppsModal
-        open={downloadModalOpen}
-        onClose={() => setDownloadModalOpen(false)}
-      />
+      {/* Download Android & Windows Apps Modal (web only) */}
+      {!(typeof window !== 'undefined' && window.btecDesktop?.isDesktop) && (
+        <DownloadAppsModal
+          open={downloadModalOpen}
+          onClose={() => setDownloadModalOpen(false)}
+        />
+      )}
+
+      {/* Global In-App PDF Viewer Modal */}
+      {activePdf && (
+        <PdfViewerModal
+          title={activePdf.title}
+          embedUrl={activePdf.embedUrl}
+          externalUrl={activePdf.externalUrl}
+          onClose={() => setActivePdf(null)}
+        />
+      )}
+
+      {/* Desktop App Update Available Popup */}
+      {desktopUpdate && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="desktop-update-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-gradient-to-br from-brand-purple to-brand-blue text-white flex items-center gap-3">
+              <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <Icon name="system_update" className="text-[22px]" />
+              </span>
+              <div>
+                <h2 id="desktop-update-title" className="font-headline font-bold text-base leading-tight">
+                  Update Available
+                </h2>
+                <p className="text-xs text-white/85">
+                  v{desktopUpdate.currentVersion} → v{desktopUpdate.latestVersion}
+                </p>
+              </div>
+            </div>
+            <div className="p-5 flex flex-col gap-4">
+              <p className="text-sm text-[#334155] dark:text-[#D4D4D8] leading-relaxed">
+                {desktopUpdate.changelog}
+              </p>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDesktopUpdate(null)}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold text-[#475569] dark:text-[#A3A3A3] hover:bg-[#F1F5F9] dark:hover:bg-[#1F2937] transition-colors"
+                >
+                  Later
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.btecDesktop?.openExternalUrl) {
+                      void window.btecDesktop.openExternalUrl(desktopUpdate.downloadUrl);
+                    } else {
+                      window.open(desktopUpdate.downloadUrl, '_blank', 'noopener,noreferrer');
+                    }
+                    setDesktopUpdate(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-purple text-white text-sm font-semibold shadow-sm transition-colors"
+                >
+                  <Icon name="download" className="text-[18px]" />
+                  <span>Download Update</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast Notification */}
       {toast && (
