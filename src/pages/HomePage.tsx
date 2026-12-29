@@ -73,29 +73,29 @@ export function HomePage({
       {!trimmed && (
         <>
           {/* Quick Access 2x3 Pastel Grid — Exact Screenshot Match */}
-          <section aria-labelledby="quick-access-heading" className="flex flex-col gap-3">
+          <section aria-labelledby="quick-access-heading" className="flex flex-col gap-2.5 sm:gap-3">
             <h2
               id="quick-access-heading"
-              className="font-headline font-bold text-lg text-[#1C1A24] dark:text-[#FFFFFF]"
+              className="font-headline font-bold text-base sm:text-lg text-[#1C1A24] dark:text-[#FFFFFF]"
             >
               Quick Access
             </h2>
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 items-stretch">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 items-stretch">
               {/* 1. Notes */}
               <button
                 type="button"
                 onClick={() => onNavigate('notes')}
-                className="h-full bg-card-lavender dark:bg-[#14111F] border border-transparent dark:border-[#2E244F] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-card-lavender dark:bg-[#14111F] border border-transparent dark:border-[#2E244F] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="w-11 h-11 rounded-full bg-icon-purple text-white flex items-center justify-center shrink-0">
-                    <Icon name="description" className="text-[22px]" />
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-purple text-white flex items-center justify-center shrink-0">
+                    <Icon name="description" className="text-[20px] sm:text-[22px]" />
                   </span>
-                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                  <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Notes</h3>
-                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Lecture notes &amp; lab reports</p>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Notes</h3>
+                  <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Lecture notes &amp; lab reports</p>
                 </div>
               </button>
 
@@ -103,17 +103,17 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('syllabus')}
-                className="h-full bg-card-sky dark:bg-[#0D1626] border border-transparent dark:border-[#1E3A5F] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-card-sky dark:bg-[#0D1626] border border-transparent dark:border-[#1E3A5F] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="w-11 h-11 rounded-full bg-icon-blue text-white flex items-center justify-center shrink-0">
-                    <Icon name="menu_book" className="text-[22px]" />
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-blue text-white flex items-center justify-center shrink-0">
+                    <Icon name="menu_book" className="text-[20px] sm:text-[22px]" />
                   </span>
-                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                  <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Syllabus</h3>
-                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Level 1–4, Term I–II</p>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Syllabus</h3>
+                  <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Level 1–4, Term I–II</p>
                 </div>
               </button>
 
@@ -121,17 +121,17 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('saved')}
-                className="h-full bg-card-cream dark:bg-[#1C1709] border border-transparent dark:border-[#4A3410] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-card-cream dark:bg-[#1C1709] border border-transparent dark:border-[#4A3410] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="w-11 h-11 rounded-full bg-icon-amber text-white flex items-center justify-center shrink-0">
-                    <Icon name="bookmark" className="text-[22px]" />
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-amber text-white flex items-center justify-center shrink-0">
+                    <Icon name="bookmark" className="text-[20px] sm:text-[22px]" />
                   </span>
-                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                  <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Pinned</h3>
-                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Saved &amp; bookmarked files</p>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Pinned</h3>
+                  <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Saved &amp; bookmarked files</p>
                 </div>
               </button>
 
@@ -139,17 +139,17 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('questionbank')}
-                className="h-full bg-[#E7F8EE] dark:bg-[#0B1E14] border border-transparent dark:border-[#1B4A31] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-[#E7F8EE] dark:bg-[#0B1E14] border border-transparent dark:border-[#1B4A31] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="w-11 h-11 rounded-full bg-[#15803D] text-white flex items-center justify-center shrink-0">
-                    <Icon name="quiz" className="text-[22px]" />
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#15803D] text-white flex items-center justify-center shrink-0">
+                    <Icon name="quiz" className="text-[20px] sm:text-[22px]" />
                   </span>
-                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                  <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Questionbank</h3>
-                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Past exams &amp; solutions</p>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Questionbank</h3>
+                  <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Past exams &amp; solutions</p>
                 </div>
               </button>
 
@@ -157,17 +157,17 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onQuickAdd}
-                className="h-full bg-[#EEF2FF] dark:bg-[#131426] border border-transparent dark:border-[#2A2D5C] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-[#EEF2FF] dark:bg-[#131426] border border-transparent dark:border-[#2A2D5C] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="w-11 h-11 rounded-full bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
-                    <Icon name="upload_file" className="text-[22px]" />
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
+                    <Icon name="upload_file" className="text-[20px] sm:text-[22px]" />
                   </span>
-                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                  <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Submit PDF</h3>
-                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Share notes &amp; reports</p>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Submit PDF</h3>
+                  <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Share notes &amp; reports</p>
                 </div>
               </button>
 
@@ -175,21 +175,50 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('community', { communityTab: 'blood' })}
-                className="h-full bg-card-rose dark:bg-[#1F0F14] border border-transparent dark:border-[#4C1D2A] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-card-rose dark:bg-[#1F0F14] border border-transparent dark:border-[#4C1D2A] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="w-11 h-11 rounded-full bg-icon-coral text-white flex items-center justify-center shrink-0">
-                    <Icon name="bloodtype" className="text-[22px]" />
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-coral text-white flex items-center justify-center shrink-0">
+                    <Icon name="bloodtype" className="text-[20px] sm:text-[22px]" />
                   </span>
-                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                  <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Blood</h3>
-                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Donor directory &amp; contacts</p>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Blood</h3>
+                  <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Donor directory &amp; contacts</p>
                 </div>
               </button>
             </div>
           </section>
+
+          {/* Mobile Web Only — Direct Android App Download Card */}
+          {!(typeof window !== 'undefined' && window.btecDesktop?.isDesktop) && (
+            <section className="lg:hidden">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-[#071D17] dark:to-[#0A1A1A] border border-emerald-200/80 dark:border-emerald-900/60 shadow-sm">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <Icon name="android" className="text-[22px]" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-headline font-bold text-sm text-[#0F172A] dark:text-white leading-tight truncate">
+                      Get the Android App
+                    </h3>
+                    <p className="text-[11px] text-[#475569] dark:text-[#9CA3AF] truncate">
+                      Offline PDF cache • ~15 MB • No ads
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="/download/btec-notebook.apk"
+                  download="BTEC-NOTEBOOK.apk"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-label text-xs font-semibold shrink-0 shadow-sm active:scale-[0.98] transition-all"
+                >
+                  <Icon name="download" className="text-[16px]" />
+                  <span>APK</span>
+                </a>
+              </div>
+            </section>
+          )}
 
           {/* Recently Viewed — Clean Horizontal Row Cards */}
           <section aria-labelledby="recent-heading" className="flex flex-col gap-3">

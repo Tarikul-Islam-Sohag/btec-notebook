@@ -797,7 +797,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] dark:bg-[#000000] text-[#0F172A] dark:text-[#FFFFFF]">
-      <div className="min-h-screen max-w-screen-2xl mx-auto p-3 sm:p-4 lg:p-6 pb-24 lg:pb-6 flex flex-col lg:flex-row gap-4 lg:gap-6">
+      <div className="min-h-screen max-w-screen-2xl mx-auto p-2 sm:p-4 lg:p-6 pb-24 lg:pb-6 flex flex-col lg:flex-row gap-3 sm:gap-4 lg:gap-6">
         {/* Desktop Slim Left Sidebar */}
         <Sidebar
           activeTab={activeTab}
@@ -809,7 +809,7 @@ export default function App() {
         />
 
         {/* Crisp White Main Canvas Panel */}
-        <main className="flex-1 min-w-0 canvas-panel p-4 sm:p-6 lg:p-8 flex flex-col gap-6 lg:gap-8">
+        <main className="flex-1 min-w-0 canvas-panel p-3.5 sm:p-6 lg:p-8 flex flex-col gap-5 sm:gap-6 lg:gap-8">
           <CanvasHeader
             title={meta.title}
             searchPlaceholder={meta.placeholder}

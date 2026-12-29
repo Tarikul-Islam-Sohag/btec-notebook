@@ -41,26 +41,26 @@ export function CanvasHeader({
   }
 
   return (
-    <header className="flex flex-col gap-3 p-4 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-brand-purple to-brand-blue text-white shadow-sm">
+    <header className="flex flex-col gap-3 p-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-brand-purple to-brand-blue text-white shadow-sm">
       {/* Row 1: Title + Right Controls */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="lg:hidden w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors"
+            className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors"
             aria-label="Go to Home"
           >
-            <Icon name="menu_book" className="text-[19px]" filled />
+            <Icon name="menu_book" className="text-[18px] sm:text-[19px]" filled />
           </button>
           <div className="min-w-0">
-            <h1 className="font-headline font-extrabold text-lg sm:text-xl uppercase tracking-tight text-white truncate leading-tight">
+            <h1 className="font-headline font-extrabold text-[15px] sm:text-xl uppercase tracking-tight text-white truncate leading-tight">
               {title}
             </h1>
             <p className="text-[11px] font-semibold text-white/95 truncate">
               Hello, {user?.displayName || 'Student'}
             </p>
-            <p className="font-mono text-[10px] font-medium text-white/80 tracking-wide">
+            <p className="font-mono text-[9.5px] sm:text-[10px] font-medium text-white/80 tracking-wide">
               AE • WPE • YE • FE
             </p>
           </div>
@@ -94,15 +94,15 @@ export function CanvasHeader({
         </form>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {isAdmin && (
             <button
               type="button"
               onClick={() => onNavigate('admin')}
               aria-label="Admin Panel"
-              className="lg:hidden relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
+              className="lg:hidden relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
             >
-              <Icon name="verified_user" className="text-[18px]" filled />
+              <Icon name="verified_user" className="text-[17px] sm:text-[18px]" filled />
               {pendingCount > 0 && (
                 <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-400 text-[#1C1A24] text-[10px] font-bold flex items-center justify-center tabular-nums">
                   {pendingCount}
@@ -117,9 +117,9 @@ export function CanvasHeader({
               onClick={onOpenDownloads}
               aria-label="Download Android & Windows apps"
               title="Download Apps (Android & Windows)"
-              className="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
-              <Icon name="download" className="text-[19px]" />
+              <Icon name="download" className="text-[18px] sm:text-[19px]" />
               <span className="hidden sm:inline font-label text-xs font-semibold">Apps</span>
             </button>
           )}
@@ -128,17 +128,17 @@ export function CanvasHeader({
             type="button"
             onClick={onToggleDarkMode}
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
-            <Icon name={darkMode ? 'light_mode' : 'dark_mode'} className="text-[19px]" />
+            <Icon name={darkMode ? 'light_mode' : 'dark_mode'} className="text-[18px] sm:text-[19px]" />
           </button>
 
           {user ? (
-            <div className="inline-flex items-center gap-1.5 pl-1.5 pr-1 py-1 rounded-full bg-white/20 backdrop-blur-sm border border-white/20 text-white">
+            <div className="inline-flex items-center gap-1 sm:gap-1.5 pl-1 pr-1 py-1 rounded-full bg-white/20 backdrop-blur-sm border border-white/25 text-white">
               {isAdmin ? (
                 <span className="inline-flex items-center gap-1 pl-1 text-xs font-semibold text-white">
-                  <Icon name="verified_user" className="text-[16px]" filled />
-                  <span className="hidden sm:inline">Admin (Google)</span>
+                  <Icon name="verified_user" className="text-[15px]" filled />
+                  <span className="hidden sm:inline">Admin</span>
                 </span>
               ) : user.photoURL ? (
                 <img
@@ -148,12 +148,12 @@ export function CanvasHeader({
                   className="w-6 h-6 rounded-full object-cover"
                 />
               ) : (
-                <span className="w-6 h-6 rounded-full bg-primary text-white text-[11px] font-bold flex items-center justify-center">
+                <span className="w-6 h-6 rounded-full bg-white text-brand-purple text-[11px] font-bold flex items-center justify-center">
                   {(user.displayName || 'U').charAt(0).toUpperCase()}
                 </span>
               )}
               {!isAdmin && (
-                <span className="hidden sm:inline text-xs font-semibold text-[#0F172A] dark:text-[#FFFFFF] max-w-[100px] truncate pr-1">
+                <span className="hidden sm:inline text-xs font-semibold text-white max-w-[90px] truncate pr-0.5">
                   {user.displayName?.split(' ')[0] || 'Signed in'}
                 </span>
               )}
@@ -162,7 +162,7 @@ export function CanvasHeader({
                 onClick={onSignOut}
                 title="Sign out"
                 aria-label="Sign out"
-                className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[#475569] dark:text-[#A3A3A3] hover:bg-[#E2E8F0] dark:hover:bg-[#262626] hover:text-error transition-colors"
+                className="inline-flex items-center justify-center w-6 h-6 rounded-full text-white/90 hover:bg-white/25 hover:text-white transition-colors"
               >
                 <Icon name="logout" className="text-[15px]" />
               </button>
@@ -172,13 +172,13 @@ export function CanvasHeader({
               type="button"
               onClick={onSignIn}
               disabled={signingIn}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] font-label text-xs font-semibold hover:border-primary dark:hover:border-blue-400 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 h-8 sm:h-9 rounded-full bg-white text-[#1C1A24] font-label text-[11px] sm:text-xs font-semibold shadow-sm hover:bg-white/95 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
-              <GoogleLogo className="w-4 h-4 shrink-0" />
+              <GoogleLogo className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span className="hidden sm:inline">
                 {signingIn ? 'Signing in...' : 'Sign in with Google'}
               </span>
-              <span className="sm:hidden">{signingIn ? '...' : 'Sign in'}</span>
+              <span className="sm:hidden">{signingIn ? '...' : 'Login'}</span>
             </button>
           )}
         </div>
@@ -188,23 +188,23 @@ export function CanvasHeader({
       <form
         role="search"
         onSubmit={handleSubmit}
-        className="flex md:hidden items-center gap-2 px-4 py-2 rounded-full bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] focus-within:border-primary transition-colors"
+        className="flex md:hidden items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#111111] text-[#1C1A24] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-all"
       >
-        <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#94A3B8] shrink-0" />
+        <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#9CA3AF] shrink-0" />
         <input
           type="search"
           aria-label={searchPlaceholder}
           placeholder={searchPlaceholder}
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="w-full bg-transparent border-0 p-0 text-sm text-[#0F172A] dark:text-[#FFFFFF] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-0"
+          className="w-full bg-transparent border-0 p-0 text-sm text-[#1C1A24] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-0"
         />
         {searchValue && (
           <button
             type="button"
             onClick={() => onSearchChange('')}
             aria-label="Clear search"
-            className="text-[#64748B]"
+            className="text-[#64748B] hover:text-[#1C1A24] dark:hover:text-white"
           >
             <Icon name="close" className="text-[16px]" />
           </button>

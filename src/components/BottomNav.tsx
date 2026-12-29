@@ -17,7 +17,7 @@ export function BottomNav({ activeTab, onNavigate }: BottomNavProps) {
   return (
     <nav
       aria-label="Mobile navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#000000]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#262626]/80 px-2 pt-1.5 pb-safe"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#000000]/95 backdrop-blur-md border-t border-[#E2E8F0] dark:border-[#262626]/80 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
     >
       <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
         {ITEMS.map((item) => {
