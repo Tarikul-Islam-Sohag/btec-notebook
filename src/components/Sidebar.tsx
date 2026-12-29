@@ -11,9 +11,11 @@ interface SidebarProps {
 
 const NAV_ITEMS: { id: AppTab; label: string; icon: string }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'notes', label: 'Notes', icon: 'folder_open' },
-  { id: 'saved', label: 'Saved', icon: 'push_pin' },
-  { id: 'syllabus', label: 'Syllabus', icon: 'assignment' },
+  { id: 'notes', label: 'Notes', icon: 'description' },
+  { id: 'saved', label: 'Pinned', icon: 'bookmark' },
+  { id: 'questionbank', label: 'Questionbank', icon: 'quiz' },
+  { id: 'syllabus', label: 'Syllabus', icon: 'menu_book' },
+  { id: 'community', label: 'Blood', icon: 'bloodtype' },
 ];
 
 export function Sidebar({

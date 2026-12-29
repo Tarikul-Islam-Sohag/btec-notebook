@@ -8,9 +8,9 @@ interface BottomNavProps {
 
 const ITEMS: { id: AppTab; label: string; icon: string }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'notes', label: 'Notes', icon: 'folder_open' },
-  { id: 'saved', label: 'Saved', icon: 'push_pin' },
-  { id: 'syllabus', label: 'Syllabus', icon: 'assignment' },
+  { id: 'notes', label: 'Notes', icon: 'description' },
+  { id: 'saved', label: 'Pinned', icon: 'bookmark' },
+  { id: 'community', label: 'Blood', icon: 'bloodtype' },
 ];
 
 export function BottomNav({ activeTab, onNavigate }: BottomNavProps) {
@@ -31,7 +31,7 @@ export function BottomNav({ activeTab, onNavigate }: BottomNavProps) {
               className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 active
                   ? 'text-brand-purple dark:text-[#C6BFFF]'
-                  : 'text-[#64748B] dark:text-[#9CA3AF]'
+                  : 'text-[#474556] dark:text-[#9CA3AF]'
               }`}
             >
               <span

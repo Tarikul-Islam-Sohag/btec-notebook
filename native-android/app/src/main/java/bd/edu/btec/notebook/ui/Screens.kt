@@ -229,7 +229,7 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Stitch v2 Quick Access 2x2 Pastel Grid (Notes, Syllabus, Saved, Blood)
+            // 2. Quick Access 2x3 Pastel Grid — Exact Screenshot Match
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Quick Access", fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -240,7 +240,7 @@ fun HomeScreen(
                         StitchQuickCard(
                             modifier = Modifier.weight(1f),
                             title = "Notes",
-                            subtitle = "Lecture & lab notes",
+                            subtitle = "Lecture notes & lab reports",
                             icon = Icons.Outlined.Description,
                             bg = if (darkMode) Color(0xFF14111F) else BtecColors.CardLavender,
                             iconBg = BtecColors.IconPurple,
@@ -264,9 +264,9 @@ fun HomeScreen(
                     ) {
                         StitchQuickCard(
                             modifier = Modifier.weight(1f),
-                            title = "Saved",
-                            subtitle = "Pinned PDFs",
-                            icon = Icons.Outlined.PushPin,
+                            title = "Pinned",
+                            subtitle = "Saved & bookmarked files",
+                            icon = Icons.Outlined.BookmarkBorder,
                             bg = if (darkMode) Color(0xFF1C1709) else BtecColors.CardCream,
                             iconBg = BtecColors.IconAmber,
                             border = if (darkMode) Color(0xFF4A3410) else Color.Transparent,
@@ -274,8 +274,33 @@ fun HomeScreen(
                         )
                         StitchQuickCard(
                             modifier = Modifier.weight(1f),
+                            title = "Questionbank",
+                            subtitle = "Past exams & solutions",
+                            icon = Icons.Outlined.Quiz,
+                            bg = if (darkMode) Color(0xFF0B1E14) else Color(0xFFE7F8EE),
+                            iconBg = Color(0xFF15803D),
+                            border = if (darkMode) Color(0xFF1B4A31) else Color.Transparent,
+                            onClick = { onNavigateTab(AppTab.QUESTIONBANK) },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StitchQuickCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Submit PDF",
+                            subtitle = "Share notes & reports",
+                            icon = Icons.Outlined.UploadFile,
+                            bg = if (darkMode) Color(0xFF131426) else Color(0xFFEEF2FF),
+                            iconBg = Color(0xFF4F46E5),
+                            border = if (darkMode) Color(0xFF2A2D5C) else Color.Transparent,
+                            onClick = onQuickAdd,
+                        )
+                        StitchQuickCard(
+                            modifier = Modifier.weight(1f),
                             title = "Blood",
-                            subtitle = "Student donors",
+                            subtitle = "Donor directory & contacts",
                             icon = Icons.Outlined.Bloodtype,
                             bg = if (darkMode) Color(0xFF1F0F14) else BtecColors.CardRose,
                             iconBg = BtecColors.IconCoral,
@@ -286,7 +311,7 @@ fun HomeScreen(
                 }
             }
 
-            // 3. Recently Viewed Files
+            // 3. Recently Viewed Files — Clean Horizontal Row Cards matching screenshot
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -294,9 +319,14 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Recently Viewed", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    if (recentlyViewed.isNotEmpty()) {
-                        TextButton(onClick = onClearRecent) {
-                            Text("Clear", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (recentlyViewed.isNotEmpty()) {
+                            TextButton(onClick = onClearRecent, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Text("Clear", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        TextButton(onClick = { onNavigateTab(AppTab.NOTES) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text("View All", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = BtecColors.BrandPurple)
                         }
                     }
                 }
@@ -311,20 +341,67 @@ fun HomeScreen(
                     )
                 }
             } else {
-                itemsIndexed(recentlyViewed) { idx, item ->
-                    val (bg, fg, border) = BtecColors.notePastel(idx, darkMode)
-                    PastelResourceCard(
-                        title = item.title,
-                        description = "",
-                        subjectCode = item.subjectCode,
-                        platform = item.platform,
-                        uploadDate = item.viewedAt,
-                        category = item.category,
-                        bgColor = bg,
-                        fgColor = fg,
-                        borderColor = border,
+                itemsIndexed(recentlyViewed) { _, item ->
+                    Surface(
                         onClick = { onOpenRecent(item) },
-                    )
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (darkMode) Color(0xFF111111) else Color.White,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (darkMode) BtecColors.BrandPurple.copy(alpha = 0.22f) else BtecColors.CardLavender),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = item.subjectCode.ifBlank { "PDF" }.take(6),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (darkMode) Color(0xFFC6BFFF) else BtecColors.BrandPurple,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = item.category.ifBlank { "Academic Note" },
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (darkMode) Color(0xFF172554) else Color(0xFFDBEAFE),
+                            ) {
+                                Text(
+                                    text = if (item.platform == "Telegram") "TG" else "PDF",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (darkMode) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         } else {
@@ -1387,6 +1464,158 @@ private fun StitchQuickCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun QuestionbankScreen(
+    resources: List<ResourceItem>,
+    searchQuery: String,
+    darkMode: Boolean,
+    onOpenUrl: (String) -> Unit,
+    onSubmitPdf: () -> Unit,
+) {
+    var deptFilter by remember { mutableStateOf("ALL") }
+    var levelFilter by remember { mutableIntStateOf(0) }
+    val q = searchQuery.trim().lowercase()
+
+    val items = remember(resources, deptFilter, levelFilter, q) {
+        resources
+            .filter { it.category == "Previous Questions" || it.category == "Suggestions" }
+            .filter { deptFilter == "ALL" || it.department == deptFilter }
+            .filter { levelFilter == 0 || it.level == levelFilter }
+            .filter {
+                q.isEmpty() ||
+                    "${it.title} ${it.subjectCode} ${it.department} ${it.category} ${it.description}"
+                        .lowercase()
+                        .contains(q)
+            }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                (listOf("ALL") + DEPT_ORDER).forEach { dept ->
+                    FilterChip(
+                        selected = deptFilter == dept,
+                        onClick = { deptFilter = dept },
+                        label = { Text(if (dept == "ALL") "All Depts" else dept, fontSize = 12.sp) },
+                    )
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(0, 1, 2, 3, 4).forEach { lvl ->
+                    FilterChip(
+                        selected = levelFilter == lvl,
+                        onClick = { levelFilter = lvl },
+                        label = { Text(if (lvl == 0) "All Levels" else "L$lvl", fontSize = 12.sp) },
+                    )
+                }
+            }
+        }
+
+        if (items.isEmpty()) {
+            item {
+                EmptyStateCard(
+                    icon = Icons.Outlined.Quiz,
+                    title = "No question papers found",
+                    subtitle = "Try changing the department or level filter, or submit a past exam PDF.",
+                )
+            }
+            item {
+                Button(
+                    onClick = onSubmitPdf,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Submit PDF", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        } else {
+            itemsIndexed(items, key = { _, it -> it.id }) { _, item ->
+                Surface(
+                    onClick = { onOpenUrl(item.url) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (darkMode) Color(0xFF111111) else Color.White,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (darkMode) Color(0xFF0B1E14) else Color(0xFFE7F8EE)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = item.department,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (darkMode) Color(0xFF86EFAC) else Color(0xFF15803D),
+                                )
+                                Text(
+                                    text = "L${item.level}-T${item.term}",
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 9.sp,
+                                    color = if (darkMode) Color(0xFF86EFAC) else Color(0xFF15803D),
+                                )
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = item.title,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${item.subjectCode} • ${item.category}",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (darkMode) Color(0xFF172554) else Color(0xFFDBEAFE),
+                        ) {
+                            Text(
+                                text = if (item.platform == "Telegram") "TG" else "PDF",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (darkMode) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

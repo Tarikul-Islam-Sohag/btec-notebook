@@ -305,6 +305,14 @@ fun BtecTopHeader(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
+                            text = "Hello, ${user?.displayName?.substringBefore(" ") ?: "Student"}",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = 0.95f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
                             text = "AE • WPE • YE • FE",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
@@ -476,9 +484,9 @@ fun BtecTopHeader(
 fun BtecBottomNav(activeTab: AppTab, onSelect: (AppTab) -> Unit) {
     val items = listOf(
         Triple(AppTab.HOME, Icons.Filled.Home, Icons.Outlined.Home),
-        Triple(AppTab.NOTES, Icons.Filled.FolderOpen, Icons.Outlined.FolderOpen),
-        Triple(AppTab.SAVED, Icons.Filled.PushPin, Icons.Outlined.PushPin),
-        Triple(AppTab.SYLLABUS, Icons.AutoMirrored.Filled.Assignment, Icons.AutoMirrored.Outlined.Assignment),
+        Triple(AppTab.NOTES, Icons.Filled.Description, Icons.Outlined.Description),
+        Triple(AppTab.SAVED, Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder),
+        Triple(AppTab.BLOOD, Icons.Filled.Bloodtype, Icons.Outlined.Bloodtype),
     )
 
     Column(

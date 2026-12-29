@@ -44,6 +44,7 @@ import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
 import { SavedPage } from './pages/SavedPage';
+import { QuestionbankPage } from './pages/QuestionbankPage';
 import { CommunityPage } from './pages/CommunityPage';
 import { SyllabusPage } from './pages/SyllabusPage';
 import { AdminPage } from './pages/AdminPage';
@@ -51,9 +52,10 @@ import { AdminPage } from './pages/AdminPage';
 const THEME_STORAGE_KEY = 'btec-notebook-theme';
 
 const PAGE_META: Record<AppTab, { title: string; placeholder: string }> = {
-  home: { title: 'BTEC NOTEBOOK', placeholder: 'Search resources, subject codes...' },
+  home: { title: 'BTEC NOTEBOOK', placeholder: 'Search notes, syllabus, pinned...' },
   notes: { title: 'ALL NOTES', placeholder: 'Search subject or code...' },
-  saved: { title: 'SAVED PDFs', placeholder: 'Search pinned PDFs...' },
+  saved: { title: 'PINNED FILES', placeholder: 'Search pinned PDFs...' },
+  questionbank: { title: 'QUESTIONBANK', placeholder: 'Search past exams or subject...' },
   community: { title: 'BLOOD DONORS', placeholder: 'Search blood group or location...' },
   syllabus: { title: 'SYLLABUS', placeholder: 'Search subject syllabus...' },
   admin: { title: 'ADMIN PANEL', placeholder: 'Search resources, syllabus, subjects, donors...' },
@@ -68,6 +70,7 @@ export default function App() {
     home: '',
     notes: '',
     saved: '',
+    questionbank: '',
     community: '',
     syllabus: '',
     admin: '',
@@ -646,6 +649,15 @@ export default function App() {
             <SavedPage
               searchQuery={searchByTab.saved}
               onBrowseNotes={() => handleNavigate('notes')}
+            />
+          )}
+
+          {activeTab === 'questionbank' && (
+            <QuestionbankPage
+              resources={resources}
+              searchQuery={searchByTab.questionbank}
+              loading={loadingPublic}
+              onAddFile={() => openAddModal(null, 'Previous Questions')}
             />
           )}
 

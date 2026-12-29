@@ -1,9 +1,9 @@
 {
-  "versionCode": 23,
-  "versionName": "2.16.0",
+  "versionCode": 24,
+  "versionName": "2.17.0",
   "desktopVersion": "2.13.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest",
-  "changelog": "Major UI redesign from Stitch (BTEC Notebook Mobile UI): Indigo-Purple to Royal Blue gradient hero header, crisp 2x2 Quick Access pastel cards (Notes, Syllabus, Saved, Blood), Plus Jakarta Sans & Spline Sans Mono typography, and refined Pure Black AMOLED dark mode.",
+  "changelog": "Updated Home to match the 2x3 Quick Access grid (Notes, Syllabus, Pinned, Questionbank, Submit PDF, Blood), added dedicated Questionbank screen, user greeting header, sleek Recently Viewed row cards with View All & PDF pill, and Home · Notes · Pinned · Blood bottom navigation.",
   "mandatory": false
 }

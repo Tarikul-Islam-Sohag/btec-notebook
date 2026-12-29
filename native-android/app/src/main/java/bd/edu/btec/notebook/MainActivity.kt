@@ -141,6 +141,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             AppTab.HOME to "",
             AppTab.NOTES to "",
             AppTab.SAVED to "",
+            AppTab.QUESTIONBANK to "",
             AppTab.BLOOD to "",
             AppTab.SYLLABUS to "",
             AppTab.ADMIN to "",
@@ -313,9 +314,10 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     var subjectSearchQuery by remember(activeOpened?.id) { mutableStateOf("") }
 
     val (title, placeholder) = when (activeTab) {
-        AppTab.HOME -> "BTEC NOTEBOOK" to "Search notes or subject code..."
+        AppTab.HOME -> "BTEC NOTEBOOK" to "Search notes, syllabus, pinned..."
         AppTab.NOTES -> "Notes" to "Search any subject or code..."
-        AppTab.SAVED -> "Saved PDFs" to "Search pinned PDFs..."
+        AppTab.SAVED -> "Pinned" to "Search pinned PDFs..."
+        AppTab.QUESTIONBANK -> "Questionbank" to "Search past exams or subject..."
         AppTab.BLOOD -> "Blood Donors" to "Search blood group or location..."
         AppTab.SYLLABUS -> "Syllabus" to ""
         AppTab.ADMIN -> "Admin Panel" to "Search resources, syllabus, subjects..."
@@ -571,6 +573,14 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onOpenPinned = ::openRecentItem,
                         onUnpin = ::unpinPdf,
                         onBrowseNotes = { activeTab = AppTab.NOTES },
+                    )
+
+                    activeTab == AppTab.QUESTIONBANK -> QuestionbankScreen(
+                        resources = resources,
+                        searchQuery = searchMap[AppTab.QUESTIONBANK].orEmpty(),
+                        darkMode = darkMode,
+                        onOpenUrl = ::openSmart,
+                        onSubmitPdf = { requestAddFile(null, "Previous Questions") },
                     )
 
                     activeTab == AppTab.BLOOD -> BloodScreen(

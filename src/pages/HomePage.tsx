@@ -81,7 +81,7 @@ export function HomePage({
     <div className="flex flex-col gap-6">
       {!trimmed && (
         <>
-          {/* Stitch v2 Quick Access 2x2 Pastel Grid */}
+          {/* Quick Access 2x3 Pastel Grid — Exact Screenshot Match */}
           <section aria-labelledby="quick-access-heading" className="flex flex-col gap-3">
             <h2
               id="quick-access-heading"
@@ -89,7 +89,8 @@ export function HomePage({
             >
               Quick Access
             </h2>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 items-stretch">
+              {/* 1. Notes */}
               <button
                 type="button"
                 onClick={() => onNavigate('notes')}
@@ -107,6 +108,7 @@ export function HomePage({
                 </div>
               </button>
 
+              {/* 2. Syllabus */}
               <button
                 type="button"
                 onClick={() => onNavigate('syllabus')}
@@ -124,6 +126,7 @@ export function HomePage({
                 </div>
               </button>
 
+              {/* 3. Pinned */}
               <button
                 type="button"
                 onClick={() => onNavigate('saved')}
@@ -131,16 +134,53 @@ export function HomePage({
               >
                 <div className="flex items-center justify-between w-full">
                   <span className="w-11 h-11 rounded-full bg-icon-amber text-white flex items-center justify-center shrink-0">
-                    <Icon name="push_pin" className="text-[22px]" />
+                    <Icon name="bookmark" className="text-[22px]" />
                   </span>
                   <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Saved</h3>
-                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Pinned &amp; favourite PDFs</p>
+                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Pinned</h3>
+                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Saved &amp; bookmarked files</p>
                 </div>
               </button>
 
+              {/* 4. Questionbank */}
+              <button
+                type="button"
+                onClick={() => onNavigate('questionbank')}
+                className="h-full bg-[#E7F8EE] dark:bg-[#0B1E14] border border-transparent dark:border-[#1B4A31] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="w-11 h-11 rounded-full bg-[#15803D] text-white flex items-center justify-center shrink-0">
+                    <Icon name="quiz" className="text-[22px]" />
+                  </span>
+                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                </div>
+                <div>
+                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Questionbank</h3>
+                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Past exams &amp; solutions</p>
+                </div>
+              </button>
+
+              {/* 5. Submit PDF */}
+              <button
+                type="button"
+                onClick={onQuickAdd}
+                className="h-full bg-[#EEF2FF] dark:bg-[#131426] border border-transparent dark:border-[#2A2D5C] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="w-11 h-11 rounded-full bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
+                    <Icon name="upload_file" className="text-[22px]" />
+                  </span>
+                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                </div>
+                <div>
+                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Submit PDF</h3>
+                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Share notes &amp; reports</p>
+                </div>
+              </button>
+
+              {/* 6. Blood */}
               <button
                 type="button"
                 onClick={() => onNavigate('community', { communityTab: 'blood' })}
@@ -154,7 +194,7 @@ export function HomePage({
                 </div>
                 <div>
                   <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Blood</h3>
-                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Verified student donors</p>
+                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Donor directory &amp; contacts</p>
                 </div>
               </button>
             </div>
@@ -208,33 +248,42 @@ export function HomePage({
             )}
           </section>
 
-          {/* Recently Viewed */}
-          <section aria-labelledby="recent-heading" className="flex flex-col gap-4">
+          {/* Recently Viewed — Clean Horizontal Row Cards */}
+          <section aria-labelledby="recent-heading" className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <h2
                 id="recent-heading"
-                className="font-headline font-bold text-xl text-[#0F172A] dark:text-[#FFFFFF]"
+                className="font-headline font-bold text-lg text-[#1C1A24] dark:text-[#FFFFFF]"
               >
                 Recently Viewed
               </h2>
-              {recentViewed.length > 0 && (
+              <div className="flex items-center gap-3">
+                {recentViewed.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearRecentViewed();
+                      setRecentViewed([]);
+                    }}
+                    className="text-xs font-semibold text-[#64748B] dark:text-[#A3A3A3] hover:text-rose-500 transition-colors"
+                  >
+                    Clear
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    clearRecentViewed();
-                    setRecentViewed([]);
-                  }}
-                  className="text-xs font-semibold text-[#64748B] dark:text-[#A3A3A3] hover:text-primary transition-colors"
+                  onClick={() => onNavigate('notes')}
+                  className="text-xs font-bold text-brand-purple dark:text-[#C6BFFF] hover:underline"
                 >
-                  Clear
+                  View All
                 </button>
-              )}
+              </div>
             </div>
 
             {recentViewed.length === 0 ? (
-              <div className="rounded-card bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] p-8 text-center flex flex-col items-center gap-2">
-                <Icon name="history" className="text-[30px] text-[#64748B] dark:text-[#A3A3A3]" />
-                <p className="font-headline font-semibold text-sm text-[#0F172A] dark:text-white">
+              <div className="rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] p-6 text-center flex flex-col items-center gap-2">
+                <Icon name="history" className="text-[28px] text-[#64748B] dark:text-[#A3A3A3]" />
+                <p className="font-headline font-semibold text-sm text-[#1C1A24] dark:text-white">
                   No recently viewed files yet
                 </p>
                 <p className="text-xs text-[#64748B] dark:text-[#A3A3A3]">
@@ -242,18 +291,30 @@ export function HomePage({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
-                {recentViewed.map((item, idx) => (
-                  <ResourceCard
+              <div className="flex flex-col gap-2.5">
+                {recentViewed.map((item) => (
+                  <a
                     key={item.url}
-                    title={item.title}
-                    subjectCode={item.subjectCode}
-                    platform={item.platform}
-                    url={item.url}
-                    uploadDate={item.viewedAt}
-                    category={item.category}
-                    colorIndex={idx}
-                  />
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-3.5 p-3 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-brand-purple/50 transition-colors shadow-sm"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-card-lavender dark:bg-brand-purple/20 text-brand-purple dark:text-[#C6BFFF] flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight text-center px-1">
+                      <span className="truncate max-w-full">{item.subjectCode || 'DOC'}</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-title font-bold text-sm text-[#1C1A24] dark:text-white truncate">
+                        {item.title}
+                      </h3>
+                      <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">
+                        {item.category || 'Academic Note'}
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold shrink-0">
+                      {item.platform === 'Telegram' ? 'TG' : 'PDF'}
+                    </span>
+                  </a>
                 ))}
               </div>
             )}

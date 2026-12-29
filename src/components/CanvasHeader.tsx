@@ -55,7 +55,10 @@ export function CanvasHeader({
             <h1 className="font-headline font-extrabold text-lg sm:text-xl uppercase tracking-tight text-white truncate leading-tight">
               {title}
             </h1>
-            <p className="font-mono text-[10px] sm:text-[11px] font-medium text-white/80 tracking-wide">
+            <p className="text-[11px] font-semibold text-white/95 truncate">
+              Hello, {user?.displayName || 'Student'}
+            </p>
+            <p className="font-mono text-[10px] font-medium text-white/80 tracking-wide">
               AE • WPE • YE • FE
             </p>
           </div>
