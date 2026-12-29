@@ -81,33 +81,92 @@ export function HomePage({
     <div className="flex flex-col gap-6">
       {!trimmed && (
         <>
-          <section aria-labelledby="departments-heading" className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2
-                id="departments-heading"
-                className="font-headline font-bold text-xl text-[#0F172A] dark:text-[#FFFFFF]"
+          {/* Stitch v2 Quick Access 2x2 Pastel Grid */}
+          <section aria-labelledby="quick-access-heading" className="flex flex-col gap-3">
+            <h2
+              id="quick-access-heading"
+              className="font-headline font-bold text-lg text-[#1C1A24] dark:text-[#FFFFFF]"
+            >
+              Quick Access
+            </h2>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 items-stretch">
+              <button
+                type="button"
+                onClick={() => onNavigate('notes')}
+                className="h-full bg-card-lavender dark:bg-[#14111F] border border-transparent dark:border-[#2E244F] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
-                Choose Department
-              </h2>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('syllabus')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] font-label text-xs font-semibold hover:border-primary transition-colors"
-                >
-                  <Icon name="menu_book" className="text-[16px]" />
-                  <span>Syllabus</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('community', { communityTab: 'blood' })}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] font-label text-xs font-semibold hover:border-rose-400 transition-colors"
-                >
-                  <Icon name="bloodtype" className="text-[16px]" />
-                  <span>Blood Donors</span>
-                </button>
-              </div>
+                <div className="flex items-center justify-between w-full">
+                  <span className="w-11 h-11 rounded-full bg-icon-purple text-white flex items-center justify-center shrink-0">
+                    <Icon name="description" className="text-[22px]" />
+                  </span>
+                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                </div>
+                <div>
+                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Notes</h3>
+                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Lecture notes &amp; lab reports</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('syllabus')}
+                className="h-full bg-card-sky dark:bg-[#0D1626] border border-transparent dark:border-[#1E3A5F] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="w-11 h-11 rounded-full bg-icon-blue text-white flex items-center justify-center shrink-0">
+                    <Icon name="menu_book" className="text-[22px]" />
+                  </span>
+                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                </div>
+                <div>
+                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Syllabus</h3>
+                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Level 1–4, Term I–II</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('saved')}
+                className="h-full bg-card-cream dark:bg-[#1C1709] border border-transparent dark:border-[#4A3410] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="w-11 h-11 rounded-full bg-icon-amber text-white flex items-center justify-center shrink-0">
+                    <Icon name="push_pin" className="text-[22px]" />
+                  </span>
+                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                </div>
+                <div>
+                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Saved</h3>
+                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Pinned &amp; favourite PDFs</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('community', { communityTab: 'blood' })}
+                className="h-full bg-card-rose dark:bg-[#1F0F14] border border-transparent dark:border-[#4C1D2A] rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+              >
+                <div className="flex items-center justify-between w-full">
+                  <span className="w-11 h-11 rounded-full bg-icon-coral text-white flex items-center justify-center shrink-0">
+                    <Icon name="bloodtype" className="text-[22px]" />
+                  </span>
+                  <Icon name="chevron_right" className="text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
+                </div>
+                <div>
+                  <h3 className="font-title font-bold text-[15px] text-[#1C1A24] dark:text-white">Blood</h3>
+                  <p className="text-xs text-[#474556] dark:text-[#A3A3A3]">Verified student donors</p>
+                </div>
+              </button>
             </div>
+          </section>
+
+          <section aria-labelledby="departments-heading" className="flex flex-col gap-3">
+            <h2
+              id="departments-heading"
+              className="font-headline font-bold text-lg text-[#1C1A24] dark:text-[#FFFFFF]"
+            >
+              Choose Department
+            </h2>
 
             {loading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

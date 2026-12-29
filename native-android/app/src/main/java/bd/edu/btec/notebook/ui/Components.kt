@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -248,10 +249,14 @@ fun BtecTopHeader(
     onLogoClick: () -> Unit,
     showSearchBar: Boolean = true,
 ) {
+    val headerBrush = Brush.linearGradient(
+        colors = listOf(BtecColors.BrandPurple, BtecColors.BrandBlue),
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
+            .background(headerBrush)
             .windowInsetsPadding(
                 WindowInsets.systemBars.union(WindowInsets.displayCutout)
                     .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -260,8 +265,8 @@ fun BtecTopHeader(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -277,27 +282,35 @@ fun BtecTopHeader(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(BtecColors.RoyalBlue),
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.MenuBook,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
-                    Text(
-                        text = title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.2).sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.2).sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "AE • WPE • YE • FE",
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color.White.copy(alpha = 0.82f),
+                        )
+                    }
                 }
 
                 Row(
@@ -306,13 +319,20 @@ fun BtecTopHeader(
                 ) {
                     if (isAdmin) {
                         Box {
-                            IconButton(onClick = onOpenAdmin, modifier = Modifier.size(36.dp)) {
-                                Icon(
-                                    imageVector = Icons.Filled.VerifiedUser,
-                                    contentDescription = "Admin Approval",
-                                    tint = BtecColors.TealBright,
-                                    modifier = Modifier.size(20.dp),
-                                )
+                            Surface(
+                                onClick = onOpenAdmin,
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.22f),
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.VerifiedUser,
+                                        contentDescription = "Admin Panel",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                             if (pendingCount > 0) {
                                 Box(
@@ -320,14 +340,14 @@ fun BtecTopHeader(
                                         .align(Alignment.TopEnd)
                                         .size(16.dp)
                                         .clip(CircleShape)
-                                        .background(BtecColors.RoyalBlue),
+                                        .background(Color(0xFFFBBF24)),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = pendingCount.toString(),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White,
+                                        color = Color(0xFF1C1A24),
                                     )
                                 }
                             }
@@ -337,15 +357,14 @@ fun BtecTopHeader(
                     Surface(
                         onClick = onToggleDarkMode,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        color = Color.White.copy(alpha = 0.18f),
                         modifier = Modifier.size(34.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (darkMode) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                                 contentDescription = "Toggle theme",
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                tint = Color.White,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -355,8 +374,7 @@ fun BtecTopHeader(
                         Surface(
                             onClick = onSignIn,
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            color = Color.White.copy(alpha = 0.22f),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -366,13 +384,14 @@ fun BtecTopHeader(
                                 Icon(
                                     imageVector = Icons.Outlined.AccountCircle,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = Color.White,
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Text(
                                     text = "Sign in",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
                                 )
                             }
                         }
@@ -380,8 +399,7 @@ fun BtecTopHeader(
                         Surface(
                             onClick = onSignOut,
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            color = Color.White.copy(alpha = 0.22f),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -392,12 +410,13 @@ fun BtecTopHeader(
                                     text = if (isAdmin) "Admin" else (user.displayName?.substringBefore(" ") ?: "Out"),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
                                     maxLines = 1,
                                 )
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.Logout,
                                     contentDescription = "Sign out",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = Color.White.copy(alpha = 0.9f),
                                     modifier = Modifier.size(14.dp),
                                 )
                             }
@@ -416,15 +435,15 @@ fun BtecTopHeader(
                             fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (darkMode) BtecColors.DarkTextMuted else Color(0xFF64748B),
                         )
                     },
                     leadingIcon = {
                         Icon(
                             Icons.Outlined.Search,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+                            tint = if (darkMode) BtecColors.DarkTextMuted else BtecColors.BrandPurple,
+                            modifier = Modifier.size(19.dp),
                         )
                     },
                     trailingIcon = {
@@ -437,10 +456,12 @@ fun BtecTopHeader(
                     singleLine = true,
                     shape = CircleShape,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedContainerColor = if (darkMode) Color(0xFF141418) else Color.White,
+                        unfocusedContainerColor = if (darkMode) Color(0xFF141418) else Color.White,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedTextColor = if (darkMode) Color.White else Color(0xFF1C1A24),
+                        unfocusedTextColor = if (darkMode) Color.White else Color(0xFF1C1A24),
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -448,7 +469,6 @@ fun BtecTopHeader(
                 )
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
     }
 }
 

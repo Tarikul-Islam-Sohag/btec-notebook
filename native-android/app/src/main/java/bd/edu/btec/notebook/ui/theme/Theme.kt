@@ -7,27 +7,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 object BtecColors {
-    val RoyalBlue = Color(0xFF2563EB)
-    val RoyalBlueBright = Color(0xFF3B82F6)
-    val RoyalBlueContainer = Color(0xFFDBEAFE)
-    val OnRoyalBlueContainer = Color(0xFF1E3A8A)
+    val BrandPurple = Color(0xFF5B42F3)
+    val BrandBlue = Color(0xFF4361EE)
+    val RoyalBlue = Color(0xFF5B42F3)
+    val RoyalBlueBright = Color(0xFF818CF8)
+    val RoyalBlueContainer = Color(0xFFEDE9FE)
+    val OnRoyalBlueContainer = Color(0xFF3B1E9C)
+
+    // Stitch v2 Quick Access pastel cards
+    val CardLavender = Color(0xFFF3EEFF)
+    val IconPurple = Color(0xFF6D28D9)
+    val CardSky = Color(0xFFEAF4FF)
+    val IconBlue = Color(0xFF2563EB)
+    val CardCream = Color(0xFFFFFCE8)
+    val IconAmber = Color(0xFFD97706)
+    val CardRose = Color(0xFFFFF0F3)
+    val IconCoral = Color(0xFFE11D48)
 
     val Teal = Color(0xFF0D9488)
     val TealBright = Color(0xFF14B8A6)
     val TealContainer = Color(0xFFCCFBF1)
     val OnTealContainer = Color(0xFF134E4A)
 
-    val Success = Color(0xFF16A34A)
+    val Success = Color(0xFF15803D)
     val Error = Color(0xFFDC2626)
-    val ErrorContainer = Color(0xFFFFE4E6)
-    val OnErrorContainer = Color(0xFF9F1239)
+    val ErrorContainer = Color(0xFFFEE2E2)
+    val OnErrorContainer = Color(0xFFB91C1C)
 
-    // Light surfaces — crisp clean white canvas
-    val LightBg = Color(0xFFF8FAFC)
+    // Light surfaces — Stitch v2 clean soft canvas
+    val LightBg = Color(0xFFF8F9FC)
     val LightSurface = Color(0xFFFFFFFF)
-    val LightSurfaceAlt = Color(0xFFF1F5F9)
+    val LightSurfaceAlt = Color(0xFFF0ECFA)
     val LightOutline = Color(0xFFE2E8F0)
-    val LightText = Color(0xFF0F172A)
+    val LightText = Color(0xFF1C1A24)
     val LightTextMuted = Color(0xFF64748B)
 
     // Dark surfaces — TRUE AMOLED Pure Black (zero blue tint!)

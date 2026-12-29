@@ -32,14 +32,14 @@ export function Sidebar({
           onClick={() => onNavigate('home')}
           className="flex items-center gap-2.5 px-2 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <span className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-purple to-brand-blue text-white flex items-center justify-center shrink-0 shadow-sm">
             <Icon name="menu_book" className="text-[20px]" filled />
           </span>
           <span className="flex flex-col min-w-0">
-            <span className="font-headline font-bold text-[15px] text-[#0F172A] dark:text-[#FFFFFF] tracking-tight leading-tight">
+            <span className="font-headline font-extrabold text-[15px] text-[#1C1A24] dark:text-[#FFFFFF] tracking-tight leading-tight">
               BTEC NOTEBOOK
             </span>
-            <span className="font-mono text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]">
+            <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#9CA3AF]">
               BUTEX Affiliated
             </span>
           </span>
@@ -49,10 +49,10 @@ export function Sidebar({
         <button
           type="button"
           onClick={onQuickAdd}
-          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-card bg-white dark:bg-[#0A0A0A] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] hover:border-primary dark:hover:border-blue-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-card bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#1C1A24] dark:text-[#FFFFFF] hover:border-brand-purple dark:hover:border-[#C6BFFF] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span className="flex items-center gap-2">
-            <Icon name="add_circle" className="text-[19px] text-primary dark:text-[#B4C5FF]" />
+            <Icon name="add_circle" className="text-[19px] text-brand-purple dark:text-[#C6BFFF]" />
             <span className="font-label text-sm font-semibold">Add File</span>
           </span>
           <span className="flex items-center gap-1" aria-hidden="true">
@@ -75,8 +75,8 @@ export function Sidebar({
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-label text-sm font-semibold transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   active
-                    ? 'bg-primary-container text-primary-on-container dark:bg-primary dark:text-[#EEEFFF]'
-                    : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-[#E2E8F0] dark:hover:bg-[#273549]'
+                    ? 'bg-gradient-to-r from-brand-purple to-brand-blue text-white shadow-sm'
+                    : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-card-lavender/70 dark:hover:bg-[#1C1A24]'
                 }`}
               >
                 <Icon name={item.icon} className="text-[20px]" filled={active} />

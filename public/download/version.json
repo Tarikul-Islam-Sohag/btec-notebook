@@ -1,9 +1,9 @@
 {
-  "versionCode": 22,
-  "versionName": "2.15.1",
+  "versionCode": 23,
+  "versionName": "2.16.0",
   "desktopVersion": "2.13.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest",
-  "changelog": "Fixed Android Google Sign-In (Error 10) by adding the verified Android OAuth client (client_type: 1) for btec-notebook-main.",
+  "changelog": "Major UI redesign from Stitch (BTEC Notebook Mobile UI): Indigo-Purple to Royal Blue gradient hero header, crisp 2x2 Quick Access pastel cards (Notes, Syllabus, Saved, Blood), Plus Jakarta Sans & Spline Sans Mono typography, and refined Pure Black AMOLED dark mode.",
   "mandatory": false
 }

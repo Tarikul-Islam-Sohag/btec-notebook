@@ -229,26 +229,60 @@ fun HomeScreen(
                 }
             }
 
-            // 2. Clean 2-Column Utility Row (Syllabus + Blood — no Lab Reports!)
+            // 2. Stitch v2 Quick Access 2x2 Pastel Grid (Notes, Syllabus, Saved, Blood)
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    UtilityChipTile(
-                        label = "Syllabus PDFs",
-                        icon = Icons.AutoMirrored.Outlined.MenuBook,
-                        tint = if (darkMode) BtecColors.DarkAmberAccent else Color(0xFFD97706),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onNavigateTab(AppTab.SYLLABUS) },
-                    )
-                    UtilityChipTile(
-                        label = "Blood Donors",
-                        icon = Icons.Outlined.Bloodtype,
-                        tint = if (darkMode) BtecColors.DarkCoralAccent else Color(0xFFE11D48),
-                        modifier = Modifier.weight(1f),
-                        onClick = { onNavigateTab(AppTab.BLOOD) },
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Quick Access", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StitchQuickCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Notes",
+                            subtitle = "Lecture & lab notes",
+                            icon = Icons.Outlined.Description,
+                            bg = if (darkMode) Color(0xFF14111F) else BtecColors.CardLavender,
+                            iconBg = BtecColors.IconPurple,
+                            border = if (darkMode) Color(0xFF2E244F) else Color.Transparent,
+                            onClick = { onNavigateTab(AppTab.NOTES) },
+                        )
+                        StitchQuickCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Syllabus",
+                            subtitle = "Level 1–4, Term I–II",
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            bg = if (darkMode) Color(0xFF0D1626) else BtecColors.CardSky,
+                            iconBg = BtecColors.IconBlue,
+                            border = if (darkMode) Color(0xFF1E3A5F) else Color.Transparent,
+                            onClick = { onNavigateTab(AppTab.SYLLABUS) },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        StitchQuickCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Saved",
+                            subtitle = "Pinned PDFs",
+                            icon = Icons.Outlined.PushPin,
+                            bg = if (darkMode) Color(0xFF1C1709) else BtecColors.CardCream,
+                            iconBg = BtecColors.IconAmber,
+                            border = if (darkMode) Color(0xFF4A3410) else Color.Transparent,
+                            onClick = { onNavigateTab(AppTab.SAVED) },
+                        )
+                        StitchQuickCard(
+                            modifier = Modifier.weight(1f),
+                            title = "Blood",
+                            subtitle = "Student donors",
+                            icon = Icons.Outlined.Bloodtype,
+                            bg = if (darkMode) Color(0xFF1F0F14) else BtecColors.CardRose,
+                            iconBg = BtecColors.IconCoral,
+                            border = if (darkMode) Color(0xFF4C1D2A) else Color.Transparent,
+                            onClick = { onNavigateTab(AppTab.BLOOD) },
+                        )
+                    }
                 }
             }
 
@@ -1291,6 +1325,68 @@ fun SavedPdfsScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StitchQuickCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    bg: Color,
+    iconBg: Color,
+    border: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = bg,
+        border = BorderStroke(1.dp, border),
+        modifier = modifier.heightIn(min = 112.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(iconBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Icon(
+                    Icons.Outlined.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Column(Modifier.padding(top = 10.dp)) {
+                Text(
+                    title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    subtitle,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

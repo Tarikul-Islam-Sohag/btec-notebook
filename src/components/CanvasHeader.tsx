@@ -39,44 +39,49 @@ export function CanvasHeader({
   }
 
   return (
-    <header className="flex flex-col gap-3 pb-4 border-b border-[#CBD5E1] dark:border-[#262626]/70">
+    <header className="flex flex-col gap-3 p-4 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-brand-purple to-brand-blue text-white shadow-sm">
       {/* Row 1: Title + Right Controls */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="lg:hidden w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0"
+            className="lg:hidden w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors"
             aria-label="Go to Home"
           >
-            <Icon name="menu_book" className="text-[18px]" filled />
+            <Icon name="menu_book" className="text-[19px]" filled />
           </button>
-          <h1 className="font-headline font-bold text-xl sm:text-2xl uppercase tracking-tight text-[#0F172A] dark:text-[#FFFFFF] truncate">
-            {title}
-          </h1>
+          <div className="min-w-0">
+            <h1 className="font-headline font-extrabold text-lg sm:text-xl uppercase tracking-tight text-white truncate leading-tight">
+              {title}
+            </h1>
+            <p className="font-mono text-[10px] sm:text-[11px] font-medium text-white/80 tracking-wide">
+              AE • WPE • YE • FE
+            </p>
+          </div>
         </div>
 
         {/* Desktop Search Pill */}
         <form
           role="search"
           onSubmit={handleSubmit}
-          className="hidden md:flex flex-1 max-w-md items-center gap-2 px-4 py-2 rounded-full bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] focus-within:border-primary dark:focus-within:border-blue-400 transition-colors"
+          className="hidden md:flex flex-1 max-w-md items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#111111] text-[#1C1A24] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-all"
         >
-          <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#94A3B8] shrink-0" />
+          <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#9CA3AF] shrink-0" />
           <input
             type="search"
             aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full bg-transparent border-0 p-0 text-sm text-[#0F172A] dark:text-[#FFFFFF] placeholder:text-[#64748B] dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-0"
+            className="w-full bg-transparent border-0 p-0 text-sm text-[#1C1A24] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-0"
           />
           {searchValue && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Clear search"
-              className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white"
+              className="text-[#64748B] hover:text-[#1C1A24] dark:hover:text-white"
             >
               <Icon name="close" className="text-[16px]" />
             </button>
@@ -90,11 +95,11 @@ export function CanvasHeader({
               type="button"
               onClick={() => onNavigate('admin')}
               aria-label="Admin Panel"
-              className="lg:hidden relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-pastel-yellow text-on-pastel-yellow dark:bg-amber-950/70 dark:text-amber-200 transition-colors"
+              className="lg:hidden relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
             >
               <Icon name="verified_user" className="text-[18px]" filled />
               {pendingCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-400 text-[#1C1A24] text-[10px] font-bold flex items-center justify-center tabular-nums">
                   {pendingCount}
                 </span>
               )}
@@ -105,15 +110,15 @@ export function CanvasHeader({
             type="button"
             onClick={onToggleDarkMode}
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#F8FAFC] dark:bg-[#141414] text-[#475569] dark:text-[#A3A3A3] hover:bg-[#E2E8F0] dark:hover:bg-[#262626] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <Icon name={darkMode ? 'light_mode' : 'dark_mode'} className="text-[19px]" />
           </button>
 
           {user ? (
-            <div className="inline-flex items-center gap-1.5 pl-1.5 pr-1 py-1 rounded-full bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626]">
+            <div className="inline-flex items-center gap-1.5 pl-1.5 pr-1 py-1 rounded-full bg-white/20 backdrop-blur-sm border border-white/20 text-white">
               {isAdmin ? (
-                <span className="inline-flex items-center gap-1 pl-1 text-xs font-semibold text-primary dark:text-[#B4C5FF]">
+                <span className="inline-flex items-center gap-1 pl-1 text-xs font-semibold text-white">
                   <Icon name="verified_user" className="text-[16px]" filled />
                   <span className="hidden sm:inline">Admin (Google)</span>
                 </span>
