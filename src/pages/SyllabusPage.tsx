@@ -4,6 +4,8 @@ import { DEPT_ORDER } from '../types';
 import { DEPT_PASTEL } from '../lib/pastels';
 import { Icon } from '../components/Icons';
 import { PdfViewerModal } from '../components/PdfViewerModal';
+import { formatPageBadge, resolvePageCount } from '../lib/pdfPageCount';
+import { SYLLABUS_PAGE_COUNTS } from '../lib/syllabusPageCounts';
 import { recordRecentViewed } from '../lib/recentViewed';
 
 interface SyllabusPageProps {
@@ -123,6 +125,10 @@ export function SyllabusPage({ syllabus, loading }: SyllabusPageProps) {
                           platform: 'Drive',
                           url: item.url,
                           category: 'Syllabus',
+                          pageCount: resolvePageCount(
+                            item.url,
+                            item.pageCount ?? SYLLABUS_PAGE_COUNTS[`${selectedDept}-L${level}-T${term}`]
+                          ),
                         });
                         setViewerItem(item);
                       }}
@@ -130,11 +136,24 @@ export function SyllabusPage({ syllabus, loading }: SyllabusPageProps) {
                         item ? DEPT_PASTEL[selectedDept] : 'bg-[#F1F5F9] dark:bg-[#1A1A1A]'
                       } hover:opacity-90`}
                     >
-                      <span className="inline-flex items-center gap-2">
-                        <Icon name="picture_as_pdf" className="text-[18px]" />
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Icon name="picture_as_pdf" className="text-[18px] shrink-0" />
                         <span>Term {term === 1 ? 'I' : 'II'}</span>
                       </span>
-                      <Icon name="chevron_right" className="text-[17px]" />
+                      <span className="inline-flex items-center gap-1 shrink-0">
+                        {(() => {
+                          const key = `${selectedDept}-L${level}-T${term}`;
+                          const badge = formatPageBadge(
+                            resolvePageCount(item?.url || '', item?.pageCount ?? SYLLABUS_PAGE_COUNTS[key])
+                          );
+                          return badge ? (
+                            <span className="font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-black/50">
+                              {badge}
+                            </span>
+                          ) : null;
+                        })()}
+                        <Icon name="chevron_right" className="text-[17px]" />
+                      </span>
                     </button>
                   ))}
                 </div>

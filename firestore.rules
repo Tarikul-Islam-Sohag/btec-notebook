@@ -118,9 +118,10 @@ service cloud.firestore {
 
     function isValidResource(data) {
       return data.keys().hasAll(['title', 'platform', 'url', 'category', 'department', 'level', 'term', 'subjectCode', 'status', 'submittedBy', 'ownerId', 'uploadDate'])
-        && data.keys().hasOnly(['title', 'description', 'platform', 'url', 'category', 'department', 'level', 'term', 'subjectCode', 'status', 'submittedBy', 'ownerId', 'uploadDate'])
+        && data.keys().hasOnly(['title', 'description', 'platform', 'url', 'category', 'department', 'level', 'term', 'subjectCode', 'status', 'submittedBy', 'ownerId', 'uploadDate', 'pageCount'])
         && data.title is string && data.title.size() > 0 && data.title.size() <= 200
         && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && (!('pageCount' in data) || (data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 10000))
         && isValidPlatform(data.platform)
         && isValidPlatformUrl(data.platform, data.url)
         && isValidCategory(data.category)
@@ -136,9 +137,10 @@ service cloud.firestore {
 
     function isValidLabReport(data) {
       return data.keys().hasAll(['title', 'platform', 'url', 'department', 'level', 'term', 'subjectCode', 'uploadDate', 'status'])
-        && data.keys().hasOnly(['title', 'description', 'platform', 'url', 'department', 'level', 'term', 'subjectCode', 'uploadDate', 'status'])
+        && data.keys().hasOnly(['title', 'description', 'platform', 'url', 'department', 'level', 'term', 'subjectCode', 'uploadDate', 'status', 'pageCount'])
         && data.title is string && data.title.size() > 0 && data.title.size() <= 200
         && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && (!('pageCount' in data) || (data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 10000))
         && isValidPlatform(data.platform)
         && isValidPlatformUrl(data.platform, data.url)
         && isValidDept(data.department)
@@ -151,7 +153,8 @@ service cloud.firestore {
 
     function isValidSyllabus(data) {
       return data.keys().hasAll(['department', 'level', 'term', 'subjectCode', 'subjectName', 'title', 'platform', 'url', 'updatedDate'])
-        && data.keys().hasOnly(['department', 'level', 'term', 'subjectCode', 'subjectName', 'title', 'platform', 'url', 'updatedDate'])
+        && data.keys().hasOnly(['department', 'level', 'term', 'subjectCode', 'subjectName', 'title', 'platform', 'url', 'updatedDate', 'pageCount'])
+        && (!('pageCount' in data) || (data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 10000))
         && isValidDept(data.department)
         && isValidLevel(data.level)
         && isValidTerm(data.term)

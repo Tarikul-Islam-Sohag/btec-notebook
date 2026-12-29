@@ -3,6 +3,7 @@ import type { DepartmentCode, ResourceItem } from '../types';
 import { DEPT_ORDER } from '../types';
 import { recordRecentViewed } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
+import { formatPageBadge, resolvePageCount } from '../lib/pdfPageCount';
 import { Icon } from '../components/Icons';
 
 interface QuestionbankPageProps {
@@ -162,9 +163,16 @@ export function QuestionbankPage({
                   {item.subjectCode} • {item.category}
                 </p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold shrink-0">
-                {item.platform === 'Telegram' ? 'TG' : 'PDF'}
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {formatPageBadge(resolvePageCount(item.url, item.pageCount)) && (
+                  <span className="px-2 py-1 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1] font-mono text-[10px] font-semibold">
+                    {formatPageBadge(resolvePageCount(item.url, item.pageCount))}
+                  </span>
+                )}
+                <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold">
+                  {item.platform === 'Telegram' ? 'TG' : 'PDF'}
+                </span>
+              </div>
             </a>
           ))}
         </div>

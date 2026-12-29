@@ -3,6 +3,7 @@ import { formatDisplayDate } from '../types';
 import { getResourcePastel } from '../lib/pastels';
 import { recordRecentViewed } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
+import { formatPageLabel, resolvePageCount } from '../lib/pdfPageCount';
 import { Icon } from './Icons';
 
 interface ResourceCardProps {
@@ -13,6 +14,7 @@ interface ResourceCardProps {
   url: string;
   uploadDate: string;
   category?: string;
+  pageCount?: number;
   pastelClass?: string;
   colorIndex?: number;
 }
@@ -25,10 +27,12 @@ export function ResourceCard({
   url,
   uploadDate,
   category,
+  pageCount,
   pastelClass,
   colorIndex = 0,
 }: ResourceCardProps) {
   const tone = pastelClass ?? getResourcePastel(colorIndex);
+  const pageLabel = formatPageLabel(resolvePageCount(url, pageCount));
 
   return (
     <a
@@ -36,7 +40,14 @@ export function ResourceCard({
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => {
-        recordRecentViewed({ title, subjectCode, platform, url, category });
+        recordRecentViewed({
+          title,
+          subjectCode,
+          platform,
+          url,
+          category,
+          pageCount: resolvePageCount(url, pageCount),
+        });
         if (openInAppPdf(title, url)) {
           e.preventDefault();
         }
@@ -47,7 +58,14 @@ export function ResourceCard({
         <span className="font-mono text-xs font-medium tabular-nums opacity-85">
           {formatDisplayDate(uploadDate)}
         </span>
-        <Icon name="open_in_new" className="text-[18px] opacity-80 shrink-0" />
+        <div className="flex items-center gap-1.5 shrink-0">
+          {pageLabel && (
+            <span className="font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#000000]/70 text-[#0F172A] dark:text-[#E2E8F0]">
+              {pageLabel}
+            </span>
+          )}
+          <Icon name="open_in_new" className="text-[18px] opacity-80 shrink-0" />
+        </div>
       </header>
 
       <div className="flex flex-col gap-1.5">

@@ -11,6 +11,7 @@ import { DEPT_PASTEL } from '../lib/pastels';
 import { clearRecentViewed, loadRecentViewed, type RecentViewedItem } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
 import { isRunningAsApp } from '../lib/appEnv';
+import { formatPageBadge, resolvePageCount } from '../lib/pdfPageCount';
 import { Icon } from '../components/Icons';
 import { ResourceCard } from '../components/ResourceCard';
 
@@ -289,9 +290,16 @@ export function HomePage({
                         {item.category || 'Academic Note'}
                       </p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold shrink-0">
-                      {item.platform === 'Telegram' ? 'TG' : 'PDF'}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {formatPageBadge(resolvePageCount(item.url, item.pageCount)) && (
+                        <span className="px-2 py-1 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1] font-mono text-[10px] font-semibold">
+                          {formatPageBadge(resolvePageCount(item.url, item.pageCount))}
+                        </span>
+                      )}
+                      <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold">
+                        {item.platform === 'Telegram' ? 'TG' : 'PDF'}
+                      </span>
+                    </div>
                   </a>
                 ))}
               </div>
@@ -352,6 +360,7 @@ export function HomePage({
                     url={item.url}
                     uploadDate={item.uploadDate}
                     category={item.category}
+                    pageCount={item.pageCount}
                     colorIndex={idx}
                   />
                 ))}

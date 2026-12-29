@@ -50,6 +50,7 @@ import { DownloadAppsModal } from './components/DownloadAppsModal';
 import { PdfViewerModal } from './components/PdfViewerModal';
 import { subscribeOpenInAppPdf, type InAppPdfPayload } from './lib/openViewer';
 import { isRunningAsApp } from './lib/appEnv';
+import { subscribePageCountDetected } from './lib/pdfPageCount';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
@@ -217,6 +218,41 @@ export default function App() {
   useEffect(() => {
     loadPublicData();
   }, [loadPublicData]);
+
+  useEffect(() => {
+    return subscribePageCountDetected(({ url, pageCount }) => {
+      setResources((prev) => {
+        const match = prev.find((r) => r.url === url);
+        if (match && match.pageCount !== pageCount) {
+          if (isAdmin) {
+            void updateDoc(doc(db, 'resources', match.id), { pageCount }).catch(() => undefined);
+          }
+          return prev.map((r) => (r.id === match.id ? { ...r, pageCount } : r));
+        }
+        return prev;
+      });
+      setSyllabus((prev) => {
+        const match = prev.find((s) => s.url === url);
+        if (match && match.pageCount !== pageCount) {
+          if (isAdmin) {
+            void updateDoc(doc(db, 'syllabus', match.id), { pageCount }).catch(() => undefined);
+          }
+          return prev.map((s) => (s.id === match.id ? { ...s, pageCount } : s));
+        }
+        return prev;
+      });
+      setLabReports((prev) => {
+        const match = prev.find((l) => l.url === url);
+        if (match && match.pageCount !== pageCount) {
+          if (isAdmin) {
+            void updateDoc(doc(db, 'labReports', match.id), { pageCount }).catch(() => undefined);
+          }
+          return prev.map((l) => (l.id === match.id ? { ...l, pageCount } : l));
+        }
+        return prev;
+      });
+    });
+  }, [isAdmin]);
 
   useEffect(() => {
     let unsubPendingRes: Unsubscribe | null = null;

@@ -4,6 +4,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Icon } from './Icons';
 import { isFilePinned, togglePinnedFile } from '../lib/pinnedFiles';
+import { saveCachedPageCount } from '../lib/pdfPageCount';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -269,6 +270,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         }
         setPdfDoc(doc);
         setNumPages(doc.numPages);
+        saveCachedPageCount(docId, doc.numPages);
 
         // Restore last read page
         const saved = readJson<number>(pageKey, 1);

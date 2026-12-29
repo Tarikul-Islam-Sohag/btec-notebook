@@ -60,6 +60,7 @@ export interface ResourceItem {
   submittedBy: string;
   ownerId: string;
   uploadDate: string;
+  pageCount?: number;
 }
 
 export interface LabReportItem {
@@ -74,6 +75,7 @@ export interface LabReportItem {
   subjectCode: string;
   uploadDate: string;
   status: ResourceStatus;
+  pageCount?: number;
 }
 
 export interface SyllabusItem {
@@ -87,6 +89,7 @@ export interface SyllabusItem {
   platform: Platform;
   url: string;
   updatedDate: string;
+  pageCount?: number;
 }
 
 export interface BloodDonor {

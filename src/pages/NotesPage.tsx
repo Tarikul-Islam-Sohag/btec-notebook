@@ -199,6 +199,7 @@ export function NotesPage({
                 url={item.url}
                 uploadDate={item.uploadDate}
                 category={item.category}
+                pageCount={item.pageCount}
                 colorIndex={idx}
               />
             ))}

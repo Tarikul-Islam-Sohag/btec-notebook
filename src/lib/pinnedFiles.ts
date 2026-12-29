@@ -7,6 +7,7 @@ export interface PinnedFileItem {
   url: string;
   embedUrl?: string;
   category?: string;
+  pageCount?: number;
   pinnedAt: string;
 }
 

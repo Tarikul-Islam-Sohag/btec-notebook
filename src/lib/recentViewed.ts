@@ -6,6 +6,7 @@ export interface RecentViewedItem {
   platform: Platform;
   url: string;
   category?: string;
+  pageCount?: number;
   viewedAt: string;
 }
 

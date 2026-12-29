@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icons';
 import { PdfViewerModal } from '../components/PdfViewerModal';
 import { resolveEmbedUrl } from '../lib/openViewer';
+import { formatPageBadge, resolvePageCount } from '../lib/pdfPageCount';
 import { loadPinnedFiles, onPinnedUpdated, unpinFile, type PinnedFileItem } from '../lib/pinnedFiles';
 import { recordRecentViewed } from '../lib/recentViewed';
 
@@ -104,9 +105,16 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
                   <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary font-mono text-[11px] font-bold">
                     {item.subjectCode || 'PDF'}
                   </span>
-                  <span className="text-[11px] font-mono text-[#64748B] dark:text-[#A3A3A3]">
-                    {item.platform}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {formatPageBadge(resolvePageCount(item.url, item.pageCount)) && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1] font-mono text-[10px] font-semibold">
+                        {formatPageBadge(resolvePageCount(item.url, item.pageCount))}
+                      </span>
+                    )}
+                    <span className="text-[11px] font-mono text-[#64748B] dark:text-[#A3A3A3]">
+                      {item.platform}
+                    </span>
+                  </div>
                 </div>
                 <h3 className="font-headline font-bold text-sm text-[#0F172A] dark:text-white line-clamp-2">
                   {item.title}
