@@ -5,6 +5,7 @@ interface SidebarProps {
   activeTab: AppTab;
   onNavigate: (tab: AppTab) => void;
   onQuickAdd: () => void;
+  onOpenDownloads: () => void;
   isAdmin: boolean;
   pendingCount: number;
 }
@@ -22,6 +23,7 @@ export function Sidebar({
   activeTab,
   onNavigate,
   onQuickAdd,
+  onOpenDownloads,
   isAdmin,
   pendingCount,
 }: SidebarProps) {
@@ -112,9 +114,32 @@ export function Sidebar({
         </nav>
       </div>
 
-      {/* Minimal Footer Label */}
-      <div className="px-4 text-xs text-[#475569] dark:text-[#94A3B8]">
-        Barishal Textile Engineering College
+      {/* Download Apps & Footer Label */}
+      <div className="flex flex-col gap-3">
+        <button
+          type="button"
+          onClick={onOpenDownloads}
+          className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-card-lavender/70 dark:bg-[#18181B] border border-brand-purple/20 dark:border-[#27272A] hover:border-brand-purple/50 transition-colors text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-purple to-brand-blue text-white flex items-center justify-center shrink-0">
+              <Icon name="download" className="text-[18px]" />
+            </span>
+            <span className="flex flex-col min-w-0">
+              <span className="font-label text-xs font-bold text-[#1C1A24] dark:text-white leading-tight">
+                Download Apps
+              </span>
+              <span className="font-mono text-[10px] text-[#64748B] dark:text-[#9CA3AF] truncate">
+                Android & Windows
+              </span>
+            </span>
+          </span>
+          <Icon name="chevron_right" className="text-[18px] text-[#64748B] dark:text-[#9CA3AF] shrink-0" />
+        </button>
+
+        <div className="px-3 text-xs text-[#475569] dark:text-[#94A3B8]">
+          Barishal Textile Engineering College
+        </div>
       </div>
     </aside>
   );

@@ -40,6 +40,7 @@ import { CanvasHeader } from './components/CanvasHeader';
 import { BottomNav } from './components/BottomNav';
 import { AuthNoticeBanner } from './components/AuthNoticeBanner';
 import { AddResourceModal } from './components/AddResourceModal';
+import { DownloadAppsModal } from './components/DownloadAppsModal';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
@@ -99,6 +100,7 @@ export default function App() {
     subject: Subject | null;
     category: ResourceCategory;
   }>({ open: false, subject: null, category: 'Class Notes' });
+  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
 
   // Public data loaded from Firestore
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -573,6 +575,7 @@ export default function App() {
           activeTab={activeTab}
           onNavigate={(tab) => handleNavigate(tab)}
           onQuickAdd={() => openAddModal(null, 'Class Notes')}
+          onOpenDownloads={() => setDownloadModalOpen(true)}
           isAdmin={isAdmin}
           pendingCount={totalPending}
         />
@@ -594,6 +597,7 @@ export default function App() {
             onSignIn={handleSignIn}
             onSignOut={handleSignOut}
             onNavigate={(tab) => handleNavigate(tab)}
+            onOpenDownloads={() => setDownloadModalOpen(true)}
             signingIn={signingIn}
           />
 
@@ -724,6 +728,12 @@ export default function App() {
           onSubmit={handleSubmitResource}
         />
       )}
+
+      {/* Download Android & Windows Apps Modal */}
+      <DownloadAppsModal
+        open={downloadModalOpen}
+        onClose={() => setDownloadModalOpen(false)}
+      />
 
       {/* Toast Notification */}
       {toast && (
