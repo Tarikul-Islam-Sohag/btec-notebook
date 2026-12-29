@@ -11,7 +11,15 @@ import {
 import { initializeFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+const webFirebaseConfig = {
+  ...firebaseConfig,
+  authDomain:
+    typeof window !== 'undefined' && window.location.hostname === 'btec-notebook.vercel.app'
+      ? 'btec-notebook.vercel.app'
+      : firebaseConfig.authDomain,
+};
+
+const app = initializeApp(webFirebaseConfig);
 export const db = initializeFirestore(
   app,
   { experimentalAutoDetectLongPolling: true },

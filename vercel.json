@@ -33,7 +33,11 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!download/|assets/|.*\\..*).*)",
+      "source": "/__/auth/:path*",
+      "destination": "https://btec-notebook-main.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/((?!download/|assets/|__/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]
