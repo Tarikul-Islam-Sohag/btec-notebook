@@ -128,6 +128,7 @@ function streamDrivePdf(targetUrl, res, depth = 0, cookies = [], driveId = '') {
     const outHeaders = {
       'Content-Type': 'application/pdf',
       'Access-Control-Allow-Origin': '*',
+      'Accept-Ranges': 'none',
       'Cache-Control': 'private, max-age=600',
     };
     if (upstream.headers['content-length']) {

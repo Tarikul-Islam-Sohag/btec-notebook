@@ -209,18 +209,60 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       return;
     }
 
-    const loadingTask = pdfjsLib.getDocument({
-      url: embedUrl,
-      withCredentials: false,
-    });
+    let activeTask: ReturnType<typeof pdfjsLib.getDocument> | null = null;
+    const abortCtrl = new AbortController();
 
-    loadingTask.onProgress = (progress: { loaded: number; total?: number }) => {
-      if (progress.total && progress.total > 0) {
-        setLoadProgress(Math.min(100, Math.round((progress.loaded / progress.total) * 100)));
+    const loadPdf = async (): Promise<PDFDocumentProxy> => {
+      if (embedUrl.includes('/proxy-drive-pdf')) {
+        const res = await fetch(embedUrl, { signal: abortCtrl.signal });
+        if (!res.ok) {
+          throw new Error(`Proxy HTTP ${res.status}`);
+        }
+        const total = Number(res.headers.get('content-length') || 0);
+        const reader = res.body?.getReader();
+        let bytes: Uint8Array;
+        if (reader) {
+          const chunks: Uint8Array[] = [];
+          let received = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) {
+              chunks.push(value);
+              received += value.byteLength;
+              if (total > 0 && !cancelled) {
+                setLoadProgress(Math.min(99, Math.round((received / total) * 100)));
+              }
+            }
+          }
+          bytes = new Uint8Array(received);
+          let offset = 0;
+          for (const chunk of chunks) {
+            bytes.set(chunk, offset);
+            offset += chunk.byteLength;
+          }
+        } else {
+          bytes = new Uint8Array(await res.arrayBuffer());
+        }
+        if (!cancelled) setLoadProgress(100);
+        activeTask = pdfjsLib.getDocument({ data: bytes });
+      } else {
+        activeTask = pdfjsLib.getDocument({
+          url: embedUrl,
+          withCredentials: false,
+          disableRange: true,
+          disableStream: true,
+        });
+        activeTask.onProgress = (progress: { loaded: number; total?: number }) => {
+          if (progress.total && progress.total > 0 && !cancelled) {
+            setLoadProgress(Math.min(100, Math.round((progress.loaded / progress.total) * 100)));
+          }
+        };
       }
+      return activeTask.promise;
     };
 
-    loadingTask.promise
+    loadPdf()
       .then(async (doc) => {
         if (cancelled) {
           return;
@@ -277,16 +319,17 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           }, 120);
         }
       })
-      .catch(() => {
-        if (!cancelled) {
-          setUseIframeFallback(true);
-          setLoading(false);
-        }
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('Built-in pdfjs reader failed, falling back to iframe:', err);
+        setUseIframeFallback(true);
+        setLoading(false);
       });
 
     return () => {
       cancelled = true;
-      loadingTask.destroy().catch(() => undefined);
+      abortCtrl.abort();
+      activeTask?.destroy().catch(() => undefined);
     };
   }, [embedUrl, pageKey]);
 
