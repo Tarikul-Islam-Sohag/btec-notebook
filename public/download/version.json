@@ -1,9 +1,9 @@
 {
   "versionCode": 25,
   "versionName": "2.17.1",
-  "desktopVersion": "2.18.0",
+  "desktopVersion": "2.18.1",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Desktop app v2.18.0: hides Download Apps inside installed app, opens Google Drive PDFs directly in-app, signs in via PC browser deep-link, and adds in-app Update Popup.",
+  "changelog": "Desktop app v2.18.1: real built-in PDF reader for Google Drive PDFs (zoom, themes, annotations, search, remember last page) via local CORS-free proxy.",
   "mandatory": false
 }

@@ -33,13 +33,141 @@ const MIME_TYPES = {
 let server = null;
 let mainWindow = null;
 
+function mergeCookies(existing, setCookieHeaders) {
+  const map = new Map();
+  for (const c of existing) {
+    const idx = c.indexOf('=');
+    if (idx > 0) map.set(c.slice(0, idx), c);
+  }
+  const list = Array.isArray(setCookieHeaders) ? setCookieHeaders : setCookieHeaders ? [setCookieHeaders] : [];
+  for (const raw of list) {
+    const pair = String(raw).split(';')[0].trim();
+    const idx = pair.indexOf('=');
+    if (idx > 0) map.set(pair.slice(0, idx), pair);
+  }
+  return Array.from(map.values());
+}
+
+function streamDrivePdf(targetUrl, res, depth = 0, cookies = [], driveId = '') {
+  if (depth > 6) {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify({ error: 'Too many redirects' }));
+    }
+    return;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(targetUrl);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+    res.end(JSON.stringify({ error: 'Invalid URL' }));
+    return;
+  }
+
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    Accept: 'application/pdf,application/octet-stream,*/*',
+  };
+  if (cookies.length > 0) {
+    headers.Cookie = cookies.join('; ');
+  }
+
+  const req = https.get(parsed, { headers, timeout: 25000 }, (upstream) => {
+    const nextCookies = mergeCookies(cookies, upstream.headers['set-cookie']);
+    const status = upstream.statusCode || 0;
+
+    if (status >= 300 && status < 400 && upstream.headers.location) {
+      upstream.resume();
+      const nextUrl = new URL(upstream.headers.location, parsed).toString();
+      streamDrivePdf(nextUrl, res, depth + 1, nextCookies, driveId);
+      return;
+    }
+
+    if (status < 200 || status >= 300) {
+      upstream.resume();
+      if (!res.headersSent) {
+        res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+        res.end(JSON.stringify({ error: `Upstream HTTP ${status}` }));
+      }
+      return;
+    }
+
+    const ct = String(upstream.headers['content-type'] || '').toLowerCase();
+    if (ct.includes('text/html') && driveId && depth < 4) {
+      let html = '';
+      upstream.setEncoding('utf8');
+      upstream.on('data', (chunk) => {
+        if (html.length < 100000) html += chunk;
+      });
+      upstream.on('end', () => {
+        // Handle Google Drive large-file virus-scan warning page
+        const uuidMatch = html.match(/name=["']uuid["'][^>]*value=["']([^"']+)["']/i);
+        const confirmMatch =
+          html.match(/name=["']confirm["'][^>]*value=["']([^"']+)["']/i) ||
+          html.match(/[?&]confirm=([a-zA-Z0-9_-]+)/i);
+        if (uuidMatch) {
+          const retryUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t&uuid=${encodeURIComponent(uuidMatch[1])}`;
+          streamDrivePdf(retryUrl, res, depth + 1, nextCookies, driveId);
+          return;
+        }
+        if (confirmMatch) {
+          const retryUrl = `https://drive.google.com/uc?export=download&confirm=${encodeURIComponent(confirmMatch[1])}&id=${encodeURIComponent(driveId)}`;
+          streamDrivePdf(retryUrl, res, depth + 1, nextCookies, driveId);
+          return;
+        }
+        if (!res.headersSent) {
+          res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+          res.end(JSON.stringify({ error: 'Drive returned HTML instead of PDF' }));
+        }
+      });
+      return;
+    }
+
+    const outHeaders = {
+      'Content-Type': 'application/pdf',
+      'Access-Control-Allow-Origin': '*',
+      'Cache-Control': 'private, max-age=600',
+    };
+    if (upstream.headers['content-length']) {
+      outHeaders['Content-Length'] = upstream.headers['content-length'];
+    }
+    res.writeHead(200, outHeaders);
+    upstream.pipe(res);
+  });
+
+  req.on('error', (err) => {
+    if (!res.headersSent) {
+      res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify({ error: err.message }));
+    }
+  });
+  req.on('timeout', () => {
+    req.destroy(new Error('Upstream timeout'));
+  });
+}
+
 function startStaticServer() {
   return new Promise((resolve, reject) => {
     const srv = http.createServer((req, res) => {
-      const urlPath = (req.url || '/').split('?')[0];
+      const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+      const urlPath = reqUrl.pathname;
       if (urlPath === '/healthz') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+
+      if (urlPath === '/proxy-drive-pdf') {
+        const driveId = reqUrl.searchParams.get('id') || '';
+        if (!/^[a-zA-Z0-9_-]{10,80}$/.test(driveId)) {
+          res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+          res.end(JSON.stringify({ error: 'Invalid Drive file ID' }));
+          return;
+        }
+        const initialUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t`;
+        streamDrivePdf(initialUrl, res, 0, [], driveId);
         return;
       }
 

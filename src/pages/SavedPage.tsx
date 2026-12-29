@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icons';
 import { PdfViewerModal } from '../components/PdfViewerModal';
+import { resolveEmbedUrl } from '../lib/openViewer';
 import { loadPinnedFiles, onPinnedUpdated, unpinFile, type PinnedFileItem } from '../lib/pinnedFiles';
 import { recordRecentViewed } from '../lib/recentViewed';
 
@@ -39,11 +40,9 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
     if (item.embedUrl) {
       setViewer(item);
     } else if (/drive\.google\.com/i.test(item.url)) {
-      const idMatch =
-        item.url.match(/\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
-        item.url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
-      if (idMatch) {
-        setViewer({ ...item, embedUrl: `https://drive.google.com/file/d/${idMatch[1]}/preview` });
+      const resolved = resolveEmbedUrl(item.url);
+      if (resolved) {
+        setViewer({ ...item, embedUrl: resolved });
       } else {
         window.open(item.url, '_blank', 'noopener,noreferrer');
       }
