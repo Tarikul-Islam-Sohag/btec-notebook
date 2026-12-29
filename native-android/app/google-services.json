@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "105744537954-v0i624adigmivi4ruq77p47g8fd6l5b8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "bd.edu.btec.notebook",
+            "certificate_hash": "23a301840c7f8fde8ac20a6939dad02d6839e8e8"
+          }
+        },
+        {
           "client_id": "105744537954-0igfvucr2a5icna6bau4ukrsrif23tcv.apps.googleusercontent.com",
           "client_type": 3
         }

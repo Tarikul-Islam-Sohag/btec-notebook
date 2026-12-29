@@ -1,9 +1,9 @@
 {
-  "versionCode": 21,
-  "versionName": "2.15.0",
+  "versionCode": 22,
+  "versionName": "2.15.1",
   "desktopVersion": "2.13.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest",
-  "changelog": "Migrated database and Firebase backend to btec-notebook-main (t4rikul@gmail.com) with all 608 documents and updated security rules.",
+  "changelog": "Fixed Android Google Sign-In (Error 10) by adding the verified Android OAuth client (client_type: 1) for btec-notebook-main.",
   "mandatory": false
 }
