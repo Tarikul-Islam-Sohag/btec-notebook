@@ -1,0 +1,78 @@
+name: Build Windows Desktop App
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'desktop/**'
+      - 'src/**'
+      - 'public/download/version.json'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install root dependencies & build web app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Stage web build into desktop/app-dist
+        shell: pwsh
+        run: |
+          if (Test-Path desktop/app-dist) { Remove-Item -Recurse -Force desktop/app-dist }
+          Copy-Item -Recurse dist desktop/app-dist
+          # Exclude Android APK from Windows installer to keep EXE smaller
+          if (Test-Path desktop/app-dist/download/btec-notebook.apk) {
+            Remove-Item -Force desktop/app-dist/download/btec-notebook.apk
+          }
+
+      - name: Install desktop dependencies & build Windows EXE
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm install
+          npx electron-builder --win --x64 --publish never
+
+      - name: Prepare fixed-name EXE assets for direct download
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop/dist-electron/*-Setup.exe | Select-Object -First 1
+          $portable = Get-ChildItem desktop/dist-electron/*-Portable.exe | Select-Object -First 1
+          if (-not $setup) { throw "Setup EXE not found in desktop/dist-electron" }
+          Copy-Item $setup.FullName desktop/dist-electron/BTEC-NOTEBOOK-Setup.exe -Force
+          if ($portable) {
+            Copy-Item $portable.FullName desktop/dist-electron/BTEC-NOTEBOOK-Portable.exe -Force
+          }
+
+      - name: Upload Windows EXE to permanent direct-download release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: BTEC NOTEBOOK — Windows Desktop App (Latest)
+          body: |
+            Automated Windows 10/11 (64-bit) build of BTEC NOTEBOOK.
+            - **Installer:** `BTEC-NOTEBOOK-Setup.exe`
+            - **Portable (no install needed):** `BTEC-NOTEBOOK-Portable.exe`
+          files: |
+            desktop/dist-electron/BTEC-NOTEBOOK-Setup.exe
+            desktop/dist-electron/BTEC-NOTEBOOK-Portable.exe
+          make_latest: 'false'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

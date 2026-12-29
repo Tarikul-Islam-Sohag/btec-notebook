@@ -37,6 +37,14 @@
       "destination": "https://btec-notebook-main.firebaseapp.com/__/auth/:path*"
     },
     {
+      "source": "/download/BTEC-NOTEBOOK-Setup.exe",
+      "destination": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe"
+    },
+    {
+      "source": "/download/BTEC-NOTEBOOK-Portable.exe",
+      "destination": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Portable.exe"
+    },
+    {
       "source": "/((?!download/|assets/|__/|.*\\..*).*)",
       "destination": "/index.html"
     }

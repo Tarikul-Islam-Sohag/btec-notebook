@@ -3,7 +3,7 @@
   "versionName": "2.17.1",
   "desktopVersion": "2.13.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
-  "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest",
+  "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
   "changelog": "Removed Choose Department from the Home screen so Home starts cleanly with the 2x3 Quick Access grid and Recently Viewed.",
   "mandatory": false
 }

@@ -146,26 +146,32 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
                   </span>
                 </div>
                 <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
-                  Windows 10/11 (64-bit) • GitHub Releases / Installer
+                  Windows 10/11 (64-bit) • Installer or{' '}
+                  <a
+                    href="/download/BTEC-NOTEBOOK-Portable.exe"
+                    download="BTEC-NOTEBOOK-Portable.exe"
+                    className="font-semibold text-brand-blue dark:text-[#93C5FD] hover:underline"
+                  >
+                    Portable (.exe)
+                  </a>
                 </p>
               </div>
             </div>
             <a
-              href={info.desktopUrl || DEFAULT_VERSION.desktopUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              href="/download/BTEC-NOTEBOOK-Setup.exe"
+              download="BTEC-NOTEBOOK-Setup.exe"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-purple text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-colors"
             >
               <Icon name="download" className="text-[18px]" />
-              <span>Windows</span>
+              <span>EXE</span>
             </a>
           </div>
 
           <p className="text-[11px] leading-relaxed text-[#64748B] dark:text-[#9CA3AF] px-1">
-            Tip: On Android, allow &ldquo;Install unknown apps&rdquo; if prompted. On Windows, if a
-            pre-built <code className="font-mono">.exe</code> is not uploaded to the latest release yet,
-            you can open this site in Chrome/Edge and click <strong className="text-[#1C1A24] dark:text-white">Install App</strong> or
-            build from the <code className="font-mono">desktop/</code> folder.
+            Tip: On Android, allow &ldquo;Install unknown apps&rdquo; if prompted. On Windows, click{' '}
+            <strong className="text-[#1C1A24] dark:text-white">EXE</strong> to download the installer
+            directly (if Windows SmartScreen warns for an unsigned app, click{' '}
+            <strong className="text-[#1C1A24] dark:text-white">More info → Run anyway</strong>).
           </p>
         </div>
       </div>
