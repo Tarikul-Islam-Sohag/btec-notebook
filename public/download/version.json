@@ -1,9 +1,9 @@
 {
   "versionCode": 25,
   "versionName": "2.17.1",
-  "desktopVersion": "2.13.0",
+  "desktopVersion": "2.18.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Removed Choose Department from the Home screen so Home starts cleanly with the 2x3 Quick Access grid and Recently Viewed.",
+  "changelog": "Desktop app v2.18.0: hides Download Apps inside installed app, opens Google Drive PDFs directly in-app, signs in via PC browser deep-link, and adds in-app Update Popup.",
   "mandatory": false
 }

@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
 import type { User } from 'firebase/auth';
 import type { AppTab } from '../types';
+import { isRunningAsApp } from '../lib/appEnv';
 import { GoogleLogo, Icon } from './Icons';
 
 interface CanvasHeaderProps {
@@ -111,7 +112,7 @@ export function CanvasHeader({
             </button>
           )}
 
-          {!(typeof window !== 'undefined' && window.btecDesktop?.isDesktop) && (
+          {!isRunningAsApp() && (
             <button
               type="button"
               onClick={onOpenDownloads}

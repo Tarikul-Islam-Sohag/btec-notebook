@@ -1,4 +1,5 @@
 import type { AppTab } from '../types';
+import { isRunningAsApp } from '../lib/appEnv';
 import { Icon } from './Icons';
 
 interface SidebarProps {
@@ -116,7 +117,7 @@ export function Sidebar({
 
       {/* Download Apps & Footer Label */}
       <div className="flex flex-col gap-3">
-        {!(typeof window !== 'undefined' && window.btecDesktop?.isDesktop) && (
+        {!isRunningAsApp() && (
           <button
             type="button"
             onClick={onOpenDownloads}

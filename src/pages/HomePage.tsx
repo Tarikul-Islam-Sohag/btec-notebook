@@ -10,6 +10,7 @@ import type {
 import { DEPT_PASTEL } from '../lib/pastels';
 import { clearRecentViewed, loadRecentViewed, type RecentViewedItem } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
+import { isRunningAsApp } from '../lib/appEnv';
 import { Icon } from '../components/Icons';
 import { ResourceCard } from '../components/ResourceCard';
 
@@ -192,7 +193,7 @@ export function HomePage({
           </section>
 
           {/* Mobile Web Only — Direct Android App Download Card */}
-          {!(typeof window !== 'undefined' && window.btecDesktop?.isDesktop) && (
+          {!isRunningAsApp() && (
             <section className="lg:hidden">
               <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-[#071D17] dark:to-[#0A1A1A] border border-emerald-200/80 dark:border-emerald-900/60 shadow-sm">
                 <div className="flex items-center gap-3 min-w-0">

@@ -49,6 +49,7 @@ import { AddResourceModal } from './components/AddResourceModal';
 import { DownloadAppsModal } from './components/DownloadAppsModal';
 import { PdfViewerModal } from './components/PdfViewerModal';
 import { subscribeOpenInAppPdf, type InAppPdfPayload } from './lib/openViewer';
+import { isRunningAsApp } from './lib/appEnv';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
@@ -962,7 +963,7 @@ export default function App() {
       )}
 
       {/* Download Android & Windows Apps Modal (web only) */}
-      {!(typeof window !== 'undefined' && window.btecDesktop?.isDesktop) && (
+      {!isRunningAsApp() && (
         <DownloadAppsModal
           open={downloadModalOpen}
           onClose={() => setDownloadModalOpen(false)}
