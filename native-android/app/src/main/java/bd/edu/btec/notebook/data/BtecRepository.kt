@@ -20,10 +20,7 @@ data class PublicDataBundle(
 
 class BtecRepository {
     val auth: FirebaseAuth = FirebaseAuth.getInstance()
-    val db: FirebaseFirestore = FirebaseFirestore.getInstance(
-        FirebaseApp.getInstance(),
-        "btec-notebook-db",
-    )
+    val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 
     suspend fun loadPublicData(): PublicDataBundle = coroutineScope {
         val deptD = async { db.collection("departments").get().await() }
@@ -136,7 +133,7 @@ class BtecRepository {
             }
         } catch (_: Exception) {
         }
-        return user.isEmailVerified && user.email in listOf("assistancegfx@gmail.com", "darktarikul@gmail.com")
+        return user.isEmailVerified && user.email in listOf("t4rikul@gmail.com", "darktarikul@gmail.com", "assistancegfx@gmail.com")
     }
 
     fun listenPendingResources(

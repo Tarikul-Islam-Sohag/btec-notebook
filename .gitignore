@@ -12,6 +12,8 @@ native-android/.gradle/
 native-android/build/
 native-android/app/build/
 native-android/local.properties
+btec-notebook-backup.json
+service-account*.json
 
 # Home / environment directories
 .cache/

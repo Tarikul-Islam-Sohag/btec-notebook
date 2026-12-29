@@ -1,11 +1,11 @@
 {
-  "apiKey": "AIzaSyB6LembexuuSSahOX4bJQscMWmh6HXgFZU",
-  "appId": "1:844426524507:web:1c6ad55390bb6aa0038c7e",
-  "authDomain": "funky-listener-63zd3.firebaseapp.com",
-  "messagingSenderId": "844426524507",
-  "projectId": "funky-listener-63zd3",
-  "projectNumber": "844426524507",
-  "storageBucket": "funky-listener-63zd3.firebasestorage.app",
+  "apiKey": "AIzaSyAFD7NTVPKM3KXIhr6GkH9v3lbZuY3t9No",
+  "appId": "1:105744537954:web:851e75f79c036723c9743b",
+  "authDomain": "btec-notebook-main.firebaseapp.com",
+  "messagingSenderId": "105744537954",
+  "projectId": "btec-notebook-main",
+  "projectNumber": "105744537954",
+  "storageBucket": "btec-notebook-main.firebasestorage.app",
   "version": "2",
-  "firestoreDatabaseId": "btec-notebook-db"
+  "firestoreDatabaseId": "(default)"
 }

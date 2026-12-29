@@ -1,41 +1,33 @@
 {
   "project_info": {
-    "project_number": "844426524507",
-    "project_id": "funky-listener-63zd3",
-    "storage_bucket": "funky-listener-63zd3.firebasestorage.app"
+    "project_number": "105744537954",
+    "project_id": "btec-notebook-main",
+    "storage_bucket": "btec-notebook-main.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:844426524507:android:6ec30f5fa93631b5038c7e",
+        "mobilesdk_app_id": "1:105744537954:android:b4d59207be63c1d6c9743b",
         "android_client_info": {
           "package_name": "bd.edu.btec.notebook"
         }
       },
       "oauth_client": [
         {
-          "client_id": "844426524507-toh7g1dkoblrpga900to85muhgajftjl.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "bd.edu.btec.notebook",
-            "certificate_hash": "23a301840c7f8fde8ac20a6939dad02d6839e8e8"
-          }
-        },
-        {
-          "client_id": "844426524507-934lpag4mar8grejijsrm4klj68qae9p.apps.googleusercontent.com",
+          "client_id": "105744537954-0igfvucr2a5icna6bau4ukrsrif23tcv.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCwohSuMcA_pVhhnAH_Em7R30e8h8aC4cw"
+          "current_key": "AIzaSyAlgubK-3uGap2Yai0PvljHPpbt9a0O0Qk"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "844426524507-934lpag4mar8grejijsrm4klj68qae9p.apps.googleusercontent.com",
+              "client_id": "105744537954-0igfvucr2a5icna6bau4ukrsrif23tcv.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
