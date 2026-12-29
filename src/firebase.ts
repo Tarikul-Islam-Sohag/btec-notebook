@@ -1,8 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
@@ -89,10 +91,10 @@ export interface SignInResult {
   user: User | null;
   needsExternalBrowser: boolean;
   errorMessage: string | null;
+  redirecting?: boolean;
 }
 
-const POPUP_FALLBACK_CODES = new Set([
-  'auth/popup-blocked',
+const NO_REDIRECT_CODES = new Set([
   'auth/popup-closed-by-user',
   'auth/cancelled-popup-request',
   'auth/unauthorized-domain',
@@ -106,6 +108,33 @@ export async function signInWithGoogle(): Promise<SignInResult> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
 
+  const startRedirect = async (): Promise<SignInResult> => {
+    try {
+      await signInWithRedirect(auth, provider);
+      return {
+        user: null,
+        needsExternalBrowser: false,
+        errorMessage: null,
+        redirecting: true,
+      };
+    } catch (redirectErr: unknown) {
+      const redirectMsg =
+        redirectErr instanceof Error
+          ? redirectErr.message
+          : 'Unable to redirect to Google Sign-In.';
+      return {
+        user: null,
+        needsExternalBrowser: window.self !== window.top,
+        errorMessage: redirectMsg,
+      };
+    }
+  };
+
+  // Brave / restricted environments may disable or override window.open
+  if (typeof window === 'undefined' || typeof window.open !== 'function') {
+    return startRedirect();
+  }
+
   try {
     const cred = await signInWithPopup(auth, provider);
     return { user: cred.user, needsExternalBrowser: false, errorMessage: null };
@@ -116,7 +145,7 @@ export async function signInWithGoogle(): Promise<SignInResult> {
         : '';
     const message = err instanceof Error ? err.message : 'Unable to sign in with Google.';
 
-    if (POPUP_FALLBACK_CODES.has(code)) {
+    if (NO_REDIRECT_CODES.has(code)) {
       return {
         user: null,
         needsExternalBrowser: true,
@@ -127,11 +156,31 @@ export async function signInWithGoogle(): Promise<SignInResult> {
       };
     }
 
-    return {
-      user: null,
-      needsExternalBrowser: window.self !== window.top,
-      errorMessage: message,
-    };
+    // Automatically fall back to redirect when popup fails (e.g. window.open errors, popup-blocked)
+    console.warn('signInWithPopup failed, falling back to signInWithRedirect:', code || message);
+    return startRedirect();
+  }
+}
+
+export async function handleGoogleRedirectResult(): Promise<{
+  user: User | null;
+  errorMessage: string | null;
+}> {
+  try {
+    const cred = await getRedirectResult(auth);
+    return { user: cred?.user ?? null, errorMessage: null };
+  } catch (err: unknown) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code: unknown }).code)
+        : '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return { user: null, errorMessage: null };
+    }
+    const message =
+      err instanceof Error ? err.message : 'Unable to complete Google Sign-In redirect.';
+    console.error('getRedirectResult error:', code, message);
+    return { user: null, errorMessage: message };
   }
 }
 

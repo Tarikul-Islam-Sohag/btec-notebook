@@ -17,6 +17,7 @@ import {
   auth,
   db,
   handleFirestoreError,
+  handleGoogleRedirectResult,
   normalizeLocalhostIfNeeded,
   OperationType,
   signInWithGoogle,
@@ -209,6 +210,18 @@ export default function App() {
       setPendingLabs([]);
     };
 
+    void handleGoogleRedirectResult().then((result) => {
+      if (disposed) return;
+      if (result.user) {
+        showToast('success', `Signed in as ${result.user.displayName || 'Google User'}`);
+      } else if (result.errorMessage) {
+        setAuthNotice({
+          message: result.errorMessage,
+          showOpenInBrowser: false,
+        });
+      }
+    });
+
     const unsubAuth = onAuthStateChanged(auth, async (currentUser) => {
       const seq = ++authSeq;
       setUser(currentUser);
@@ -286,6 +299,9 @@ export default function App() {
     setSigningIn(true);
     setAuthNotice(null);
     const result = await signInWithGoogle();
+    if (result.redirecting) {
+      return false;
+    }
     setSigningIn(false);
 
     if (result.user) {
