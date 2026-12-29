@@ -26,11 +26,9 @@ interface HomePageProps {
 }
 
 export function HomePage({
-  departments,
   subjects,
   resources,
   searchQuery,
-  loading,
   onNavigate,
   onQuickAdd,
 }: HomePageProps) {
@@ -47,14 +45,6 @@ export function HomePage({
   }, []);
 
   const trimmed = searchQuery.trim().toLowerCase();
-
-  const resCountByCode = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const r of resources) {
-      map.set(r.subjectCode, (map.get(r.subjectCode) ?? 0) + 1);
-    }
-    return map;
-  }, [resources]);
 
   const matchedSubjects = useMemo(() => {
     if (!trimmed) return [];
@@ -198,54 +188,6 @@ export function HomePage({
                 </div>
               </button>
             </div>
-          </section>
-
-          <section aria-labelledby="departments-heading" className="flex flex-col gap-3">
-            <h2
-              id="departments-heading"
-              className="font-headline font-bold text-lg text-[#1C1A24] dark:text-[#FFFFFF]"
-            >
-              Choose Department
-            </h2>
-
-            {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                {[1, 2, 3, 4].map((n) => (
-                  <div key={n} className="h-32 rounded-card bg-[#F1F5F9] dark:bg-[#141414] animate-pulse" />
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
-                {departments.map((dept) => {
-                  const deptSubjs = subjects.filter((s) => s.department === dept.code);
-                  const noteCount = Array.from(new Set(deptSubjs.map((s) => s.code))).reduce(
-                    (sum, c) => sum + (resCountByCode.get(c) ?? 0),
-                    0
-                  );
-                  return (
-                    <button
-                      key={dept.id}
-                      type="button"
-                      onClick={() => onNavigate('notes', { dept: dept.code })}
-                      className={`pastel-card-lift text-left h-full p-5 flex flex-col justify-between gap-4 ${DEPT_PASTEL[dept.code]}`}
-                    >
-                      <header className="flex items-center justify-between w-full">
-                        <span className="font-mono text-sm font-bold">{dept.code}</span>
-                        <Icon name="chevron_right" className="text-[18px] opacity-80" />
-                      </header>
-                      <div>
-                        <h3 className="font-headline font-bold text-base leading-snug">
-                          {dept.name}
-                        </h3>
-                        <p className="font-body text-xs mt-1 opacity-80 tabular-nums">
-                          {noteCount} notes • {deptSubjs.length} courses
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </section>
 
           {/* Recently Viewed — Clean Horizontal Row Cards */}
