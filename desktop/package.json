@@ -18,9 +18,16 @@
     },
     "files": [
       "main.cjs",
+      "preload.cjs",
       "app-dist/**/*",
       "build/icon.png",
       "build/icon.ico"
+    ],
+    "protocols": [
+      {
+        "name": "BTEC NOTEBOOK Auth",
+        "schemes": ["btec-notebook"]
+      }
     ],
     "win": {
       "target": [

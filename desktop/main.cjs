@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, Menu, dialog } = require('electron');
+const { app, BrowserWindow, shell, Menu, dialog, ipcMain } = require('electron');
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -8,6 +8,8 @@ const VERSION_FEED_URL =
   'https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/version.json';
 const RELEASES_PAGE_URL =
   'https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest';
+const DESKTOP_AUTH_URL = 'https://btec-notebook.vercel.app/?desktop_auth=1';
+const PROTOCOL_SCHEME = 'btec-notebook';
 
 const DIST_DIR = path.join(__dirname, 'app-dist');
 
@@ -138,6 +140,7 @@ async function createWindow() {
     backgroundColor: '#F1F5F9',
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -268,7 +271,89 @@ function checkForDesktopUpdate() {
   }
 }
 
-app.whenReady().then(createWindow);
+let pendingAuthPayload = null;
+
+function handleDeepLinkUrl(rawUrl) {
+  if (!rawUrl || !rawUrl.startsWith(`${PROTOCOL_SCHEME}://`)) return;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname !== 'auth' && parsed.pathname !== '/auth') return;
+    const idToken = parsed.searchParams.get('id_token') || '';
+    const accessToken = parsed.searchParams.get('access_token') || '';
+    if (!idToken && !accessToken) return;
+
+    const payload = { idToken, accessToken };
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+      if (mainWindow.webContents.isLoading()) {
+        pendingAuthPayload = payload;
+      } else {
+        mainWindow.webContents.send('desktop-auth-token', payload);
+      }
+    } else {
+      pendingAuthPayload = payload;
+    }
+  } catch {
+    // ignore malformed deep links
+  }
+}
+
+// Register btec-notebook:// URL scheme so the browser bounces back into the app after Google Sign-In
+if (process.defaultApp && process.argv.length >= 2) {
+  app.setAsDefaultProtocolClient(PROTOCOL_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+} else {
+  app.setAsDefaultProtocolClient(PROTOCOL_SCHEME);
+}
+
+ipcMain.handle('desktop-open-login', async () => {
+  await shell.openExternal(DESKTOP_AUTH_URL);
+  return true;
+});
+
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, argv) => {
+    const deepLink = argv.find((arg) => typeof arg === 'string' && arg.startsWith(`${PROTOCOL_SCHEME}://`));
+    if (deepLink) {
+      handleDeepLinkUrl(deepLink);
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    handleDeepLinkUrl(url);
+  });
+
+  // Handle cold-start deep link on Windows
+  const startupDeepLink = process.argv.find(
+    (arg) => typeof arg === 'string' && arg.startsWith(`${PROTOCOL_SCHEME}://`)
+  );
+  if (startupDeepLink) {
+    handleDeepLinkUrl(startupDeepLink);
+  }
+
+  app.whenReady().then(async () => {
+    await createWindow();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.on('did-finish-load', () => {
+        if (pendingAuthPayload) {
+          const payload = pendingAuthPayload;
+          pendingAuthPayload = null;
+          mainWindow.webContents.send('desktop-auth-token', payload);
+        }
+      });
+    }
+  });
+}
 
 app.on('window-all-closed', () => {
   if (server) {

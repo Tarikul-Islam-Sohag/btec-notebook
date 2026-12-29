@@ -3,13 +3,27 @@ import {
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
   type User,
+  type UserCredential,
 } from 'firebase/auth';
 import { initializeFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+
+declare global {
+  interface Window {
+    btecDesktop?: {
+      isDesktop: boolean;
+      openExternalLogin: () => Promise<boolean>;
+      onAuthToken: (
+        callback: (payload: { idToken?: string; accessToken?: string }) => void
+      ) => () => void;
+    };
+  }
+}
 
 const webFirebaseConfig = {
   ...firebaseConfig,
@@ -108,7 +122,47 @@ const NO_REDIRECT_CODES = new Set([
   'auth/unauthorized-domain',
 ]);
 
+export function buildDesktopCallbackUrl(cred: UserCredential): string | null {
+  const oauth = GoogleAuthProvider.credentialFromResult(cred);
+  const idToken = oauth?.idToken || '';
+  const accessToken = oauth?.accessToken || '';
+  if (!idToken && !accessToken) return null;
+  const params = new URLSearchParams();
+  if (idToken) params.set('id_token', idToken);
+  if (accessToken) params.set('access_token', accessToken);
+  return `btec-notebook://auth?${params.toString()}`;
+}
+
+export async function signInWithGoogleTokens(
+  idToken?: string,
+  accessToken?: string
+): Promise<User> {
+  const credential = GoogleAuthProvider.credential(idToken || null, accessToken || undefined);
+  const res = await signInWithCredential(auth, credential);
+  return res.user;
+}
+
 export async function signInWithGoogle(): Promise<SignInResult> {
+  // Inside the Windows Electron (.exe) app, open the PC's default browser to sign in
+  if (typeof window !== 'undefined' && window.btecDesktop?.isDesktop) {
+    try {
+      await window.btecDesktop.openExternalLogin();
+      return {
+        user: null,
+        needsExternalBrowser: false,
+        errorMessage: null,
+        redirecting: true,
+      };
+    } catch (err: unknown) {
+      return {
+        user: null,
+        needsExternalBrowser: false,
+        errorMessage:
+          err instanceof Error ? err.message : 'Unable to open browser for Google Sign-In.',
+      };
+    }
+  }
+
   if (normalizeLocalhostIfNeeded()) {
     return { user: null, needsExternalBrowser: false, errorMessage: null };
   }
@@ -173,10 +227,15 @@ export async function signInWithGoogle(): Promise<SignInResult> {
 export async function handleGoogleRedirectResult(): Promise<{
   user: User | null;
   errorMessage: string | null;
+  desktopCallbackUrl?: string | null;
 }> {
   try {
     const cred = await getRedirectResult(auth);
-    return { user: cred?.user ?? null, errorMessage: null };
+    return {
+      user: cred?.user ?? null,
+      errorMessage: null,
+      desktopCallbackUrl: cred ? buildDesktopCallbackUrl(cred) : null,
+    };
   } catch (err: unknown) {
     const code =
       typeof err === 'object' && err !== null && 'code' in err
@@ -189,6 +248,47 @@ export async function handleGoogleRedirectResult(): Promise<{
       err instanceof Error ? err.message : 'Unable to complete Google Sign-In redirect.';
     console.error('getRedirectResult error:', code, message);
     return { user: null, errorMessage: message };
+  }
+}
+
+export async function signInWithGoogleForDesktop(): Promise<{
+  callbackUrl: string | null;
+  errorMessage: string | null;
+  redirecting?: boolean;
+}> {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  if (typeof window === 'undefined' || typeof window.open !== 'function') {
+    await signInWithRedirect(auth, provider);
+    return { callbackUrl: null, errorMessage: null, redirecting: true };
+  }
+
+  try {
+    const cred = await signInWithPopup(auth, provider);
+    const callbackUrl = buildDesktopCallbackUrl(cred);
+    if (!callbackUrl) {
+      return { callbackUrl: null, errorMessage: 'Could not extract Google sign-in token.' };
+    }
+    return { callbackUrl, errorMessage: null };
+  } catch (err: unknown) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code: unknown }).code)
+        : '';
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      return { callbackUrl: null, errorMessage: 'Sign-in cancelled. Please try again.' };
+    }
+    try {
+      await signInWithRedirect(auth, provider);
+      return { callbackUrl: null, errorMessage: null, redirecting: true };
+    } catch (redirectErr: unknown) {
+      return {
+        callbackUrl: null,
+        errorMessage:
+          redirectErr instanceof Error ? redirectErr.message : 'Unable to sign in with Google.',
+      };
+    }
   }
 }
 

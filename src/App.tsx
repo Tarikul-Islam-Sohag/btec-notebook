@@ -9,6 +9,7 @@ import {
   getDocs,
   onSnapshot,
   query,
+  setDoc,
   updateDoc,
   where,
   type Unsubscribe,
@@ -21,6 +22,8 @@ import {
   normalizeLocalhostIfNeeded,
   OperationType,
   signInWithGoogle,
+  signInWithGoogleForDesktop,
+  signInWithGoogleTokens,
   signOutUser,
 } from './firebase';
 import type {
@@ -34,6 +37,8 @@ import type {
   ResourceItem,
   Subject,
   SyllabusItem,
+  TrashCollection,
+  TrashItem,
 } from './types';
 import { detectPlatform } from './types';
 import { Sidebar } from './components/Sidebar';
@@ -102,6 +107,13 @@ export default function App() {
     category: ResourceCategory;
   }>({ open: false, subject: null, category: 'Class Notes' });
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+  const [isDesktopAuthBridge] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('desktop_auth') === '1';
+  });
+  const [desktopCallbackUrl, setDesktopCallbackUrl] = useState<string | null>(null);
+  const [desktopAuthError, setDesktopAuthError] = useState<string | null>(null);
+  const [desktopAuthBusy, setDesktopAuthBusy] = useState(false);
 
   // Public data loaded from Firestore
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -113,9 +125,10 @@ export default function App() {
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Admin-only pending queues
+  // Admin-only pending queues & 30-day trash bin
   const [pendingResources, setPendingResources] = useState<ResourceItem[]>([]);
   const [pendingLabs, setPendingLabs] = useState<LabReportItem[]>([]);
+  const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
 
   const showToast = useCallback((kind: 'success' | 'error', message: string) => {
     setToast({ kind, message });
@@ -198,27 +211,50 @@ export default function App() {
   useEffect(() => {
     let unsubPendingRes: Unsubscribe | null = null;
     let unsubPendingLabs: Unsubscribe | null = null;
+    let unsubTrash: Unsubscribe | null = null;
     let disposed = false;
     let authSeq = 0;
 
     const clearAdminListeners = () => {
       unsubPendingRes?.();
       unsubPendingLabs?.();
+      unsubTrash?.();
       unsubPendingRes = null;
       unsubPendingLabs = null;
+      unsubTrash = null;
       setPendingResources([]);
       setPendingLabs([]);
+      setTrashItems([]);
     };
 
     void handleGoogleRedirectResult().then((result) => {
       if (disposed) return;
+      if (isDesktopAuthBridge && result.desktopCallbackUrl) {
+        setDesktopCallbackUrl(result.desktopCallbackUrl);
+        window.location.href = result.desktopCallbackUrl;
+        return;
+      }
       if (result.user) {
         showToast('success', `Signed in as ${result.user.displayName || 'Google User'}`);
       } else if (result.errorMessage) {
-        setAuthNotice({
-          message: result.errorMessage,
-          showOpenInBrowser: false,
-        });
+        if (isDesktopAuthBridge) {
+          setDesktopAuthError(result.errorMessage);
+        } else {
+          setAuthNotice({
+            message: result.errorMessage,
+            showOpenInBrowser: false,
+          });
+        }
+      }
+    });
+
+    const unsubDesktopAuth = window.btecDesktop?.onAuthToken(async (payload) => {
+      try {
+        const signedInUser = await signInWithGoogleTokens(payload.idToken, payload.accessToken);
+        showToast('success', `Signed in as ${signedInUser.displayName || 'Google User'}`);
+      } catch (err) {
+        console.error('Desktop deep-link sign-in failed:', err);
+        showToast('error', 'Desktop sign-in failed. Please try again.');
       }
     });
 
@@ -285,15 +321,29 @@ export default function App() {
           showToast('error', 'Could not sync pending lab reports.');
         }
       );
+
+      unsubTrash = onSnapshot(
+        collection(db, 'trash'),
+        (snap) => {
+          const list = snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<TrashItem, 'id'>) }))
+            .sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
+          setTrashItems(list);
+        },
+        (err) => {
+          console.error('Trash listener error:', err);
+        }
+      );
     });
 
     return () => {
       disposed = true;
       authSeq++;
       unsubAuth();
+      unsubDesktopAuth?.();
       clearAdminListeners();
     };
-  }, [showToast]);
+  }, [showToast, isDesktopAuthBridge]);
 
   async function handleSignIn(): Promise<boolean> {
     setSigningIn(true);
@@ -404,10 +454,46 @@ export default function App() {
     }
   }
 
+  async function moveToTrash(
+    originalCollection: TrashCollection,
+    id: string,
+    fallbackTitle?: string,
+    fallbackSubtitle?: string
+  ) {
+    const ref = doc(db, originalCollection, id);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      throw new Error('Item not found.');
+    }
+    const data = snap.data() as Record<string, unknown>;
+    const now = new Date();
+    const expires = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const title = String(
+      fallbackTitle || data.title || data.name || (data.code ? `${data.code}` : id)
+    );
+    const subtitle = String(
+      fallbackSubtitle ||
+        [data.subjectCode, data.department, data.bloodGroup].filter(Boolean).join(' • ') ||
+        originalCollection
+    );
+
+    await addDoc(collection(db, 'trash'), {
+      originalCollection,
+      originalId: id,
+      title,
+      subtitle,
+      data,
+      deletedAt: now.toISOString(),
+      expiresAt: expires.toISOString(),
+      deletedBy: auth.currentUser?.email || auth.currentUser?.displayName || 'Admin',
+    });
+    await deleteDoc(ref);
+  }
+
   async function handleDeleteResource(id: string) {
     try {
-      await deleteDoc(doc(db, 'resources', id));
-      showToast('success', 'Resource removed.');
+      await moveToTrash('resources', id);
+      showToast('success', 'Moved to Trash (recoverable for 30 days).');
       await loadPublicData();
     } catch (err) {
       console.error('Delete resource failed:', err);
@@ -428,8 +514,8 @@ export default function App() {
 
   async function handleDeleteLab(id: string) {
     try {
-      await deleteDoc(doc(db, 'labReports', id));
-      showToast('success', 'Lab report removed.');
+      await moveToTrash('labReports', id);
+      showToast('success', 'Lab report moved to Trash (30 days).');
       await loadPublicData();
     } catch (err) {
       console.error('Delete lab failed:', err);
@@ -525,8 +611,8 @@ export default function App() {
 
   async function handleDeleteSyllabusAdmin(id: string) {
     try {
-      await deleteDoc(doc(db, 'syllabus', id));
-      showToast('success', 'Syllabus PDF deleted.');
+      await moveToTrash('syllabus', id);
+      showToast('success', 'Syllabus PDF moved to Trash (30 days).');
       await loadPublicData();
     } catch (err) {
       console.error('Delete syllabus failed:', err);
@@ -548,8 +634,8 @@ export default function App() {
 
   async function handleDeleteSubjectAdmin(id: string) {
     try {
-      await deleteDoc(doc(db, 'subjects', id));
-      showToast('success', 'Subject deleted.');
+      await moveToTrash('subjects', id);
+      showToast('success', 'Subject moved to Trash (30 days).');
       await loadPublicData();
     } catch (err) {
       console.error('Delete subject failed:', err);
@@ -571,8 +657,8 @@ export default function App() {
 
   async function handleDeleteDonorAdmin(id: string) {
     try {
-      await deleteDoc(doc(db, 'bloodDonors', id));
-      showToast('success', 'Blood donor deleted.');
+      await moveToTrash('bloodDonors', id);
+      showToast('success', 'Blood donor moved to Trash (30 days).');
       await loadPublicData();
     } catch (err) {
       console.error('Delete donor failed:', err);
@@ -580,8 +666,111 @@ export default function App() {
     }
   }
 
+  async function handleRestoreTrash(item: TrashItem) {
+    try {
+      await setDoc(doc(db, item.originalCollection, item.originalId), item.data);
+      await deleteDoc(doc(db, 'trash', item.id));
+      showToast('success', `Restored "${item.title}".`);
+      await loadPublicData();
+    } catch (err) {
+      console.error('Restore trash failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to restore item.');
+    }
+  }
+
+  async function handleDeleteTrashForever(id: string) {
+    try {
+      await deleteDoc(doc(db, 'trash', id));
+      showToast('success', 'Permanently deleted.');
+    } catch (err) {
+      console.error('Permanent delete failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to permanently delete item.');
+    }
+  }
+
+  async function handleCleanExpiredTrash() {
+    const nowMs = Date.now();
+    const expired = trashItems.filter((item) => new Date(item.expiresAt).getTime() <= nowMs);
+    if (expired.length === 0) return;
+    try {
+      await Promise.all(expired.map((item) => deleteDoc(doc(db, 'trash', item.id))));
+      showToast('success', `Cleaned ${expired.length} expired item(s) from Trash.`);
+    } catch (err) {
+      console.error('Clean expired trash failed:', err);
+      showToast('error', 'Failed to clean expired Trash items.');
+    }
+  }
+
   const totalPending = pendingResources.length + pendingLabs.length;
   const meta = PAGE_META[activeTab];
+
+  if (isDesktopAuthBridge) {
+    return (
+      <div className="min-h-screen bg-[#F1F5F9] dark:bg-[#000000] text-[#0F172A] dark:text-[#FFFFFF] flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-xl overflow-hidden">
+          <div className="px-6 py-5 bg-gradient-to-br from-brand-purple to-brand-blue text-white">
+            <h1 className="font-headline font-extrabold text-xl tracking-tight">
+              BTEC NOTEBOOK Desktop
+            </h1>
+            <p className="text-xs text-white/85 mt-1">
+              Sign in with Google in your browser and return to the PC app automatically.
+            </p>
+          </div>
+          <div className="p-6 flex flex-col gap-4 text-center">
+            {desktopCallbackUrl ? (
+              <>
+                <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mx-auto">
+                  <Icon name="check_circle" className="text-[28px]" filled />
+                </div>
+                <p className="font-headline font-bold text-base">Sign-in successful!</p>
+                <p className="text-xs text-[#64748B] dark:text-[#9CA3AF]">
+                  Returning to the BTEC NOTEBOOK desktop app. If it doesn&rsquo;t open automatically,
+                  click the button below.
+                </p>
+                <a
+                  href={desktopCallbackUrl}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-brand-blue hover:bg-brand-purple text-white font-label text-sm font-semibold transition-colors"
+                >
+                  <Icon name="open_in_new" className="text-[18px]" />
+                  <span>Open BTEC NOTEBOOK App</span>
+                </a>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-[#475569] dark:text-[#A3A3A3]">
+                  Click below to choose your Google account and connect it to the Windows app.
+                </p>
+                <button
+                  type="button"
+                  disabled={desktopAuthBusy}
+                  onClick={async () => {
+                    setDesktopAuthBusy(true);
+                    setDesktopAuthError(null);
+                    const res = await signInWithGoogleForDesktop();
+                    if (res.redirecting) return;
+                    setDesktopAuthBusy(false);
+                    if (res.errorMessage) {
+                      setDesktopAuthError(res.errorMessage);
+                    } else if (res.callbackUrl) {
+                      setDesktopCallbackUrl(res.callbackUrl);
+                      window.location.href = res.callbackUrl;
+                    }
+                  }}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand-purple to-brand-blue text-white font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity disabled:opacity-60"
+                >
+                  <Icon name="login" className="text-[18px]" />
+                  <span>{desktopAuthBusy ? 'Signing in...' : 'Continue with Google'}</span>
+                </button>
+                {desktopAuthError && (
+                  <p className="text-xs text-rose-600 dark:text-rose-400">{desktopAuthError}</p>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] dark:bg-[#000000] text-[#0F172A] dark:text-[#FFFFFF]">
@@ -726,6 +915,10 @@ export default function App() {
               onCreateDonorAdmin={handleCreateDonorAdmin}
               onUpdateDonorAdmin={handleUpdateDonorAdmin}
               onDeleteDonorAdmin={handleDeleteDonorAdmin}
+              trashItems={trashItems}
+              onRestoreTrash={handleRestoreTrash}
+              onDeleteTrashForever={handleDeleteTrashForever}
+              onCleanExpiredTrash={handleCleanExpiredTrash}
             />
           )}
         </main>

@@ -8,6 +8,7 @@ import type {
   ResourceItem,
   Subject,
   SyllabusItem,
+  TrashItem,
 } from '../types';
 import {
   BLOOD_GROUPS,
@@ -19,7 +20,7 @@ import {
 } from '../types';
 import { Icon } from '../components/Icons';
 
-type AdminSection = 'overview' | 'pending' | 'resources' | 'syllabus' | 'subjects' | 'donors';
+type AdminSection = 'overview' | 'pending' | 'resources' | 'syllabus' | 'subjects' | 'donors' | 'trash';
 
 interface AdminPageProps {
   departmentsCount: number;
@@ -29,6 +30,7 @@ interface AdminPageProps {
   pendingLabs: LabReportItem[];
   syllabus: SyllabusItem[];
   bloodDonors: BloodDonor[];
+  trashItems: TrashItem[];
   searchQuery: string;
   onApproveResource: (id: string) => Promise<void>;
   onDeleteResource: (id: string) => Promise<void>;
@@ -67,6 +69,9 @@ interface AdminPageProps {
   onCreateDonorAdmin: (payload: Omit<BloodDonor, 'id'>) => Promise<void>;
   onUpdateDonorAdmin: (id: string, payload: Omit<BloodDonor, 'id'>) => Promise<void>;
   onDeleteDonorAdmin: (id: string) => Promise<void>;
+  onRestoreTrash: (item: TrashItem) => Promise<void>;
+  onDeleteTrashForever: (id: string) => Promise<void>;
+  onCleanExpiredTrash: () => Promise<void>;
 }
 
 const SECTION_TABS: { id: AdminSection; label: string; icon: string }[] = [
@@ -76,6 +81,7 @@ const SECTION_TABS: { id: AdminSection; label: string; icon: string }[] = [
   { id: 'syllabus', label: 'Syllabus', icon: 'assignment' },
   { id: 'subjects', label: 'Subjects', icon: 'menu_book' },
   { id: 'donors', label: 'Donors', icon: 'bloodtype' },
+  { id: 'trash', label: 'Trash', icon: 'delete' },
 ];
 
 export function AdminPage({
@@ -86,6 +92,7 @@ export function AdminPage({
   pendingLabs,
   syllabus,
   bloodDonors,
+  trashItems,
   searchQuery,
   onApproveResource,
   onDeleteResource,
@@ -102,6 +109,9 @@ export function AdminPage({
   onCreateDonorAdmin,
   onUpdateDonorAdmin,
   onDeleteDonorAdmin,
+  onRestoreTrash,
+  onDeleteTrashForever,
+  onCleanExpiredTrash,
 }: AdminPageProps) {
   const [section, setSection] = useState<AdminSection>(
     pendingResources.length + pendingLabs.length > 0 ? 'pending' : 'overview'
@@ -222,7 +232,7 @@ export function AdminPage({
   }
 
   function confirmDelete(label: string, id: string, fn: () => Promise<void>) {
-    if (!window.confirm(`Delete "${label}"? This action cannot be undone.`)) return;
+    if (!window.confirm(`Move "${label}" to Trash? You can recover it within 30 days.`)) return;
     runAction(id, fn);
   }
 
@@ -256,6 +266,15 @@ export function AdminPage({
                   }`}
                 >
                   {totalPending}
+                </span>
+              )}
+              {tab.id === 'trash' && trashItems.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full font-mono text-[10px] font-bold tabular-nums ${
+                    active ? 'bg-white/25 text-white' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-200'
+                  }`}
+                >
+                  {trashItems.length}
                 </span>
               )}
             </button>
@@ -775,6 +794,125 @@ export function AdminPage({
                   </div>
                 </article>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TRASH (30-Day Recovery) */}
+      {section === 'trash' && (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-headline font-bold text-base text-[#0F172A] dark:text-white">
+                Trash (30-Day Recovery)
+              </h2>
+              <p className="text-xs text-[#475569] dark:text-[#A3A3A3]">
+                Deleted resources, syllabus PDFs, subjects, lab reports & donors stay recoverable for 30 days.
+              </p>
+            </div>
+            {trashItems.some((item) => new Date(item.expiresAt).getTime() <= Date.now()) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!window.confirm('Permanently delete all expired Trash items (older than 30 days)?')) return;
+                  runAction('__clean_expired__', onCleanExpiredTrash);
+                }}
+                disabled={busyId === '__clean_expired__'}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-error text-white text-xs font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+                <Icon name="delete_sweep" className="text-[16px]" />
+                <span>Clean Expired</span>
+              </button>
+            )}
+          </div>
+
+          {trashItems.length === 0 ? (
+            <div className="rounded-card bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] p-8 text-center">
+              <Icon name="auto_delete" className="text-[36px] text-[#94A3B8] mx-auto mb-2" />
+              <p className="text-sm font-semibold text-[#0F172A] dark:text-white">Trash is empty</p>
+              <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-1">
+                Deleted items will appear here for 30 days before permanent removal.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {trashItems
+                .filter((item) => {
+                  const q = searchQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return `${item.title} ${item.subtitle} ${item.originalCollection} ${item.deletedBy}`
+                    .toLowerCase()
+                    .includes(q);
+                })
+                .map((item) => {
+                  const msLeft = new Date(item.expiresAt).getTime() - Date.now();
+                  const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+                  const isExpired = msLeft <= 0;
+                  const typeLabel =
+                    item.originalCollection === 'resources'
+                      ? 'Resource'
+                      : item.originalCollection === 'labReports'
+                        ? 'Lab Report'
+                        : item.originalCollection === 'syllabus'
+                          ? 'Syllabus'
+                          : item.originalCollection === 'subjects'
+                            ? 'Subject'
+                            : 'Donor';
+
+                  return (
+                    <article
+                      key={item.id}
+                      className="rounded-card bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="px-2 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-[#262626] text-[#0F172A] dark:text-[#E2E8F0] font-mono text-[10px] font-semibold">
+                            {typeLabel}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold ${
+                              isExpired
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-200'
+                                : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-200'
+                            }`}
+                          >
+                            {isExpired ? 'Expired (>30d)' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
+                          </span>
+                        </div>
+                        <h3 className="font-headline font-semibold text-sm text-[#0F172A] dark:text-white truncate">
+                          {item.title}
+                        </h3>
+                        <p className="text-xs text-[#475569] dark:text-[#A3A3A3] mt-0.5 truncate">
+                          {item.subtitle} • Deleted {formatDisplayDate(item.deletedAt)} by {item.deletedBy}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => runAction(item.id, () => onRestoreTrash(item))}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                        >
+                          <Icon name="restore_from_trash" className="text-[15px]" />
+                          <span>Restore</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === item.id}
+                          onClick={() => {
+                            if (!window.confirm(`Permanently delete "${item.title}"? This cannot be undone.`)) return;
+                            runAction(item.id, () => onDeleteTrashForever(item.id));
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-error-container text-error-on-container hover:bg-error hover:text-white transition-colors disabled:opacity-50"
+                        >
+                          <Icon name="delete_forever" className="text-[15px]" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
             </div>
           )}
         </div>

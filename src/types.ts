@@ -100,6 +100,20 @@ export interface BloodDonor {
   available: boolean;
 }
 
+export type TrashCollection = 'resources' | 'labReports' | 'syllabus' | 'subjects' | 'bloodDonors';
+
+export interface TrashItem {
+  id: string;
+  originalCollection: TrashCollection;
+  originalId: string;
+  title: string;
+  subtitle: string;
+  data: Record<string, unknown>;
+  deletedAt: string;
+  expiresAt: string;
+  deletedBy: string;
+}
+
 export function detectPlatform(url: string): Platform {
   const lower = url.trim().toLowerCase();
   if (lower.startsWith('https://t.me/') || lower.startsWith('https://telegram.me/')) {

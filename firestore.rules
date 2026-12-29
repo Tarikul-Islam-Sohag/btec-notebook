@@ -245,6 +245,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Admin-only 30-day recovery trash bin
+    match /trash/{trashId} {
+      allow read, write: if isAdmin();
+    }
+
     // Default deny everything else
     match /{document=**} {
       allow read, write: if false;
