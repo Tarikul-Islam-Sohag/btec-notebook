@@ -6,7 +6,6 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
-  type TouchEvent as ReactTouchEvent,
 } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
@@ -216,6 +215,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const [pageAspect, setPageAspect] = useState(1.414);
   const [loading, setLoading] = useState(true);
   const [loadProgress, setLoadProgress] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [useIframeFallback, setUseIframeFallback] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -248,6 +248,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const [searchMatches, setSearchMatches] = useState<SearchMatch[]>([]);
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const pageTextCache = useRef<Map<number, string>>(new Map());
+  const searchSeqRef = useRef(0);
+  const lastSearchedQueryRef = useRef('');
+  const prevViewModeRef = useRef<ViewMode>('continuous');
 
   // Persistent bookmarks, pin, notes, annotations with atomic Undo/Redo (StrictMode-safe)
   const [bookmarks, setBookmarks] = useState<number[]>(() => readJson(bookmarkKey, []));
@@ -281,6 +284,8 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; text: string; page: number } | null>(null);
   const currentPageRef = useRef(currentPage);
   currentPageRef.current = currentPage;
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const isRightPanRef = useRef(false);
   const rightDragMovedRef = useRef(false);
   const suppressCtxMenuRef = useRef(false);
@@ -298,7 +303,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [sidebarOpen, immersive, loading]);
+  }, [sidebarOpen, immersive, loading, useIframeFallback, loadError]);
 
   // Individual Back handlers so pressing Back pops only the topmost internal overlay
   useBackHandler(sidebarOpen, () => setSidebarOpen(false));
@@ -317,8 +322,30 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
   }, []);
 
+  // Focus reader on mount (so Space/Enter scroll PDF instead of clicking background cards) & clean up static resources on unmount
+  useEffect(() => {
+    const prevFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    containerRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => undefined);
+      }
+      try {
+        pdfjsLib.TextLayer.cleanup();
+      } catch {
+        // ignore static cleanup failure
+      }
+      if (prevFocused && prevFocused.isConnected) {
+        prevFocused.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+
   // Reset per-document state cleanly when switching PDF props while mounted
   useEffect(() => {
+    searchSeqRef.current++;
+    lastSearchedQueryRef.current = '';
     setBookmarks(readJson(bookmarkKey, []));
     setPinned(isFilePinned(docId));
     setNotes(readJson(noteKey, []));
@@ -390,28 +417,37 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError(null);
     setLoadProgress(0);
     setUseIframeFallback(false);
+    setPdfDoc(null);
+    setNumPages(0);
     pageTextCache.current.clear();
 
     const driveMatch =
-      embedUrl.match(/\/proxy-drive-pdf\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
-      (externalUrl || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
-      (externalUrl || '').match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
-      embedUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+      embedUrl.match(/\/proxy-drive-pdf\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{10,})/) ||
+      (externalUrl || '').match(/(?:drive|docs)\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+      (externalUrl || '').match(
+        /(?:drive\.google\.com\/(?:open|uc)|drive\.usercontent\.google\.com\/download)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{10,})/,
+      ) ||
+      embedUrl.match(/(?:drive|docs)\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
     const driveId = driveMatch ? driveMatch[1] : null;
     const hasDesktopPdfIpc =
       typeof window !== 'undefined' && typeof window.btecDesktop?.fetchPdfBytes === 'function';
 
     if (/^https:\/\/(drive|docs)\.google\.com\//i.test(embedUrl) && !hasDesktopPdfIpc) {
-      setPdfDoc(null);
-      setNumPages(0);
-      setUseIframeFallback(true);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setLoadError('You appear to be offline. Connect to the internet and tap Retry.');
+      } else {
+        setUseIframeFallback(true);
+      }
       setLoading(false);
       return;
     }
 
     let activeTask: ReturnType<typeof pdfjsLib.getDocument> | null = null;
+    let loadedDoc: PDFDocumentProxy | null = null;
+    let resumeTimer: number | null = null;
     const abortCtrl = new AbortController();
 
     const loadPdf = async (): Promise<PDFDocumentProxy> => {
@@ -494,7 +530,11 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
     loadPdf()
       .then(async (doc) => {
-        if (cancelled) return;
+        if (cancelled) {
+          void doc.destroy().catch(() => undefined);
+          return;
+        }
+        loadedDoc = doc;
         setPdfDoc(doc);
         setNumPages(doc.numPages);
         saveCachedPageCount(docId, doc.numPages);
@@ -547,24 +587,38 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           // optional outline
         }
 
+        if (cancelled) return;
         setLoading(false);
         if (startPage > 1) {
-          window.setTimeout(() => {
-            pageRefs.current.get(startPage)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+          resumeTimer = window.setTimeout(() => {
+            if (!cancelled) {
+              pageRefs.current.get(startPage)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+            }
           }, 120);
         }
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error('Built-in pdfjs reader failed, falling back to iframe:', err);
-        setUseIframeFallback(true);
+        console.error('Built-in pdfjs reader failed:', err);
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        if (!isOffline && (driveId || /^https:\/\/(drive|docs)\.google\.com\//i.test(embedUrl))) {
+          setUseIframeFallback(true);
+        } else {
+          setLoadError(
+            isOffline
+              ? 'You appear to be offline. Connect to the internet and tap Retry.'
+              : 'Unable to load this PDF right now. Please tap Retry or open it in Google Drive.',
+          );
+        }
         setLoading(false);
       });
 
     return () => {
       cancelled = true;
+      if (resumeTimer !== null) window.clearTimeout(resumeTimer);
       abortCtrl.abort();
       activeTask?.destroy().catch(() => undefined);
+      loadedDoc?.destroy().catch(() => undefined);
     };
   }, [embedUrl, externalUrl, docId, pageKey, showToast]);
 
@@ -613,15 +667,24 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   // Keyboard shortcuts
   useEffect(() => {
+    const isEditableEl = (el: EventTarget | Element | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
-      const inInput =
-        document.activeElement?.tagName === 'INPUT' ||
-        document.activeElement?.tagName === 'TEXTAREA';
+      // Never intercept shortcuts behind an active higher-z modal like Report PDF
+      if (document.querySelector('[aria-label="Report PDF Issue"]')) return;
+
+      const inInput = isEditableEl(e.target) || isEditableEl(document.activeElement);
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
-        e.preventDefault();
-        setSearchOpen(true);
-        setChromeVisible(true);
+        if (!useIframeFallback && !loadError) {
+          e.preventDefault();
+          setSearchOpen(true);
+          setChromeVisible(true);
+        }
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inInput) {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
@@ -630,8 +693,6 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         e.preventDefault();
         handleRedo();
       } else if (e.key === 'Escape') {
-        // Never close PDF Reader behind an active higher-z modal like Report PDF
-        if (document.querySelector('[aria-label="Report PDF Issue"]')) return;
         if (ctxMenu !== null) setCtxMenu(null);
         else if (activeMenu !== null) setActiveMenu(null);
         else if (textDraft !== null) setTextDraft(null);
@@ -647,7 +708,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         } else {
           onClose();
         }
-      } else if (!inInput && viewMode !== 'continuous') {
+      } else if (!inInput && viewMode !== 'continuous' && numPages > 0) {
         const step = viewMode === 'dual' ? 2 : 1;
         if (e.key === 'ArrowRight') goToPage(currentPage + step);
         if (e.key === 'ArrowLeft') goToPage(currentPage - step);
@@ -663,20 +724,23 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     handleRedo,
     handleUndo,
     immersive,
+    loadError,
     noteModalOpen,
+    numPages,
     onClose,
     searchOpen,
     shortcutsOpen,
     sidebarOpen,
     signModalOpen,
     textDraft,
+    useIframeFallback,
     viewMode,
   ]);
 
   // Smooth Ctrl + Mouse Wheel cursor-centered zoom (50%–350%)
   useEffect(() => {
     const el = scrollAreaRef.current;
-    if (!el || useIframeFallback || loading) return;
+    if (!el || useIframeFallback || loading || loadError) return;
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
@@ -699,11 +763,23 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [useIframeFallback, loading]);
+  }, [useIframeFallback, loading, loadError]);
+
+  // Preserve current page scroll offset when returning from Single/Dual view back to Continuous
+  useEffect(() => {
+    const wasNonContinuous = prevViewModeRef.current !== 'continuous';
+    prevViewModeRef.current = viewMode;
+    if (wasNonContinuous && viewMode === 'continuous' && !loading && numPages > 0) {
+      const targetPage = currentPageRef.current;
+      window.requestAnimationFrame(() => {
+        pageRefs.current.get(targetPage)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      });
+    }
+  }, [viewMode, loading, numPages]);
 
   // Track active page while scrolling continuously (stable observer — no re-subscribe on every page!)
   useEffect(() => {
-    if (viewMode !== 'continuous' || numPages === 0 || scrubbing) return;
+    if (viewMode !== 'continuous' || numPages === 0 || loading || scrubbing) return;
     const root = scrollAreaRef.current;
     if (!root) return;
     const observer = new IntersectionObserver(
@@ -729,11 +805,14 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     return () => observer.disconnect();
   }, [viewMode, numPages, loading, scrubbing]);
 
-  // Search across PDF text
+  // Search across PDF text (cancellable on query change / document switch)
   const runSearch = useCallback(
     async (query: string) => {
+      const seq = ++searchSeqRef.current;
       const q = query.trim().toLowerCase();
       if (!pdfDoc || !q) {
+        lastSearchedQueryRef.current = '';
+        setSearching(false);
         setSearchMatches([]);
         setActiveMatchIdx(0);
         return;
@@ -741,11 +820,14 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       setSearching(true);
       const matches: SearchMatch[] = [];
       for (let p = 1; p <= pdfDoc.numPages; p++) {
+        if (searchSeqRef.current !== seq) return;
         let text = pageTextCache.current.get(p);
         if (text === undefined) {
           try {
             const page = await pdfDoc.getPage(p);
+            if (searchSeqRef.current !== seq) return;
             const content = await page.getTextContent();
+            if (searchSeqRef.current !== seq) return;
             text = content.items
               .map((item) => ('str' in item ? item.str : ''))
               .join(' ')
@@ -766,6 +848,8 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           idx = lower.indexOf(q, start);
         }
       }
+      if (searchSeqRef.current !== seq) return;
+      lastSearchedQueryRef.current = q;
       setSearchMatches(matches);
       setActiveMatchIdx(0);
       setSearching(false);
@@ -814,7 +898,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   // Left double-click toggles Select text tool <-> Hand tool
   const handleCanvasDoubleClick = (e: ReactMouseEvent<HTMLElement>) => {
-    if (loading) return;
+    if (loading || loadError) return;
     const targetEl = e.target as HTMLElement;
     if (targetEl.closest('button, input, textarea, a, aside, [data-annot-box]')) return;
     if (tool === 'select' && targetEl.closest('.textLayer span, .pdf-text-layer span')) return;
@@ -871,43 +955,66 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     };
   }, [isPanning]);
 
-  // Touch pinch-to-zoom
-  const handleTouchStart = (e: ReactTouchEvent) => {
+  // Two-finger touch pinch-to-zoom (non-passive so browser viewport zoom never fights in-app PDF zoom)
+  useEffect(() => {
     const scroller = scrollAreaRef.current;
-    if (e.touches.length === 2 && scroller) {
-      const rect = scroller.getBoundingClientRect();
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStartRef.current = {
-        dist: Math.hypot(dx, dy),
-        zoom,
-        midX: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
-        midY: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top,
-        scrollLeft: scroller.scrollLeft,
-        scrollTop: scroller.scrollTop,
-      };
-    }
-  };
-  const handleTouchMove = (e: ReactTouchEvent) => {
-    const scroller = scrollAreaRef.current;
-    if (e.touches.length === 2 && pinchStartRef.current && scroller) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const start = pinchStartRef.current;
-      const nextZoom = Math.min(3.5, Math.max(0.5, Number((start.zoom * (Math.hypot(dx, dy) / Math.max(1, start.dist))).toFixed(2))));
-      const ratio = nextZoom / Math.max(0.1, start.zoom);
-      setZoom(nextZoom);
-      window.requestAnimationFrame(() => {
-        scroller.scrollLeft = (start.scrollLeft + start.midX) * ratio - start.midX;
-        scroller.scrollTop = (start.scrollTop + start.midY) * ratio - start.midY;
-      });
-    }
-  };
-  const handleTouchEnd = () => {
-    pinchStartRef.current = null;
-  };
+    if (!scroller || useIframeFallback || loading || loadError) return;
 
-  // Vertical page scrubber drag
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const rect = scroller.getBoundingClientRect();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchStartRef.current = {
+          dist: Math.hypot(dx, dy),
+          zoom: zoomRef.current,
+          midX: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
+          midY: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top,
+          scrollLeft: scroller.scrollLeft,
+          scrollTop: scroller.scrollTop,
+        };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchStartRef.current) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const start = pinchStartRef.current;
+        const nextZoom = Math.min(
+          3.5,
+          Math.max(0.5, Number((start.zoom * (Math.hypot(dx, dy) / Math.max(1, start.dist))).toFixed(2))),
+        );
+        const ratio = nextZoom / Math.max(0.1, start.zoom);
+        setZoom(nextZoom);
+        window.requestAnimationFrame(() => {
+          scroller.scrollLeft = (start.scrollLeft + start.midX) * ratio - start.midX;
+          scroller.scrollTop = (start.scrollTop + start.midY) * ratio - start.midY;
+        });
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        pinchStartRef.current = null;
+      }
+    };
+
+    scroller.addEventListener('touchstart', onTouchStart, { passive: true });
+    scroller.addEventListener('touchmove', onTouchMove, { passive: false });
+    scroller.addEventListener('touchend', onTouchEnd);
+    scroller.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      pinchStartRef.current = null;
+      scroller.removeEventListener('touchstart', onTouchStart);
+      scroller.removeEventListener('touchmove', onTouchMove);
+      scroller.removeEventListener('touchend', onTouchEnd);
+      scroller.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [useIframeFallback, loading, loadError]);
+
+  // Vertical page scrubber drag (mouse, touch & pen via Pointer Events)
   const jumpByScrubberY = useCallback(
     (clientY: number) => {
       const track = scrubberTrackRef.current;
@@ -925,13 +1032,15 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   useEffect(() => {
     if (!scrubbing) return;
-    const onMove = (e: MouseEvent) => jumpByScrubberY(e.clientY);
+    const onMove = (e: PointerEvent) => jumpByScrubberY(e.clientY);
     const onUp = () => setScrubbing(false);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, [scrubbing, jumpByScrubberY]);
 
@@ -1393,7 +1502,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                 <Icon name="settings" className="text-[18px]" />
               </button>
               {activeMenu === 'settings' && (
-                <div className={`absolute right-0 top-9 z-50 w-56 rounded-xl border shadow-xl p-2 space-y-2 text-[12px] ${menuPanelTone}`}>
+                <div className={`absolute right-0 top-9 z-50 w-56 rounded-xl border shadow-xl p-2 space-y-2 text-[12px] btec-scale-in ${menuPanelTone}`}>
                   <div>
                     <p className={`px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wide ${mutedText}`}>
                       Reading Theme
@@ -2027,9 +2136,6 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                   suppressCtxMenuRef.current = false;
                 }
               }}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
               onClick={(e) => {
                 if (immersive && e.target === scrollAreaRef.current) setChromeVisible((v) => !v);
               }}
@@ -2050,7 +2156,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                   <p className={`text-center text-[12px] font-mono ${mutedText}`}>
                     Loading PDF{loadProgress > 0 ? ` (${loadProgress}%)` : '...'}
                   </p>
-                  <div className="aspect-[3/4] w-full rounded bg-white/70 dark:bg-[#1B1B24] animate-pulse border border-[#E5E7EB] dark:border-[#35343E]" />
+                  <div className="aspect-[3/4] w-full rounded bg-white/70 dark:bg-[#1B1B24] btec-skeleton border border-[#E5E7EB] dark:border-[#35343E]" />
                 </div>
               )}
 

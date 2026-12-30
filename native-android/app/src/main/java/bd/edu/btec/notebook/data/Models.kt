@@ -167,9 +167,11 @@ fun detectPlatform(url: String): String {
     }
 }
 
+private val DRIVE_URL_RE = Regex("^https://(drive|docs)\\.google\\.com/.+")
+
 fun isValidResourceUrl(raw: String): Boolean {
     val t = raw.trim()
-    return Regex("^https://(drive|docs)\\.google\\.com/.+").matches(t)
+    return t.length in 12..1000 && DRIVE_URL_RE.matches(t)
 }
 
 fun nowIsoUtc(): String {

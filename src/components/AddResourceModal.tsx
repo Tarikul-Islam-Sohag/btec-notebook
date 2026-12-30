@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DepartmentCode, ResourceCategory, Subject } from '../types';
 import { DEPT_ORDER, RESOURCE_CATEGORIES, detectPlatform, formatCategoryLabel, isValidResourceUrl } from '../types';
 import { Icon } from './Icons';
@@ -34,7 +34,20 @@ export function AddResourceModal({
   const [category, setCategory] = useState<ResourceCategory>(defaultCategory);
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submittingRef.current) {
+        e.stopPropagation();
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
 
   const filteredSubjects = useMemo(() => {
     return subjects
@@ -51,6 +64,7 @@ export function AddResourceModal({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
     setError(null);
 
     if (!activeSubject) {
@@ -61,8 +75,8 @@ export function AddResourceModal({
     const cleanTitle = title.trim();
     const cleanUrl = url.trim();
 
-    if (!cleanTitle) {
-      setError('Please enter a file name.');
+    if (cleanTitle.length < 2) {
+      setError('Please enter a valid file name (at least 2 characters).');
       return;
     }
     if (!isValidResourceUrl(cleanUrl)) {
@@ -70,6 +84,7 @@ export function AddResourceModal({
       return;
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       await onSubmit({
@@ -82,13 +97,14 @@ export function AddResourceModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit link. Please try again.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F172A]/45 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 dark:bg-black/75 backdrop-blur-sm p-0 sm:p-4 btec-backdrop-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="add-resource-title"
@@ -96,7 +112,7 @@ export function AddResourceModal({
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="w-full sm:max-w-md bg-white dark:bg-[#0A0A0A] rounded-t-3xl sm:rounded-card border border-[#CBD5E1] dark:border-[#262626] p-6 btec-modal-pop">
+      <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-white dark:bg-[#0A0A0A] rounded-t-3xl sm:rounded-card border border-[#CBD5E1] dark:border-[#262626] p-6 btec-modal-pop">
         <header className="flex items-start justify-between gap-3 mb-4">
           <div>
             <h2
@@ -114,7 +130,7 @@ export function AddResourceModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close dialog"
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[#475569] dark:text-[#A3A3A3] hover:bg-[#F1F5F9] dark:hover:bg-[#262626]"
+            className="btec-press w-8 h-8 rounded-full flex items-center justify-center text-[#475569] dark:text-[#A3A3A3] hover:bg-[#F1F5F9] dark:hover:bg-[#262626] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Icon name="close" className="text-[19px]" />
           </button>
@@ -140,7 +156,7 @@ export function AddResourceModal({
                     setDept(e.target.value as DepartmentCode);
                     setSubjectId('');
                   }}
-                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2.5 py-1.5 text-xs font-medium"
+                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium"
                 >
                   {DEPT_ORDER.map((d) => (
                     <option key={d} value={d}>{d}</option>
@@ -153,7 +169,7 @@ export function AddResourceModal({
                     setLevel(Number(e.target.value));
                     setSubjectId('');
                   }}
-                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2.5 py-1.5 text-xs font-medium"
+                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium"
                 >
                   {[1, 2, 3, 4].map((l) => (
                     <option key={l} value={l}>Level {l}</option>
@@ -166,7 +182,7 @@ export function AddResourceModal({
                     setTerm(Number(e.target.value));
                     setSubjectId('');
                   }}
-                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2.5 py-1.5 text-xs font-medium"
+                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium"
                 >
                   <option value={1}>Term I</option>
                   <option value={2}>Term II</option>
@@ -176,13 +192,17 @@ export function AddResourceModal({
                 aria-label="Subject"
                 value={activeSubject?.id ?? ''}
                 onChange={(e) => setSubjectId(e.target.value)}
-                className="w-full rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2.5 py-2 text-xs font-medium"
+                className="w-full rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2.5 py-2 text-xs font-medium"
               >
-                {filteredSubjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.code} — {s.name}
-                  </option>
-                ))}
+                {filteredSubjects.length === 0 ? (
+                  <option value="">No subjects available</option>
+                ) : (
+                  filteredSubjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.code} — {s.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           )}
@@ -199,7 +219,7 @@ export function AddResourceModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., WPE-301 Dyeing Lecture 05"
-              className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+              className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] placeholder:text-[#64748B] dark:placeholder:text-[#A3A3A3] px-3.5 py-2.5 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
             />
           </div>
 
@@ -222,7 +242,7 @@ export function AddResourceModal({
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="https://drive.google.com/..."
-              className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+              className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] placeholder:text-[#64748B] dark:placeholder:text-[#A3A3A3] px-3.5 py-2.5 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
             />
           </div>
 
@@ -235,7 +255,7 @@ export function AddResourceModal({
                 id="modal-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ResourceCategory)}
-                className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3 py-2 text-sm focus:border-primary outline-none"
+                className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] px-3 py-2 text-sm focus:border-primary outline-none"
               >
                 {RESOURCE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{formatCategoryLabel(c)}</option>
@@ -244,7 +264,7 @@ export function AddResourceModal({
             </div>
             <div>
               <label htmlFor="modal-desc" className="block font-label text-xs font-semibold text-[#0F172A] dark:text-[#FFFFFF] mb-1">
-                Short Note <span className="font-normal text-[#64748B]">(optional)</span>
+                Short Note <span className="font-normal text-[#64748B] dark:text-[#A3A3A3]">(optional)</span>
               </label>
               <input
                 id="modal-desc"
@@ -253,13 +273,13 @@ export function AddResourceModal({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Topic or batch"
-                className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3 py-2 text-sm focus:border-primary outline-none"
+                className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] placeholder:text-[#64748B] dark:placeholder:text-[#A3A3A3] px-3 py-2 text-sm focus:border-primary outline-none"
               />
             </div>
           </div>
 
           {error && (
-            <div role="alert" className="rounded-xl bg-error-container text-error-on-container px-3 py-2 text-xs font-medium flex items-start gap-2">
+            <div role="alert" className="rounded-xl bg-error-container text-error-on-container dark:bg-rose-950/70 dark:text-rose-200 dark:border dark:border-rose-800/60 px-3 py-2 text-xs font-medium flex items-start gap-2">
               <Icon name="error" className="text-[16px] shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -270,14 +290,14 @@ export function AddResourceModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2 rounded-xl bg-[#F1F5F9] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] font-label text-sm font-semibold hover:bg-[#E2E8F0] dark:hover:bg-[#262626] transition-colors"
+              className="btec-press px-4 py-2 rounded-xl bg-[#F1F5F9] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] font-label text-sm font-semibold hover:bg-[#E2E8F0] dark:hover:bg-[#262626] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-label text-sm font-semibold transition-colors disabled:opacity-60"
+              className="btec-press px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-label text-sm font-semibold transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {submitting ? 'Submitting...' : 'Submit'}
             </button>

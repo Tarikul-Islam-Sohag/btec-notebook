@@ -113,8 +113,8 @@ export function ReportPdfModal({
     setError(null);
 
     if (submittingRef.current) return;
-    if (action === 'rename' && !suggestedTitle.trim()) {
-      setError('Please enter the suggested new title or topic.');
+    if (action === 'rename' && suggestedTitle.trim().length < 2) {
+      setError('Please enter a valid suggested title (at least 2 characters).');
       return;
     }
     if (action === 'move' && !effectiveSuggestedSubject.trim()) {
@@ -158,18 +158,21 @@ export function ReportPdfModal({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#0F172A]/50 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/55 dark:bg-black/75 backdrop-blur-sm p-0 sm:p-4 btec-backdrop-in"
       role="dialog"
       aria-modal="true"
-      aria-label="Report PDF Issue"
+      aria-labelledby="report-pdf-title"
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0A0A0A] rounded-t-3xl sm:rounded-card border border-[#CBD5E1] dark:border-[#262626] p-6">
+      <div className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0A0A0A] rounded-t-3xl sm:rounded-card border border-[#CBD5E1] dark:border-[#262626] p-6 btec-modal-pop">
         <header className="flex items-start justify-between gap-3 mb-4">
           <div className="min-w-0">
-            <h2 className="font-headline font-bold text-lg text-[#0F172A] dark:text-white flex items-center gap-2">
+            <h2
+              id="report-pdf-title"
+              className="font-headline font-bold text-lg text-[#0F172A] dark:text-white flex items-center gap-2"
+            >
               <Icon name="flag" className="text-[20px] text-amber-500" filled />
               <span>Report PDF / Request Edit</span>
             </h2>
@@ -181,8 +184,8 @@ export function ReportPdfModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Close"
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[#475569] dark:text-[#A3A3A3] hover:bg-[#F1F5F9] dark:hover:bg-[#262626] shrink-0 active:scale-95 transition-transform"
+            aria-label="Close report dialog"
+            className="btec-press w-8 h-8 rounded-full flex items-center justify-center text-[#475569] dark:text-[#A3A3A3] hover:bg-[#F1F5F9] dark:hover:bg-[#262626] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Icon name="close" className="text-[19px]" />
           </button>
@@ -207,7 +210,7 @@ export function ReportPdfModal({
                   key={opt.id}
                   type="button"
                   onClick={() => setAction(opt.id)}
-                  className={`flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-center transition-colors ${
+                  className={`btec-press flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     active
                       ? opt.id === 'remove'
                         ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-700 dark:text-rose-200'
@@ -235,7 +238,7 @@ export function ReportPdfModal({
                     setSuggestedDept(e.target.value as DepartmentCode);
                     setSuggestedSubjectCode('');
                   }}
-                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2 py-1.5 text-xs font-semibold"
+                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2 py-1.5 text-xs font-semibold"
                 >
                   {DEPT_ORDER.map((d) => (
                     <option key={d} value={d}>{d}</option>
@@ -248,7 +251,7 @@ export function ReportPdfModal({
                     setSuggestedLevel(Number(e.target.value));
                     setSuggestedSubjectCode('');
                   }}
-                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2 py-1.5 text-xs font-semibold"
+                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2 py-1.5 text-xs font-semibold"
                 >
                   {[1, 2, 3, 4].map((l) => (
                     <option key={l} value={l}>Level {l}</option>
@@ -261,7 +264,7 @@ export function ReportPdfModal({
                     setSuggestedTerm(Number(e.target.value));
                     setSuggestedSubjectCode('');
                   }}
-                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2 py-1.5 text-xs font-semibold"
+                  className="rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2 py-1.5 text-xs font-semibold"
                 >
                   <option value={1}>Term I</option>
                   <option value={2}>Term II</option>
@@ -271,7 +274,7 @@ export function ReportPdfModal({
                 aria-label="Suggested Subject"
                 value={effectiveSuggestedSubject}
                 onChange={(e) => setSuggestedSubjectCode(e.target.value)}
-                className="w-full rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2.5 py-2 text-xs font-semibold"
+                className="w-full rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2.5 py-2 text-xs font-semibold"
               >
                 {filteredSubjects.length === 0 ? (
                   <option value={suggestedSubjectCode || curSubjectCode}>
@@ -289,7 +292,7 @@ export function ReportPdfModal({
                 aria-label="Suggested Category"
                 value={suggestedCategory}
                 onChange={(e) => setSuggestedCategory(e.target.value as ResourceCategory)}
-                className="w-full rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2.5 py-2 text-xs font-semibold"
+                className="w-full rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-[#FFFFFF] px-2.5 py-2 text-xs font-semibold"
               >
                 {RESOURCE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{formatCategoryLabel(c)}</option>
@@ -300,26 +303,28 @@ export function ReportPdfModal({
 
           {action === 'rename' && (
             <div>
-              <label className="block text-xs font-semibold text-[#0F172A] dark:text-white mb-1">
+              <label htmlFor="report-suggested-title" className="block text-xs font-semibold text-[#0F172A] dark:text-white mb-1">
                 Suggested Name
               </label>
               <input
+                id="report-suggested-title"
                 type="text"
                 required
                 maxLength={200}
                 value={suggestedTitle}
                 onChange={(e) => setSuggestedTitle(e.target.value)}
                 placeholder="Enter correct file title or topic"
-                className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm outline-none focus:border-primary"
+                className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] placeholder:text-[#64748B] dark:placeholder:text-[#A3A3A3] px-3.5 py-2.5 text-sm outline-none focus:border-primary"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F172A] dark:text-white mb-1">
-              Reason / Note <span className="font-normal text-[#64748B]">(optional)</span>
+            <label htmlFor="report-reason" className="block text-xs font-semibold text-[#0F172A] dark:text-white mb-1">
+              Reason / Note <span className="font-normal text-[#64748B] dark:text-[#A3A3A3]">(optional)</span>
             </label>
             <textarea
+              id="report-reason"
               rows={2}
               maxLength={500}
               value={reason}
@@ -331,13 +336,14 @@ export function ReportPdfModal({
                     ? 'e.g., Uploaded under wrong subject/term...'
                     : 'e.g., Title has wrong lecture number or topic...'
               }
-              className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2 text-sm outline-none focus:border-primary resize-none"
+              className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] placeholder:text-[#64748B] dark:placeholder:text-[#A3A3A3] px-3.5 py-2 text-sm outline-none focus:border-primary resize-none"
             />
           </div>
 
           {error && (
-            <div role="alert" className="rounded-xl bg-error-container text-error-on-container px-3 py-2 text-xs font-medium">
-              {error}
+            <div role="alert" className="rounded-xl bg-error-container text-error-on-container dark:bg-rose-950/70 dark:text-rose-200 dark:border dark:border-rose-800/60 px-3 py-2 text-xs font-medium flex items-start gap-2">
+              <Icon name="error" className="text-[16px] shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
 
@@ -346,14 +352,14 @@ export function ReportPdfModal({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="px-4 py-2 rounded-xl bg-[#F1F5F9] dark:bg-[#141414] text-xs font-semibold"
+              className="btec-press px-4 py-2 rounded-xl bg-[#F1F5F9] dark:bg-[#141414] text-[#0F172A] dark:text-[#FFFFFF] hover:bg-[#E2E8F0] dark:hover:bg-[#262626] text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={busy}
-              className={`px-5 py-2 rounded-xl text-white text-xs font-semibold disabled:opacity-60 ${
+              className={`btec-press px-5 py-2 rounded-xl text-white text-xs font-semibold transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 action === 'remove'
                   ? 'bg-rose-600 hover:bg-rose-700'
                   : 'bg-primary hover:bg-primary-hover'

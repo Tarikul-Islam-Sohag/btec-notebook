@@ -8,8 +8,21 @@ on:
     paths:
       - 'desktop/**'
       - 'src/**'
-      - 'public/download/version.json'
+      - 'public/**'
+      - '!public/download/btec-notebook.apk'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'tailwind.config.*'
+      - 'postcss.config.*'
+      - 'tsconfig*.json'
+      - 'firebase-applet-config.json'
       - '.github/workflows/build-windows.yml'
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -35,12 +48,31 @@ jobs:
       - name: Stage web build into desktop/app-dist
         shell: pwsh
         run: |
-          if (Test-Path desktop/app-dist) { Remove-Item -Recurse -Force desktop/app-dist }
-          Copy-Item -Recurse dist desktop/app-dist
-          # Exclude Android APK from Windows installer to keep EXE smaller
-          if (Test-Path desktop/app-dist/download/btec-notebook.apk) {
-            Remove-Item -Force desktop/app-dist/download/btec-notebook.apk
+          if (-not (Test-Path "dist/index.html")) {
+            throw "Web build failed: dist/index.html is missing"
           }
+          if (-not (Test-Path "dist/assets")) {
+            throw "Web build failed: dist/assets directory is missing"
+          }
+          if (Test-Path "desktop/app-dist") {
+            Remove-Item -Recurse -Force "desktop/app-dist"
+          }
+          New-Item -ItemType Directory -Path "desktop/app-dist" -Force | Out-Null
+          Get-ChildItem -Path "dist" -Force | Copy-Item -Destination "desktop/app-dist" -Recurse -Force
+
+          # Exclude Android APK from Windows installer to keep EXE smaller
+          if (Test-Path "desktop/app-dist/download/btec-notebook.apk") {
+            Remove-Item -Force "desktop/app-dist/download/btec-notebook.apk"
+          }
+
+          if (-not (Test-Path "desktop/app-dist/index.html")) {
+            throw "Staging failed: desktop/app-dist/index.html is missing"
+          }
+          $assetChunks = @(Get-ChildItem -Path "desktop/app-dist/assets" -Recurse -File)
+          if ($assetChunks.Count -eq 0) {
+            throw "Staging failed: no bundle/lazy chunks found under desktop/app-dist/assets"
+          }
+          Write-Host "Staged $($assetChunks.Count) asset chunks into desktop/app-dist/assets"
 
       - name: Install desktop dependencies & build Windows EXE
         working-directory: desktop
@@ -53,13 +85,16 @@ jobs:
       - name: Prepare fixed-name EXE assets for direct download
         shell: pwsh
         run: |
-          $setup = Get-ChildItem desktop/dist-electron/*-Setup.exe | Select-Object -First 1
-          $portable = Get-ChildItem desktop/dist-electron/*-Portable.exe | Select-Object -First 1
+          $setup = Get-ChildItem "desktop/dist-electron/*-Setup.exe" |
+            Where-Object { $_.Name -ne 'BTEC-NOTEBOOK-Setup.exe' } |
+            Select-Object -First 1
+          $portable = Get-ChildItem "desktop/dist-electron/*-Portable.exe" |
+            Where-Object { $_.Name -ne 'BTEC-NOTEBOOK-Portable.exe' } |
+            Select-Object -First 1
           if (-not $setup) { throw "Setup EXE not found in desktop/dist-electron" }
-          Copy-Item $setup.FullName desktop/dist-electron/BTEC-NOTEBOOK-Setup.exe -Force
-          if ($portable) {
-            Copy-Item $portable.FullName desktop/dist-electron/BTEC-NOTEBOOK-Portable.exe -Force
-          }
+          if (-not $portable) { throw "Portable EXE not found in desktop/dist-electron" }
+          Copy-Item $setup.FullName "desktop/dist-electron/BTEC-NOTEBOOK-Setup.exe" -Force
+          Copy-Item $portable.FullName "desktop/dist-electron/BTEC-NOTEBOOK-Portable.exe" -Force
 
       - name: Upload Windows EXE to permanent direct-download release
         uses: softprops/action-gh-release@v2

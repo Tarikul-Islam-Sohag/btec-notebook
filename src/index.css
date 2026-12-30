@@ -278,7 +278,86 @@ input[type='search']::-webkit-search-decoration {
   animation: btecDlCheckDraw 320ms 60ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* ===== Shared lightweight motion system (transform/opacity only, GPU-composited) =====
+   Usage:
+   - .btec-fade-in       : simple opacity fade for page/tab content
+   - .btec-scale-in      : popovers / menus / small dialogs
+   - .btec-sheet-up      : bottom sheets / mobile drawers
+   - .btec-backdrop-in   : modal backdrops
+   - .btec-stagger       : list item fade-up; set style={{ '--i': index }} (capped by JS at ~8)
+   - .btec-press         : tactile press feedback for buttons/cards (active scale)
+   - .btec-skeleton      : loading placeholder shimmer (transform-based, no layout)
+*/
+@keyframes btecFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes btecScaleIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes btecSheetUp {
+  from { opacity: 0.6; transform: translate3d(0, 24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes btecShimmer {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+.btec-fade-in {
+  animation: btecFadeIn 180ms ease-out both;
+}
+.btec-scale-in {
+  transform-origin: var(--btec-origin, center);
+  animation: btecScaleIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.btec-sheet-up {
+  animation: btecSheetUp 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.btec-backdrop-in {
+  animation: btecFadeIn 160ms ease-out both;
+}
+.btec-stagger {
+  animation: btecFadeUp 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 28ms);
+}
+.btec-press {
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btec-press:active {
+  transform: scale(0.97);
+}
+.btec-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(148, 163, 184, 0.16);
+}
+.dark .btec-skeleton {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.btec-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  animation: btecShimmer 1.2s ease-in-out infinite;
+}
+.dark .btec-skeleton::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .btec-fade-in,
+  .btec-scale-in,
+  .btec-sheet-up,
+  .btec-backdrop-in,
+  .btec-stagger,
+  .btec-skeleton::after {
+    animation: none !important;
+  }
+  .btec-press:active {
+    transform: none;
+  }
   .btec-fade-up,
   .btec-modal-pop,
   .btec-dl-arrow-anim,

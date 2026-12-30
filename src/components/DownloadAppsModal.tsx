@@ -17,9 +17,9 @@ interface DownloadAppsModalProps {
 }
 
 const DEFAULT_VERSION: VersionInfo = {
-  versionName: '2.26.0',
-  versionCode: 34,
-  desktopVersion: '2.28.0',
+  versionName: '2.27.0',
+  versionCode: 35,
+  desktopVersion: '2.29.0',
   apkUrl: '/download/btec-notebook.apk',
   desktopUrl: '/download/BTEC-NOTEBOOK-Setup.exe',
 };
@@ -31,9 +31,14 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
     setup: 'idle',
     portable: 'idle',
   });
-  const timersRef = useRef<number[]>([]);
+  const timersRef = useRef<Record<'apk' | 'setup' | 'portable', number[]>>({
+    apk: [],
+    setup: [],
+    portable: [],
+  });
 
   const triggerDownloadAnim = (key: 'apk' | 'setup' | 'portable') => {
+    timersRef.current[key].forEach((id) => window.clearTimeout(id));
     setDlStates((prev) => ({ ...prev, [key]: 'downloading' }));
     const t1 = window.setTimeout(() => {
       setDlStates((prev) => ({ ...prev, [key]: 'done' }));
@@ -41,13 +46,15 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
     const t2 = window.setTimeout(() => {
       setDlStates((prev) => ({ ...prev, [key]: 'idle' }));
     }, 3400);
-    timersRef.current.push(t1, t2);
+    timersRef.current[key] = [t1, t2];
   };
 
   useEffect(() => {
     return () => {
-      timersRef.current.forEach((id) => window.clearTimeout(id));
-      timersRef.current = [];
+      Object.values(timersRef.current).forEach((ids) =>
+        ids.forEach((id) => window.clearTimeout(id))
+      );
+      timersRef.current = { apk: [], setup: [], portable: [] };
     };
   }, []);
 
@@ -78,7 +85,10 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -88,14 +98,14 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/75 backdrop-blur-sm p-4 btec-backdrop-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="download-apps-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-2xl overflow-hidden btec-modal-pop"
+        className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0A0A0A] border border-[#E2E8F0] dark:border-[#262626] shadow-2xl overflow-hidden btec-modal-pop"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -117,7 +127,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close download modal"
-            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors active:scale-95"
+            className="btec-press w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             <Icon name="close" className="text-[18px]" />
           </button>
@@ -126,9 +136,9 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
         {/* Body */}
         <div className="p-5 flex flex-col gap-3.5">
           {/* Android Card */}
-          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#18181B] border border-[#E2E8F0] dark:border-[#27272A]">
+          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#141414] border border-[#E2E8F0] dark:border-[#262626]">
             <div className="flex items-center gap-3.5 min-w-0">
-              <span className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+              <span className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
                 <Icon name="android" className="text-[26px]" />
               </span>
               <div className="min-w-0">
@@ -136,11 +146,11 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
                   <h3 className="font-headline font-bold text-sm sm:text-base text-[#0F172A] dark:text-white">
                     Android App (APK)
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold">
                     v{info.versionName}
                   </span>
                 </div>
-                <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
+                <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] mt-0.5">
                   Android 7.0+ • ~23 MB • Built-in PDF reader & offline cache
                 </p>
               </div>
@@ -149,7 +159,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
               href="/download/btec-notebook.apk"
               download="BTEC-NOTEBOOK.apk"
               onClick={() => triggerDownloadAnim('apk')}
-              className={`group inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-transform duration-150 active:scale-95 ${
+              className={`btec-press group inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
                 dlStates.apk === 'done'
                   ? 'bg-teal-600'
                   : 'bg-emerald-600 hover:bg-emerald-700'
@@ -161,9 +171,9 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
           </div>
 
           {/* Windows Card */}
-          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#18181B] border border-[#E2E8F0] dark:border-[#27272A]">
+          <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#141414] border border-[#E2E8F0] dark:border-[#262626]">
             <div className="flex items-center gap-3.5 min-w-0">
-              <span className="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
+              <span className="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
                 <Icon name="desktop_windows" className="text-[24px]" />
               </span>
               <div className="min-w-0">
@@ -171,11 +181,11 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
                   <h3 className="font-headline font-bold text-sm sm:text-base text-[#0F172A] dark:text-white">
                     Windows App (PC)
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 font-mono text-[10px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 font-mono text-[10px] font-semibold">
                     v{info.desktopVersion || DEFAULT_VERSION.desktopVersion}
                   </span>
                 </div>
-                <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
+                <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] mt-0.5">
                   Windows 10/11 (64-bit) • Installer or{' '}
                   <a
                     href="/download/BTEC-NOTEBOOK-Portable.exe"
@@ -195,7 +205,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
               href="/download/BTEC-NOTEBOOK-Setup.exe"
               download="BTEC-NOTEBOOK-Setup.exe"
               onClick={() => triggerDownloadAnim('setup')}
-              className={`group inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-transform duration-150 active:scale-95 ${
+              className={`btec-press group inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 dlStates.setup === 'done'
                   ? 'bg-teal-600'
                   : 'bg-primary hover:bg-primary-hover'
@@ -206,7 +216,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
             </a>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-[#64748B] dark:text-[#9CA3AF] px-1">
+          <p className="text-[11px] leading-relaxed text-[#64748B] dark:text-[#A3A3A3] px-1">
             Tip: On Android, allow &ldquo;Install unknown apps&rdquo; if prompted. On Windows, click{' '}
             <strong className="text-[#0F172A] dark:text-white">EXE</strong> to download the installer
             directly (if Windows SmartScreen warns for an unsigned app, click{' '}

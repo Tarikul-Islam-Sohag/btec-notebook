@@ -1,10 +1,10 @@
 {
-  "versionCode": 34,
-  "versionName": "2.26.0",
-  "desktopVersion": "2.28.0",
-  "desktopChangelog": "Desktop v2.28.0: Added smooth 60fps DroitLab-style download animation (circular progress ring + SVG checkmark draw) & subtle micro-animations, fixed cross-dept subject filtering, nested anchor/button semantics, cache invalidation, ModalShell Escape, Report contrast, pinned/recent Drive ID dedupe, local syllabus offline reopen, and Electron will-navigate origin check.",
+  "versionCode": 35,
+  "versionName": "2.27.0",
+  "desktopVersion": "2.29.0",
+  "desktopChangelog": "Desktop v2.29.0: 10-agent QA audit & performance overhaul — lazy code-splitting (main JS 1.3MB -> 125KB), zero-lag 60fps UI motion system (tab fades, modal/popover transitions, staggered lists, skeleton shimmers, press feedback), fixed ResourceCard nested button semantics, hardened Electron origin/IPC/deep-link auth security, eliminated dark-mode startup white flash, and fixed PDF viewer pinch-zoom & memory cleanup.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.26.0: Added CDN cache-busting for instant update popups, fixed HomeScreen loading state & View All dark-mode contrast, fixed Blood donor card contrast & dialer/scheme guards, fixed Remove PDF button dark-mode contrast, fixed blank rename report guard, .pdf? URL detection, and max-10 recent cap.",
+  "changelog": "Android v2.27.0: 10-agent QA audit & 60fps motion overhaul — smooth AnimatedContent tab/screen transitions, tactile pressScale & skeleton shimmers, upgraded >=48dp touch targets, fixed PdfRenderer race/OOM on rotation & single-session PDFBox text copy, fixed Blood group exact search, query-param PDF reopen from Recents, double-submit guards across Admin/Report dialogs, and type-safe Firestore parsing.",
   "mandatory": false
 }

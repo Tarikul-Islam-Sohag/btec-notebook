@@ -1,10 +1,11 @@
 package bd.edu.btec.notebook.data
 
-import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
@@ -22,6 +23,41 @@ class BtecRepository {
     val auth: FirebaseAuth = FirebaseAuth.getInstance()
     val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 
+    private fun DocumentSnapshot.safeString(field: String, default: String = ""): String =
+        when (val v = get(field)) {
+            is String -> v
+            is Number, is Boolean -> v.toString()
+            else -> default
+        }
+
+    private fun DocumentSnapshot.safeStringOrNull(field: String): String? =
+        when (val v = get(field)) {
+            is String -> v
+            is Number, is Boolean -> v.toString()
+            else -> null
+        }
+
+    private fun DocumentSnapshot.safeInt(field: String, default: Int): Int =
+        when (val v = get(field)) {
+            is Number -> v.toInt()
+            is String -> v.trim().toIntOrNull() ?: default
+            else -> default
+        }
+
+    private fun DocumentSnapshot.safeIntOrNull(field: String): Int? =
+        when (val v = get(field)) {
+            is Number -> v.toInt()
+            is String -> v.trim().toIntOrNull()
+            else -> null
+        }
+
+    private fun DocumentSnapshot.safeBool(field: String, default: Boolean = false): Boolean =
+        when (val v = get(field)) {
+            is Boolean -> v
+            is String -> v.equals("true", ignoreCase = true)
+            else -> default
+        }
+
     suspend fun loadPublicData(): PublicDataBundle = coroutineScope {
         val deptD = async { db.collection("departments").get().await() }
         val subjD = async { db.collection("subjects").get().await() }
@@ -37,86 +73,86 @@ class BtecRepository {
         val departments = deptD.await().documents.map { d ->
             Department(
                 id = d.id,
-                code = d.getString("code").orEmpty(),
-                name = d.getString("name").orEmpty(),
-                description = d.getString("description").orEmpty(),
-                icon = d.getString("icon") ?: "school",
-                order = (d.getLong("order") ?: 0L).toInt(),
+                code = d.safeString("code"),
+                name = d.safeString("name"),
+                description = d.safeString("description"),
+                icon = d.safeString("icon", "school").ifBlank { "school" },
+                order = d.safeInt("order", 0),
             )
         }.sortedBy { it.order }
 
         val subjects = subjD.await().documents.map { d ->
             Subject(
                 id = d.id,
-                code = d.getString("code").orEmpty(),
-                name = d.getString("name").orEmpty(),
-                department = d.getString("department") ?: "AE",
-                level = (d.getLong("level") ?: 1L).toInt(),
-                term = (d.getLong("term") ?: 1L).toInt(),
-                isPractical = d.getBoolean("isPractical") ?: false,
+                code = d.safeString("code"),
+                name = d.safeString("name"),
+                department = d.safeString("department", "AE").ifBlank { "AE" },
+                level = d.safeInt("level", 1),
+                term = d.safeInt("term", 1),
+                isPractical = d.safeBool("isPractical", false),
             )
         }
 
         val resources = resD.await().documents.map { d ->
             ResourceItem(
                 id = d.id,
-                title = d.getString("title").orEmpty(),
-                description = d.getString("description").orEmpty(),
-                platform = d.getString("platform") ?: "Drive",
-                url = d.getString("url").orEmpty(),
-                category = d.getString("category") ?: "Class Notes",
-                department = d.getString("department") ?: "AE",
-                level = (d.getLong("level") ?: 1L).toInt(),
-                term = (d.getLong("term") ?: 1L).toInt(),
-                subjectCode = d.getString("subjectCode").orEmpty(),
-                status = d.getString("status") ?: "approved",
-                submittedBy = d.getString("submittedBy").orEmpty(),
-                ownerId = d.getString("ownerId").orEmpty(),
-                uploadDate = d.getString("uploadDate").orEmpty(),
+                title = d.safeString("title"),
+                description = d.safeString("description"),
+                platform = d.safeString("platform", "Drive").ifBlank { "Drive" },
+                url = d.safeString("url"),
+                category = d.safeString("category", "Class Notes").ifBlank { "Class Notes" },
+                department = d.safeString("department", "AE").ifBlank { "AE" },
+                level = d.safeInt("level", 1),
+                term = d.safeInt("term", 1),
+                subjectCode = d.safeString("subjectCode"),
+                status = d.safeString("status", "approved").ifBlank { "approved" },
+                submittedBy = d.safeString("submittedBy"),
+                ownerId = d.safeString("ownerId"),
+                uploadDate = d.safeString("uploadDate"),
             )
         }
 
         val labReports = labD.await().documents.map { d ->
             LabReportItem(
                 id = d.id,
-                title = d.getString("title").orEmpty(),
-                description = d.getString("description").orEmpty(),
-                platform = d.getString("platform") ?: "Drive",
-                url = d.getString("url").orEmpty(),
-                department = d.getString("department") ?: "AE",
-                level = (d.getLong("level") ?: 1L).toInt(),
-                term = (d.getLong("term") ?: 1L).toInt(),
-                subjectCode = d.getString("subjectCode").orEmpty(),
-                uploadDate = d.getString("uploadDate").orEmpty(),
-                status = d.getString("status") ?: "approved",
+                title = d.safeString("title"),
+                description = d.safeString("description"),
+                platform = d.safeString("platform", "Drive").ifBlank { "Drive" },
+                url = d.safeString("url"),
+                department = d.safeString("department", "AE").ifBlank { "AE" },
+                level = d.safeInt("level", 1),
+                term = d.safeInt("term", 1),
+                subjectCode = d.safeString("subjectCode"),
+                uploadDate = d.safeString("uploadDate"),
+                status = d.safeString("status", "approved").ifBlank { "approved" },
             )
         }
 
         val syllabus = sylD.await().documents.map { d ->
             SyllabusItem(
                 id = d.id,
-                department = d.getString("department") ?: "AE",
-                level = (d.getLong("level") ?: 1L).toInt(),
-                term = (d.getLong("term") ?: 1L).toInt(),
-                subjectCode = d.getString("subjectCode").orEmpty(),
-                subjectName = d.getString("subjectName").orEmpty(),
-                title = d.getString("title").orEmpty(),
-                platform = d.getString("platform") ?: "Drive",
-                url = d.getString("url").orEmpty(),
-                updatedDate = d.getString("updatedDate").orEmpty(),
+                department = d.safeString("department", "AE").ifBlank { "AE" },
+                level = d.safeInt("level", 1),
+                term = d.safeInt("term", 1),
+                subjectCode = d.safeString("subjectCode"),
+                subjectName = d.safeString("subjectName"),
+                title = d.safeString("title"),
+                platform = d.safeString("platform", "Drive").ifBlank { "Drive" },
+                url = d.safeString("url"),
+                updatedDate = d.safeString("updatedDate"),
             )
         }
 
         val donors = donorD.await().documents.map { d ->
             BloodDonor(
                 id = d.id,
-                name = d.getString("name").orEmpty(),
-                bloodGroup = d.getString("bloodGroup") ?: "O+",
-                contactNumber = d.getString("contactNumber").orEmpty(),
-                location = d.getString("location").orEmpty(),
-                department = d.getString("department") ?: "AE",
-                batch = (d.getLong("batch") ?: 14L).toInt(),
-                available = d.getBoolean("available") ?: false,
+                name = d.safeString("name"),
+                bloodGroup = d.safeString("bloodGroup", "O+").ifBlank { "O+" },
+                contactNumber = d.safeString("contactNumber"),
+                location = d.safeString("location"),
+                department = d.safeString("department", "AE").ifBlank { "AE" },
+                batch = d.safeInt("batch", 14),
+                available = d.safeBool("available", false),
             )
         }.sortedByDescending { it.available }
 
@@ -127,10 +163,12 @@ class BtecRepository {
         try {
             val snap = db.collection("admins").document(user.uid).get().await()
             if (snap.exists()) {
-                val isAdminFlag = snap.getBoolean("isAdmin") == true
-                val roleAdmin = snap.getString("role") == "admin"
+                val isAdminFlag = snap.safeBool("isAdmin", false)
+                val roleAdmin = snap.safeString("role") == "admin"
                 if (isAdminFlag || roleAdmin) return true
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
         }
         return user.isEmailVerified && user.email in listOf("t4rikul@gmail.com", "darktarikul@gmail.com", "assistancegfx@gmail.com")
@@ -150,19 +188,19 @@ class BtecRepository {
                 val list = snap?.documents.orEmpty().map { d ->
                     ResourceItem(
                         id = d.id,
-                        title = d.getString("title").orEmpty(),
-                        description = d.getString("description").orEmpty(),
-                        platform = d.getString("platform") ?: "Drive",
-                        url = d.getString("url").orEmpty(),
-                        category = d.getString("category") ?: "Class Notes",
-                        department = d.getString("department") ?: "AE",
-                        level = (d.getLong("level") ?: 1L).toInt(),
-                        term = (d.getLong("term") ?: 1L).toInt(),
-                        subjectCode = d.getString("subjectCode").orEmpty(),
-                        status = d.getString("status") ?: "pending",
-                        submittedBy = d.getString("submittedBy").orEmpty(),
-                        ownerId = d.getString("ownerId").orEmpty(),
-                        uploadDate = d.getString("uploadDate").orEmpty(),
+                        title = d.safeString("title"),
+                        description = d.safeString("description"),
+                        platform = d.safeString("platform", "Drive").ifBlank { "Drive" },
+                        url = d.safeString("url"),
+                        category = d.safeString("category", "Class Notes").ifBlank { "Class Notes" },
+                        department = d.safeString("department", "AE").ifBlank { "AE" },
+                        level = d.safeInt("level", 1),
+                        term = d.safeInt("term", 1),
+                        subjectCode = d.safeString("subjectCode"),
+                        status = d.safeString("status", "pending").ifBlank { "pending" },
+                        submittedBy = d.safeString("submittedBy"),
+                        ownerId = d.safeString("ownerId"),
+                        uploadDate = d.safeString("uploadDate"),
                     )
                 }
                 onData(list)
@@ -183,16 +221,16 @@ class BtecRepository {
                 val list = snap?.documents.orEmpty().map { d ->
                     LabReportItem(
                         id = d.id,
-                        title = d.getString("title").orEmpty(),
-                        description = d.getString("description").orEmpty(),
-                        platform = d.getString("platform") ?: "Drive",
-                        url = d.getString("url").orEmpty(),
-                        department = d.getString("department") ?: "AE",
-                        level = (d.getLong("level") ?: 1L).toInt(),
-                        term = (d.getLong("term") ?: 1L).toInt(),
-                        subjectCode = d.getString("subjectCode").orEmpty(),
-                        uploadDate = d.getString("uploadDate").orEmpty(),
-                        status = d.getString("status") ?: "pending",
+                        title = d.safeString("title"),
+                        description = d.safeString("description"),
+                        platform = d.safeString("platform", "Drive").ifBlank { "Drive" },
+                        url = d.safeString("url"),
+                        department = d.safeString("department", "AE").ifBlank { "AE" },
+                        level = d.safeInt("level", 1),
+                        term = d.safeInt("term", 1),
+                        subjectCode = d.safeString("subjectCode"),
+                        uploadDate = d.safeString("uploadDate"),
+                        status = d.safeString("status", "pending").ifBlank { "pending" },
                     )
                 }
                 onData(list)
@@ -208,16 +246,19 @@ class BtecRepository {
         description: String,
     ) {
         val displayName = user.displayName?.takeIf { it.isNotBlank() }?.take(120) ?: "BTEC Student"
+        val cleanUrl = url.trim().take(1000)
+        val safeDept = if (subject.department in DEPT_ORDER) subject.department else "AE"
+        val safeCat = if (category in RESOURCE_CATEGORIES) category else "Class Notes"
         val docData = hashMapOf<String, Any>(
             "title" to title.trim().take(200),
             "description" to description.trim().take(600),
-            "platform" to detectPlatform(url),
-            "url" to url.trim(),
-            "category" to category,
-            "department" to subject.department,
-            "level" to subject.level,
-            "term" to subject.term,
-            "subjectCode" to subject.code,
+            "platform" to detectPlatform(cleanUrl),
+            "url" to cleanUrl,
+            "category" to safeCat,
+            "department" to safeDept,
+            "level" to subject.level.coerceIn(1, 4),
+            "term" to if (subject.term == 2) 2 else 1,
+            "subjectCode" to subject.code.trim().take(20),
             "status" to "pending",
             "submittedBy" to displayName,
             "ownerId" to user.uid,
@@ -289,12 +330,12 @@ class BtecRepository {
                     @Suppress("UNCHECKED_CAST")
                     TrashItem(
                         id = d.id,
-                        originalCollection = d.getString("originalCollection").orEmpty(),
-                        originalId = d.getString("originalId").orEmpty(),
-                        title = d.getString("title").orEmpty(),
-                        deletedAt = d.getString("deletedAt").orEmpty(),
-                        expiresAt = d.getString("expiresAt").orEmpty(),
-                        deletedBy = d.getString("deletedBy").orEmpty(),
+                        originalCollection = d.safeString("originalCollection"),
+                        originalId = d.safeString("originalId"),
+                        title = d.safeString("title"),
+                        deletedAt = d.safeString("deletedAt"),
+                        expiresAt = d.safeString("expiresAt"),
+                        deletedBy = d.safeString("deletedBy"),
                         data = (d.get("data") as? Map<String, Any?>).orEmpty(),
                     )
                 }.sortedByDescending { it.deletedAt }
@@ -350,6 +391,7 @@ class BtecRepository {
             ?: "BTEC Student").take(120)
         val safeDept = if (currentDepartment in DEPT_ORDER) currentDepartment else "AE"
         val safeCat = if (currentCategory in RESOURCE_CATEGORIES) currentCategory else "Class Notes"
+        val safeAction = if (action in listOf("remove", "move", "rename")) action else "move"
         val docData = hashMapOf<String, Any>(
             "resourceId" to resourceId.take(128),
             "resourceTitle" to resourceTitle.trim().take(200).ifBlank { "PDF Document" },
@@ -359,17 +401,17 @@ class BtecRepository {
             "currentTerm" to if (currentTerm == 2) 2 else 1,
             "currentSubjectCode" to currentSubjectCode.trim().take(20).ifBlank { "UNKNOWN" },
             "currentCategory" to safeCat,
-            "action" to action,
+            "action" to safeAction,
             "status" to "pending",
             "reportedBy" to reporter,
             "createdAt" to nowIsoUtc(),
         )
         val cleanReason = reason.trim().take(500)
         if (cleanReason.isNotEmpty()) docData["reason"] = cleanReason
-        if (action == "rename" && !suggestedTitle.isNullOrBlank()) {
+        if (safeAction == "rename" && !suggestedTitle.isNullOrBlank()) {
             docData["suggestedTitle"] = suggestedTitle.trim().take(200)
         }
-        if (action == "move") {
+        if (safeAction == "move") {
             if (!suggestedDepartment.isNullOrBlank() && suggestedDepartment in DEPT_ORDER) {
                 docData["suggestedDepartment"] = suggestedDepartment
             }
@@ -399,25 +441,25 @@ class BtecRepository {
                 val list = snap?.documents.orEmpty().map { d ->
                     PdfReportItem(
                         id = d.id,
-                        resourceId = d.getString("resourceId").orEmpty(),
-                        resourceTitle = d.getString("resourceTitle").orEmpty(),
-                        resourceUrl = d.getString("resourceUrl").orEmpty(),
-                        currentDepartment = d.getString("currentDepartment") ?: "AE",
-                        currentLevel = (d.getLong("currentLevel") ?: 1L).toInt(),
-                        currentTerm = (d.getLong("currentTerm") ?: 1L).toInt(),
-                        currentSubjectCode = d.getString("currentSubjectCode").orEmpty(),
-                        currentCategory = d.getString("currentCategory") ?: "Class Notes",
-                        action = d.getString("action") ?: "move",
-                        reason = d.getString("reason").orEmpty(),
-                        suggestedTitle = d.getString("suggestedTitle").orEmpty(),
-                        suggestedDepartment = d.getString("suggestedDepartment"),
-                        suggestedLevel = d.getLong("suggestedLevel")?.toInt(),
-                        suggestedTerm = d.getLong("suggestedTerm")?.toInt(),
-                        suggestedSubjectCode = d.getString("suggestedSubjectCode"),
-                        suggestedCategory = d.getString("suggestedCategory"),
-                        status = d.getString("status") ?: "pending",
-                        reportedBy = d.getString("reportedBy").orEmpty(),
-                        createdAt = d.getString("createdAt").orEmpty(),
+                        resourceId = d.safeString("resourceId"),
+                        resourceTitle = d.safeString("resourceTitle"),
+                        resourceUrl = d.safeString("resourceUrl"),
+                        currentDepartment = d.safeString("currentDepartment", "AE").ifBlank { "AE" },
+                        currentLevel = d.safeInt("currentLevel", 1),
+                        currentTerm = d.safeInt("currentTerm", 1),
+                        currentSubjectCode = d.safeString("currentSubjectCode"),
+                        currentCategory = d.safeString("currentCategory", "Class Notes").ifBlank { "Class Notes" },
+                        action = d.safeString("action", "move").ifBlank { "move" },
+                        reason = d.safeString("reason"),
+                        suggestedTitle = d.safeString("suggestedTitle"),
+                        suggestedDepartment = d.safeStringOrNull("suggestedDepartment"),
+                        suggestedLevel = d.safeIntOrNull("suggestedLevel"),
+                        suggestedTerm = d.safeIntOrNull("suggestedTerm"),
+                        suggestedSubjectCode = d.safeStringOrNull("suggestedSubjectCode"),
+                        suggestedCategory = d.safeStringOrNull("suggestedCategory"),
+                        status = d.safeString("status", "pending").ifBlank { "pending" },
+                        reportedBy = d.safeString("reportedBy"),
+                        createdAt = d.safeString("createdAt"),
                     )
                 }.sortedByDescending { it.createdAt }
                 onData(list)
@@ -469,16 +511,19 @@ class BtecRepository {
         description: String,
     ) {
         val displayName = user.displayName?.takeIf { it.isNotBlank() }?.take(120) ?: "BTEC Student"
+        val cleanUrl = url.trim().take(1000)
+        val safeDept = if (subject.department in DEPT_ORDER) subject.department else "AE"
+        val safeCat = if (category in RESOURCE_CATEGORIES) category else "Class Notes"
         val docData = hashMapOf<String, Any>(
             "title" to title.trim().take(200),
             "description" to description.trim().take(600),
-            "platform" to detectPlatform(url),
-            "url" to url.trim().take(1000),
-            "category" to category,
-            "department" to subject.department,
-            "level" to subject.level,
-            "term" to subject.term,
-            "subjectCode" to subject.code,
+            "platform" to detectPlatform(cleanUrl),
+            "url" to cleanUrl,
+            "category" to safeCat,
+            "department" to safeDept,
+            "level" to subject.level.coerceIn(1, 4),
+            "term" to if (subject.term == 2) 2 else 1,
+            "subjectCode" to subject.code.trim().take(20),
             "status" to "pending",
             "submittedBy" to displayName,
             "ownerId" to user.uid,
@@ -500,17 +545,21 @@ class BtecRepository {
         subjectCode: String,
         status: String,
     ) {
+        val cleanUrl = url.trim().take(1000)
+        val safeDept = if (department in DEPT_ORDER) department else "AE"
+        val safeCat = if (category in RESOURCE_CATEGORIES) category else "Class Notes"
+        val safeStatus = if (status == "pending") "pending" else "approved"
         val updates = hashMapOf<String, Any>(
             "title" to title.trim().take(200),
             "description" to description.trim().take(600),
-            "platform" to detectPlatform(url),
-            "url" to url.trim().take(1000),
-            "category" to category,
-            "department" to department,
-            "level" to level,
-            "term" to term,
+            "platform" to detectPlatform(cleanUrl),
+            "url" to cleanUrl,
+            "category" to safeCat,
+            "department" to safeDept,
+            "level" to level.coerceIn(1, 4),
+            "term" to if (term == 2) 2 else 1,
             "subjectCode" to subjectCode.trim().take(20),
-            "status" to status,
+            "status" to safeStatus,
         )
         db.collection("resources").document(id).update(updates).await()
     }
@@ -524,15 +573,17 @@ class BtecRepository {
         title: String,
         url: String,
     ) {
+        val cleanUrl = url.trim().take(1000)
+        val safeDept = if (department in DEPT_ORDER) department else "AE"
         val docData = hashMapOf<String, Any>(
-            "department" to department,
-            "level" to level,
-            "term" to term,
+            "department" to safeDept,
+            "level" to level.coerceIn(1, 4),
+            "term" to if (term == 2) 2 else 1,
             "subjectCode" to subjectCode.trim().take(20),
             "subjectName" to subjectName.trim().take(200),
             "title" to title.trim().take(200),
-            "platform" to detectPlatform(url),
-            "url" to url.trim().take(1000),
+            "platform" to detectPlatform(cleanUrl),
+            "url" to cleanUrl,
             "updatedDate" to nowIsoUtc(),
         )
         db.collection("syllabus").add(docData).await()
@@ -548,15 +599,17 @@ class BtecRepository {
         title: String,
         url: String,
     ) {
+        val cleanUrl = url.trim().take(1000)
+        val safeDept = if (department in DEPT_ORDER) department else "AE"
         val updates = hashMapOf<String, Any>(
-            "department" to department,
-            "level" to level,
-            "term" to term,
+            "department" to safeDept,
+            "level" to level.coerceIn(1, 4),
+            "term" to if (term == 2) 2 else 1,
             "subjectCode" to subjectCode.trim().take(20),
             "subjectName" to subjectName.trim().take(200),
             "title" to title.trim().take(200),
-            "platform" to detectPlatform(url),
-            "url" to url.trim().take(1000),
+            "platform" to detectPlatform(cleanUrl),
+            "url" to cleanUrl,
             "updatedDate" to nowIsoUtc(),
         )
         db.collection("syllabus").document(id).update(updates).await()
@@ -574,12 +627,13 @@ class BtecRepository {
         term: Int,
         isPractical: Boolean,
     ) {
+        val safeDept = if (department in DEPT_ORDER) department else "AE"
         val docData = hashMapOf<String, Any>(
             "code" to code.trim().take(20),
             "name" to name.trim().take(200),
-            "department" to department,
-            "level" to level,
-            "term" to term,
+            "department" to safeDept,
+            "level" to level.coerceIn(1, 4),
+            "term" to if (term == 2) 2 else 1,
             "isPractical" to isPractical,
         )
         db.collection("subjects").add(docData).await()
@@ -594,12 +648,13 @@ class BtecRepository {
         term: Int,
         isPractical: Boolean,
     ) {
+        val safeDept = if (department in DEPT_ORDER) department else "AE"
         val updates = hashMapOf<String, Any>(
             "code" to code.trim().take(20),
             "name" to name.trim().take(200),
-            "department" to department,
-            "level" to level,
-            "term" to term,
+            "department" to safeDept,
+            "level" to level.coerceIn(1, 4),
+            "term" to if (term == 2) 2 else 1,
             "isPractical" to isPractical,
         )
         db.collection("subjects").document(id).update(updates).await()
@@ -618,12 +673,14 @@ class BtecRepository {
         batch: Int,
         available: Boolean,
     ) {
+        val safeDept = if (department in DEPT_ORDER) department else "AE"
+        val safeBg = if (bloodGroup in BLOOD_GROUPS) bloodGroup else "O+"
         val docData = hashMapOf<String, Any>(
             "name" to name.trim().take(120),
-            "bloodGroup" to bloodGroup,
+            "bloodGroup" to safeBg,
             "contactNumber" to contactNumber.trim().take(30),
             "location" to location.trim().take(120),
-            "department" to department,
+            "department" to safeDept,
             "batch" to batch.coerceIn(12, 17),
             "available" to available,
         )
@@ -640,12 +697,14 @@ class BtecRepository {
         batch: Int,
         available: Boolean,
     ) {
+        val safeDept = if (department in DEPT_ORDER) department else "AE"
+        val safeBg = if (bloodGroup in BLOOD_GROUPS) bloodGroup else "O+"
         val updates = hashMapOf<String, Any>(
             "name" to name.trim().take(120),
-            "bloodGroup" to bloodGroup,
+            "bloodGroup" to safeBg,
             "contactNumber" to contactNumber.trim().take(30),
             "location" to location.trim().take(120),
-            "department" to department,
+            "department" to safeDept,
             "batch" to batch.coerceIn(12, 17),
             "available" to available,
         )

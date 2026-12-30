@@ -15,10 +15,10 @@ export function AuthNoticeBanner({
   return (
     <div
       role="alert"
-      className="max-w-6xl mx-auto px-4 md:px-6 pt-3"
+      className="max-w-6xl mx-auto px-4 md:px-6 pt-3 btec-fade-up"
     >
-      <div className="rounded-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5 text-sm text-amber-900 dark:text-amber-200">
+      <div className="rounded-card bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-700/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5 text-sm text-amber-900 dark:text-amber-100">
           <Icon name="info" className="text-[18px] text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <span>{message}</span>
         </div>
@@ -28,7 +28,7 @@ export function AuthNoticeBanner({
               href={getStandaloneUrl()}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors"
+              className="btec-press inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span>Open in Browser to Sign In</span>
               <Icon name="open_in_new" className="text-[14px]" />
@@ -38,7 +38,7 @@ export function AuthNoticeBanner({
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss notice"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+            className="btec-press w-8 h-8 rounded-full flex items-center justify-center text-amber-700 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
           >
             <Icon name="close" className="text-[16px]" />
           </button>

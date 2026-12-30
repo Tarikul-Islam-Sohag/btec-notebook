@@ -35,7 +35,8 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => onNavigate('home')}
-          className="flex items-center gap-2.5 px-2 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label="BTEC NOTEBOOK Home"
+          className="btec-press flex items-center gap-2.5 px-2 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white flex items-center justify-center shrink-0 shadow-sm">
             <Icon name="menu_book" className="text-[20px]" filled />
@@ -44,7 +45,7 @@ export function Sidebar({
             <span className="font-headline font-extrabold text-[15px] text-[#0F172A] dark:text-[#FFFFFF] tracking-tight leading-tight">
               BTEC NOTEBOOK
             </span>
-            <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#9CA3AF]">
+            <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#A3A3A3]">
               BUTEX Affiliated
             </span>
           </span>
@@ -54,7 +55,8 @@ export function Sidebar({
         <button
           type="button"
           onClick={onQuickAdd}
-          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-card bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] hover:border-brand-purple dark:hover:border-[#60A5FA] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label="Add academic resource file"
+          className="btec-press w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-card bg-white dark:bg-[#0A0A0A] border border-[#E2E8F0] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] hover:border-brand-purple dark:hover:border-[#60A5FA] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span className="flex items-center gap-2">
             <Icon name="add_circle" className="text-[19px] text-brand-purple dark:text-[#60A5FA]" />
@@ -78,10 +80,10 @@ export function Sidebar({
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-label text-sm font-semibold transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                className={`btec-press flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-label text-sm font-semibold transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   active
                     ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm'
-                    : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-card-lavender/70 dark:hover:bg-[#0F172A]'
+                    : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-card-lavender/70 dark:hover:bg-[#141414] dark:hover:text-white'
                 }`}
               >
                 <Icon name={item.icon} className="text-[20px]" filled={active} />
@@ -95,10 +97,10 @@ export function Sidebar({
               type="button"
               onClick={() => onNavigate('admin')}
               aria-current={activeTab === 'admin' ? 'page' : undefined}
-              className={`flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl font-label text-sm font-semibold transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`btec-press flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl font-label text-sm font-semibold transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 activeTab === 'admin'
-                  ? 'bg-primary-container text-primary-on-container dark:bg-primary dark:text-[#EEEFFF]'
-                  : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-[#E2E8F0] dark:hover:bg-[#273549]'
+                  ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm'
+                  : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-[#E2E8F0] dark:hover:bg-[#141414] dark:hover:text-white'
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -121,7 +123,8 @@ export function Sidebar({
           <button
             type="button"
             onClick={onOpenDownloads}
-            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-card-lavender/70 dark:bg-[#18181B] border border-brand-purple/20 dark:border-[#27272A] hover:border-brand-purple/50 transition-colors text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label="Download Android and Windows apps"
+            className="btec-press w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-card-lavender/70 dark:bg-[#0A0A0A] border border-brand-purple/20 dark:border-[#262626] hover:border-brand-purple/50 dark:hover:border-[#60A5FA]/60 transition-colors text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span className="flex items-center gap-2.5 min-w-0">
               <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white flex items-center justify-center shrink-0">
@@ -131,16 +134,16 @@ export function Sidebar({
                 <span className="font-label text-xs font-bold text-[#0F172A] dark:text-white leading-tight">
                   Download Apps
                 </span>
-                <span className="font-mono text-[10px] text-[#64748B] dark:text-[#9CA3AF] truncate">
+                <span className="font-mono text-[10px] text-[#64748B] dark:text-[#A3A3A3] truncate">
                   Android & Windows
                 </span>
               </span>
             </span>
-            <Icon name="chevron_right" className="text-[18px] text-[#64748B] dark:text-[#9CA3AF] shrink-0" />
+            <Icon name="chevron_right" className="text-[18px] text-[#64748B] dark:text-[#A3A3A3] shrink-0" />
           </button>
         )}
 
-        <div className="px-3 text-xs text-[#475569] dark:text-[#94A3B8]">
+        <div className="px-3 text-xs text-[#475569] dark:text-[#A3A3A3]">
           Barishal Textile Engineering College
         </div>
       </div>

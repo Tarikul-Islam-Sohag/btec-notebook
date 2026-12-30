@@ -1,5 +1,13 @@
 package bd.edu.btec.notebook.ui
 
+import android.content.ActivityNotFoundException
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -12,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -21,14 +28,98 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bd.edu.btec.notebook.data.*
 import bd.edu.btec.notebook.ui.theme.BtecColors
+
+/** Strips hyphens & spaces so "wpe 2103" or "wpe2103" matches "WPE-2103". */
+private fun normalizeSearchToken(raw: String): String =
+    buildString(raw.length) {
+        for (ch in raw) {
+            if (ch != '-' && ch != ' ' && ch != '_') append(ch.lowercaseChar())
+        }
+    }
+
+/** Guards external URL / dialer callbacks against ActivityNotFoundException or malformed input. */
+private inline fun safeInvokeAction(action: () -> Unit) {
+    try {
+        action()
+    } catch (_: ActivityNotFoundException) {
+    } catch (_: Exception) {
+    }
+}
+
+/**
+ * Lightweight GPU-only alpha pulse skeleton shown ONLY while loading == true.
+ * Uses graphicsLayer alpha so it never triggers layout or allocation per frame.
+ */
+@Composable
+private fun BtecLoadingSkeletonList(count: Int = 4, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "btecSkeleton")
+    val pulseAlpha by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = BtecMotion.Emphasized),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "skeletonAlpha",
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = pulseAlpha },
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        repeat(count) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.72f)
+                                .height(13.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.45f)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** Clean equal-width segmented row — zero horizontal scrolling needed! */
 @Composable
@@ -50,15 +141,31 @@ private fun <T> SegmentedSelector(
         ) {
             options.forEach { (value, label) ->
                 val active = value == selected
+                val interaction = rememberBtecInteraction()
+                val segBg by animateColorAsState(
+                    targetValue = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = BtecMotion.fast(),
+                    label = "segBg",
+                )
+                val segFg by animateColorAsState(
+                    targetValue = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = BtecMotion.fast(),
+                    label = "segFg",
+                )
                 Surface(
                     onClick = { onSelect(value) },
                     shape = RoundedCornerShape(9.dp),
-                    color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
+                    color = segBg,
+                    contentColor = segFg,
+                    interactionSource = interaction,
+                    modifier = Modifier
+                        .weight(1f)
+                        .pressScale(interaction, pressedScale = 0.96f),
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 38.dp)
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -66,6 +173,7 @@ private fun <T> SegmentedSelector(
                             fontSize = 12.5.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -75,21 +183,41 @@ private fun <T> SegmentedSelector(
 }
 
 @Composable
-fun EmptyStateCard(icon: ImageVector, title: String, subtitle: String) {
+fun EmptyStateCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(subtitle, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(30.dp),
+            )
+            Text(
+                title,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                subtitle,
+                fontSize = 12.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
@@ -114,19 +242,27 @@ fun HomeScreen(
     onQuickAdd: () -> Unit,
 ) {
     val q = searchQuery.trim().lowercase()
+    val qNorm = remember(q) { normalizeSearchToken(q) }
     val resByCode = remember(resources) { resources.groupBy { it.subjectCode } }
+    val uniqueRecent = remember(recentlyViewed) {
+        recentlyViewed.filter { it.url.isNotBlank() }.distinctBy { it.url }
+    }
 
-    val matchedResources = remember(resources, q) {
+    val matchedResources = remember(resources, q, qNorm) {
         if (q.isEmpty()) emptyList()
         else resources.filter { r ->
-            "${r.title} ${r.subjectCode} ${r.department} ${r.category} ${r.description}".lowercase().contains(q)
+            "${r.title} ${r.subjectCode} ${r.department} ${r.category} ${r.description}".lowercase().contains(q) ||
+                (qNorm.length >= 2 && normalizeSearchToken(r.subjectCode).contains(qNorm))
         }
     }
 
-    val matchedSubjects = remember(subjects, q) {
+    val matchedSubjects = remember(subjects, q, qNorm) {
         if (q.isEmpty()) emptyList()
         else subjects.filter {
-            it.code.lowercase().contains(q) || it.name.lowercase().contains(q) || it.department.lowercase().contains(q)
+            it.code.lowercase().contains(q) ||
+                it.name.lowercase().contains(q) ||
+                it.department.lowercase().contains(q) ||
+                (qNorm.length >= 2 && normalizeSearchToken(it.code).contains(qNorm))
         }.take(6)
     }
 
@@ -138,8 +274,8 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (q.isEmpty()) {
-            // 1. Quick Access 2x3 Pastel Grid — Exact Screenshot Match
-            item {
+            // 1. Quick Access 2x3 Pastel Grid
+            item(key = "home_quick_access") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Quick Access", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Row(
@@ -153,7 +289,7 @@ fun HomeScreen(
                             icon = Icons.Outlined.Description,
                             bg = if (darkMode) Color(0xFF0B162B) else BtecColors.CardLavender,
                             iconBg = BtecColors.IconPurple,
-                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else BtecColors.BorderPastelBlue,
                             onClick = { onNavigateTab(AppTab.NOTES) },
                         )
                         StitchQuickCard(
@@ -163,7 +299,7 @@ fun HomeScreen(
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             bg = if (darkMode) Color(0xFF0D1626) else BtecColors.CardSky,
                             iconBg = BtecColors.IconBlue,
-                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else BtecColors.BorderPastelBlue,
                             onClick = { onNavigateTab(AppTab.SYLLABUS) },
                         )
                     }
@@ -178,7 +314,7 @@ fun HomeScreen(
                             icon = Icons.Outlined.BookmarkBorder,
                             bg = if (darkMode) Color(0xFF1C1709) else BtecColors.CardCream,
                             iconBg = BtecColors.IconAmber,
-                            border = if (darkMode) Color(0xFF4A3410) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF4A3410) else BtecColors.BorderPastelYellow,
                             onClick = { onNavigateTab(AppTab.SAVED) },
                         )
                         StitchQuickCard(
@@ -188,7 +324,7 @@ fun HomeScreen(
                             icon = Icons.Outlined.Quiz,
                             bg = if (darkMode) Color(0xFF0B1E14) else Color(0xFFE7F8EE),
                             iconBg = Color(0xFF15803D),
-                            border = if (darkMode) Color(0xFF1B4A31) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF1B4A31) else Color(0xFFBBF7D0),
                             onClick = { onNavigateTab(AppTab.QUESTIONBANK) },
                         )
                     }
@@ -203,7 +339,7 @@ fun HomeScreen(
                             icon = Icons.Outlined.UploadFile,
                             bg = if (darkMode) Color(0xFF0B162B) else Color(0xFFEFF6FF),
                             iconBg = Color(0xFF2563EB),
-                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else BtecColors.BorderPastelBlue,
                             onClick = onQuickAdd,
                         )
                         StitchQuickCard(
@@ -213,15 +349,15 @@ fun HomeScreen(
                             icon = Icons.Outlined.Bloodtype,
                             bg = if (darkMode) Color(0xFF1F0F14) else BtecColors.CardRose,
                             iconBg = BtecColors.IconCoral,
-                            border = if (darkMode) Color(0xFF4C1D2A) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF4C1D2A) else BtecColors.BorderPastelCoral,
                             onClick = { onNavigateTab(AppTab.BLOOD) },
                         )
                     }
                 }
             }
 
-            // 3. Recently Viewed Files — Clean Horizontal Row Cards matching screenshot
-            item {
+            // 2. Recently Viewed Files
+            item(key = "home_recent_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -229,39 +365,73 @@ fun HomeScreen(
                 ) {
                     Text("Recently Viewed", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (recentlyViewed.isNotEmpty()) {
-                            TextButton(onClick = onClearRecent, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        AnimatedVisibility(
+                            visible = uniqueRecent.isNotEmpty(),
+                            enter = BtecMotion.popEnter,
+                            exit = BtecMotion.popExit,
+                        ) {
+                            val clearInteraction = rememberBtecInteraction()
+                            TextButton(
+                                onClick = onClearRecent,
+                                interactionSource = clearInteraction,
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier.pressScale(clearInteraction, pressedScale = 0.95f),
+                            ) {
                                 Text("Clear", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        TextButton(onClick = { onNavigateTab(AppTab.NOTES) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        val viewAllInteraction = rememberBtecInteraction()
+                        TextButton(
+                            onClick = { onNavigateTab(AppTab.NOTES) },
+                            interactionSource = viewAllInteraction,
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                            modifier = Modifier.pressScale(viewAllInteraction, pressedScale = 0.95f),
+                        ) {
                             Text("View All", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
             }
 
-            if (recentlyViewed.isEmpty()) {
-                item {
-                    EmptyStateCard(
-                        icon = Icons.Outlined.History,
-                        title = "No recently viewed files yet",
-                        subtitle = "Open any note or syllabus PDF and it will show up here for quick access.",
-                    )
+            if (uniqueRecent.isEmpty()) {
+                item(key = "home_recent_empty") {
+                    if (loading && subjects.isEmpty()) {
+                        BtecLoadingSkeletonList(count = 2)
+                    } else {
+                        EmptyStateCard(
+                            icon = Icons.Outlined.History,
+                            title = "No recently viewed files yet",
+                            subtitle = "Open any note or syllabus PDF and it will show up here for quick access.",
+                        )
+                    }
                 }
             } else {
-                itemsIndexed(recentlyViewed) { _, item ->
+                itemsIndexed(
+                    items = uniqueRecent,
+                    key = { idx, item -> "recent_${item.url.ifBlank { idx.toString() }}" },
+                ) { _, item ->
+                    val cardInteraction = rememberBtecInteraction()
+                    val reportInteraction = rememberBtecInteraction()
                     Surface(
-                        onClick = { onOpenRecent(item) },
+                        onClick = {
+                            if (item.url.isNotBlank()) {
+                                safeInvokeAction { onOpenRecent(item) }
+                            }
+                        },
                         shape = RoundedCornerShape(16.dp),
                         color = if (darkMode) Color(0xFF111111) else Color.White,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth(),
+                        interactionSource = cardInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pressScale(cardInteraction),
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -315,18 +485,20 @@ fun HomeScreen(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (darkMode) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                                    maxLines = 1,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
                             IconButton(
                                 onClick = { onReportRecent(item) },
-                                modifier = Modifier.size(30.dp),
+                                interactionSource = reportInteraction,
+                                modifier = Modifier.pressScale(reportInteraction, pressedScale = 0.9f),
                             ) {
                                 Icon(
                                     Icons.Outlined.Flag,
                                     contentDescription = "Report PDF",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(17.dp),
                                 )
                             }
                         }
@@ -336,8 +508,13 @@ fun HomeScreen(
         } else {
             // Search Results Mode
             if (matchedSubjects.isNotEmpty()) {
-                item { Text("Subjects", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
-                itemsIndexed(matchedSubjects) { _, subj ->
+                item(key = "home_search_subjects_header") {
+                    Text("Subjects", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+                itemsIndexed(
+                    items = matchedSubjects,
+                    key = { idx, subj -> "home_subj_${subj.id.ifBlank { "${subj.department}_${subj.code}_$idx" }}" },
+                ) { _, subj ->
                     SubjectListRow(
                         subject = subj,
                         fileCount = resByCode[subj.code]?.size ?: 0,
@@ -347,18 +524,16 @@ fun HomeScreen(
                 }
             }
 
-            item {
+            item(key = "home_search_files_header") {
                 Text("Files (${matchedResources.size})", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
 
             if (loading && matchedResources.isEmpty()) {
-                item {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
+                item(key = "home_search_loading") {
+                    BtecLoadingSkeletonList(count = 4)
                 }
             } else if (matchedResources.isEmpty()) {
-                item {
+                item(key = "home_search_empty") {
                     EmptyStateCard(
                         icon = Icons.Outlined.SearchOff,
                         title = "No matching notes",
@@ -366,7 +541,10 @@ fun HomeScreen(
                     )
                 }
             } else {
-                itemsIndexed(matchedResources) { idx, item ->
+                itemsIndexed(
+                    items = matchedResources,
+                    key = { idx, item -> "home_res_${item.id.ifBlank { idx.toString() }}" },
+                ) { idx, item ->
                     val (bg, fg, border) = BtecColors.notePastel(idx, darkMode)
                     PastelResourceCard(
                         title = item.title,
@@ -379,49 +557,18 @@ fun HomeScreen(
                         bgColor = bg,
                         fgColor = fg,
                         borderColor = border,
-                        onClick = { onOpenUrl(item.url) },
+                        onClick = {
+                            val cleanUrl = item.url.trim()
+                            if (cleanUrl.isNotBlank()) safeInvokeAction { onOpenUrl(cleanUrl) }
+                        },
                         onReport = { onReportResource(item) },
                     )
                 }
             }
         }
 
-        item { DashedAddFileCard(onClick = onQuickAdd) }
-        item { Spacer(Modifier.height(10.dp)) }
-    }
-}
-
-@Composable
-private fun UtilityChipTile(
-    label: String,
-    icon: ImageVector,
-    tint: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-            }
-            Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
+        item(key = "home_add_card") { DashedAddFileCard(onClick = onQuickAdd) }
+        item(key = "home_bottom_spacer") { Spacer(Modifier.height(10.dp)) }
     }
 }
 
@@ -435,13 +582,17 @@ private fun SubjectListRow(
     val (bg, fg) = BtecColors.deptPastel(subject.department, darkMode)
     val border = BtecColors.deptBorder(subject.department, darkMode)
     val hasFiles = fileCount > 0
+    val interaction = rememberBtecInteraction()
 
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         color = if (hasFiles) bg else MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, if (hasFiles) border else MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interaction,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
@@ -453,11 +604,13 @@ private fun SubjectListRow(
                 color = if (hasFiles) fg.copy(alpha = 0.15f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
             ) {
                 Text(
-                    subject.code,
+                    subject.code.ifBlank { subject.department },
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (hasFiles) fg else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                 )
             }
@@ -477,6 +630,8 @@ private fun SubjectListRow(
                     fontSize = 11.sp,
                     color = if (hasFiles) fg else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = if (hasFiles) FontWeight.Medium else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -506,13 +661,17 @@ fun NotesScreen(
     onOpenSubject: (Subject) -> Unit,
 ) {
     val q = searchQuery.trim().lowercase()
+    val qNorm = remember(q) { normalizeSearchToken(q) }
     val resByCode = remember(resources) { resources.groupBy { it.subjectCode } }
 
     // Sort subjects WITH files first so students immediately find active notes!
-    val visibleSubjects = remember(subjects, selectedDept, selectedLevel, selectedTerm, q, resByCode) {
+    val visibleSubjects = remember(subjects, selectedDept, selectedLevel, selectedTerm, q, qNorm, resByCode) {
         val list = if (q.isNotEmpty()) {
             subjects.filter {
-                it.code.lowercase().contains(q) || it.name.lowercase().contains(q) || it.department.lowercase().contains(q)
+                it.code.lowercase().contains(q) ||
+                    it.name.lowercase().contains(q) ||
+                    it.department.lowercase().contains(q) ||
+                    (qNorm.length >= 2 && normalizeSearchToken(it.code).contains(qNorm))
             }
         } else {
             subjects.filter {
@@ -533,7 +692,7 @@ fun NotesScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Zero-scroll Segmented Filters!
-        item {
+        item(key = "notes_filters") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SegmentedSelector(
                     options = DEPT_ORDER.map { it to it },
@@ -560,12 +719,12 @@ fun NotesScreen(
             }
         }
 
-        item {
+        item(key = "notes_count_label") {
             Text(
                 text = if (q.isNotEmpty()) {
-                    "${visibleSubjects.size} matching subjects"
+                    "${visibleSubjects.size} matching subject${if (visibleSubjects.size == 1) "" else "s"} across all semesters"
                 } else {
-                    "$selectedDept Level $selectedLevel Term ${if (selectedTerm == 1) "I" else "II"} • ${visibleSubjects.size} subjects"
+                    "$selectedDept Level $selectedLevel Term ${if (selectedTerm == 1) "I" else "II"} • ${visibleSubjects.size} subject${if (visibleSubjects.size == 1) "" else "s"}"
                 },
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -574,14 +733,12 @@ fun NotesScreen(
             )
         }
 
-        if (loading) {
-            item {
-                Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                }
+        if (loading && subjects.isEmpty()) {
+            item(key = "notes_loading") {
+                BtecLoadingSkeletonList(count = 5)
             }
         } else if (visibleSubjects.isEmpty()) {
-            item {
+            item(key = "notes_empty") {
                 EmptyStateCard(
                     icon = Icons.Outlined.FolderOff,
                     title = "No subjects found",
@@ -589,7 +746,10 @@ fun NotesScreen(
                 )
             }
         } else {
-            itemsIndexed(visibleSubjects) { _, subj ->
+            itemsIndexed(
+                items = visibleSubjects,
+                key = { idx, subj -> "note_subj_${subj.id.ifBlank { "${subj.department}_${subj.code}_$idx" }}" },
+            ) { _, subj ->
                 SubjectListRow(
                     subject = subj,
                     fileCount = resByCode[subj.code]?.size ?: 0,
@@ -599,7 +759,7 @@ fun NotesScreen(
             }
         }
 
-        item { Spacer(Modifier.height(10.dp)) }
+        item(key = "notes_bottom_spacer") { Spacer(Modifier.height(10.dp)) }
     }
 }
 
@@ -623,6 +783,17 @@ fun SubjectDetailScreen(
             .sortedByDescending { it.uploadDate }
     }
 
+    val availableCategories = remember(subjResources) {
+        val extra = subjResources.map { it.category }.filter { it.isNotBlank() && it !in RESOURCE_CATEGORIES }.distinct()
+        RESOURCE_CATEGORIES + extra
+    }
+
+    LaunchedEffect(subjResources, activeCategory) {
+        if (activeCategory != "All" && subjResources.none { it.category == activeCategory }) {
+            activeCategory = "All"
+        }
+    }
+
     val filteredResources = remember(subjResources, activeCategory, q) {
         subjResources.filter { r ->
             val matchCat = activeCategory == "All" || r.category == activeCategory
@@ -633,31 +804,48 @@ fun SubjectDetailScreen(
 
     val (heroBg, heroFg) = BtecColors.deptPastel(subject.department, darkMode)
     val heroBorder = BtecColors.deptBorder(subject.department, darkMode)
+    val backInteraction = rememberBtecInteraction()
+    val addInteraction = rememberBtecInteraction()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        // Slim Single Focused Top Bar (gives maximum space to PDFs!)
+        // Slim Single Focused Top Bar (48dp touch targets!)
         Surface(color = MaterialTheme.colorScheme.surface) {
             Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Surface(
                         onClick = onBack,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.size(36.dp),
+                        color = Color.Transparent,
+                        interactionSource = backInteraction,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .pressScale(backInteraction, pressedScale = 0.92f),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", modifier = Modifier.size(18.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.ArrowBack,
+                                        contentDescription = "Back",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                     Column(Modifier.weight(1f)) {
@@ -667,6 +855,8 @@ fun SubjectDetailScreen(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = heroFg,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             subject.name,
@@ -679,7 +869,11 @@ fun SubjectDetailScreen(
                     Button(
                         onClick = { onAddFile(if (activeCategory == "All") "Class Notes" else activeCategory) },
                         shape = CircleShape,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        interactionSource = addInteraction,
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .pressScale(addInteraction, pressedScale = 0.95f),
                     ) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -695,7 +889,7 @@ fun SubjectDetailScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
+            item(key = "detail_hero") {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = heroBg,
@@ -707,12 +901,14 @@ fun SubjectDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
                                 "${subject.department} • Level ${subject.level} Term ${if (subject.term == 1) "I" else "II"}",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = heroFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 "Tap any PDF to read right inside the app",
@@ -722,11 +918,12 @@ fun SubjectDetailScreen(
                         }
                         Surface(shape = CircleShape, color = heroFg.copy(alpha = 0.16f)) {
                             Text(
-                                "${subjResources.size} files",
+                                "${subjResources.size} file${if (subjResources.size == 1) "" else "s"}",
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = heroFg,
+                                maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
@@ -735,16 +932,23 @@ fun SubjectDetailScreen(
             }
 
             if (subjResources.size > 4) {
-                item {
+                item(key = "detail_local_search") {
                     OutlinedTextField(
                         value = localSearch,
                         onValueChange = { localSearch = it },
-                        placeholder = { Text("Filter files in ${subject.code}...", fontSize = 13.sp) },
+                        placeholder = {
+                            Text(
+                                "Filter files in ${subject.code}...",
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         trailingIcon = {
                             if (localSearch.isNotEmpty()) {
-                                IconButton(onClick = { localSearch = "" }, modifier = Modifier.size(30.dp)) {
-                                    Icon(Icons.Outlined.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                                IconButton(onClick = { localSearch = "" }) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Clear filter", modifier = Modifier.size(17.dp))
                                 }
                             }
                         },
@@ -761,35 +965,50 @@ fun SubjectDetailScreen(
                 }
             }
 
-            item {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    (listOf("All") + RESOURCE_CATEGORIES).forEach { cat ->
-                        val count = if (cat == "All") subjResources.size else subjResources.count { it.category == cat }
-                        val catLabel = if (cat == "All") "All" else formatCategoryLabel(cat)
-                        if (cat == "All" || count > 0) {
-                            FilterPill(
-                                label = if (count > 0) "$catLabel ($count)" else catLabel,
-                                selected = activeCategory == cat,
-                                onClick = { activeCategory = cat },
-                            )
+            if (subjResources.isNotEmpty()) {
+                item(key = "detail_category_pills") {
+                    AnimatedVisibility(
+                        visible = subjResources.isNotEmpty(),
+                        enter = BtecMotion.popEnter,
+                        exit = BtecMotion.popExit,
+                    ) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            (listOf("All") + availableCategories).forEach { cat ->
+                                val count = if (cat == "All") subjResources.size else subjResources.count { it.category == cat }
+                                val catLabel = if (cat == "All") "All" else formatCategoryLabel(cat)
+                                if (cat == "All" || count > 0) {
+                                    FilterPill(
+                                        label = if (count > 0) "$catLabel ($count)" else catLabel,
+                                        selected = activeCategory == cat,
+                                        onClick = { activeCategory = cat },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
             if (filteredResources.isEmpty()) {
-                item {
+                item(key = "detail_empty") {
                     EmptyStateCard(
-                        icon = Icons.Outlined.Description,
-                        title = "No files yet",
-                        subtitle = "Tap + Add to submit a Google Drive link.",
+                        icon = if (subjResources.isEmpty()) Icons.Outlined.Description else Icons.Outlined.SearchOff,
+                        title = if (subjResources.isEmpty()) "No files yet" else "No matching files",
+                        subtitle = if (subjResources.isEmpty()) {
+                            "Tap + Add to submit a Google Drive link."
+                        } else {
+                            "Try clearing your filter or search keyword."
+                        },
                     )
                 }
             } else {
-                itemsIndexed(filteredResources) { idx, item ->
+                itemsIndexed(
+                    items = filteredResources,
+                    key = { idx, item -> "detail_res_${item.id.ifBlank { idx.toString() }}" },
+                ) { idx, item ->
                     val (bg, fg, border) = BtecColors.notePastel(idx, darkMode)
                     PastelResourceCard(
                         title = item.title,
@@ -802,18 +1021,21 @@ fun SubjectDetailScreen(
                         bgColor = bg,
                         fgColor = fg,
                         borderColor = border,
-                        onClick = { onOpenUrl(item.url) },
+                        onClick = {
+                            val cleanUrl = item.url.trim()
+                            if (cleanUrl.isNotBlank()) safeInvokeAction { onOpenUrl(cleanUrl) }
+                        },
                         onReport = { onReportResource(item) },
                     )
                 }
             }
 
-            item {
+            item(key = "detail_add_card") {
                 DashedAddFileCard(onClick = {
                     onAddFile(if (activeCategory == "All") "Class Notes" else activeCategory)
                 })
             }
-            item { Spacer(Modifier.height(10.dp)) }
+            item(key = "detail_bottom_spacer") { Spacer(Modifier.height(10.dp)) }
         }
     }
 }
@@ -830,14 +1052,32 @@ fun BloodScreen(
     var locationFilter by remember { mutableStateOf("ALL") }
 
     val q = searchQuery.trim().lowercase()
-    val locations = remember(bloodDonors) { bloodDonors.map { it.location }.filter { it.isNotBlank() }.distinct().sorted() }
+    val qUpper = remember(q) { q.uppercase() }
+    val locations = remember(bloodDonors) {
+        bloodDonors.map { it.location.trim() }.filter { it.isNotBlank() }.distinct().sorted()
+    }
 
-    val filteredDonors = remember(bloodDonors, bloodGroupFilter, locationFilter, q) {
+    LaunchedEffect(locations, locationFilter) {
+        if (locationFilter != "ALL" && locationFilter !in locations) {
+            locationFilter = "ALL"
+        }
+    }
+
+    val filteredDonors = remember(bloodDonors, bloodGroupFilter, locationFilter, q, qUpper) {
+        val exactBloodQuery = qUpper in BLOOD_GROUPS
         bloodDonors.filter { d ->
-            if (bloodGroupFilter != "ALL" && d.bloodGroup != bloodGroupFilter) return@filter false
-            if (locationFilter != "ALL" && d.location != locationFilter) return@filter false
-            if (q.isNotEmpty() && !"${d.name} ${d.location} ${d.department} ${d.bloodGroup} batch ${d.batch}".lowercase().contains(q)) {
-                return@filter false
+            if (bloodGroupFilter != "ALL" && !d.bloodGroup.equals(bloodGroupFilter, ignoreCase = true)) return@filter false
+            if (locationFilter != "ALL" && !d.location.trim().equals(locationFilter, ignoreCase = true)) return@filter false
+            if (q.isNotEmpty()) {
+                val matches = if (exactBloodQuery) {
+                    // Prevent "b+" / "b-" from matching "ab+" / "ab-"
+                    d.bloodGroup.equals(qUpper, ignoreCase = true)
+                } else {
+                    "${d.name} ${d.location} ${d.department} ${d.bloodGroup} ${d.contactNumber} batch ${d.batch}"
+                        .lowercase()
+                        .contains(q)
+                }
+                if (!matches) return@filter false
             }
             true
         }
@@ -850,7 +1090,7 @@ fun BloodScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "blood_header") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Blood Donors", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
@@ -862,41 +1102,66 @@ fun BloodScreen(
         }
 
         if (bloodDonors.isNotEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+            item(key = "blood_group_filters") {
+                AnimatedVisibility(
+                    visible = bloodDonors.isNotEmpty(),
+                    enter = BtecMotion.popEnter,
+                    exit = BtecMotion.popExit,
                 ) {
-                    FilterPill("All", bloodGroupFilter == "ALL", { bloodGroupFilter = "ALL" })
-                    BLOOD_GROUPS.forEach { bg -> FilterPill(bg, bloodGroupFilter == bg, { bloodGroupFilter = bg }) }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilterPill("All", bloodGroupFilter == "ALL", { bloodGroupFilter = "ALL" })
+                        BLOOD_GROUPS.forEach { bg ->
+                            FilterPill(bg, bloodGroupFilter == bg, { bloodGroupFilter = bg })
+                        }
+                    }
                 }
             }
         }
         if (locations.isNotEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+            item(key = "blood_location_filters") {
+                AnimatedVisibility(
+                    visible = locations.isNotEmpty(),
+                    enter = BtecMotion.popEnter,
+                    exit = BtecMotion.popExit,
                 ) {
-                    FilterPill("All Locations", locationFilter == "ALL", { locationFilter = "ALL" })
-                    locations.forEach { loc -> FilterPill(loc, locationFilter == loc, { locationFilter = loc }) }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        FilterPill("All Locations", locationFilter == "ALL", { locationFilter = "ALL" })
+                        locations.forEach { loc ->
+                            FilterPill(loc, locationFilter == loc, { locationFilter = loc })
+                        }
+                    }
                 }
             }
         }
 
-        if (loading) {
-            item { Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+        if (loading && bloodDonors.isEmpty()) {
+            item(key = "blood_loading") { BtecLoadingSkeletonList(count = 4) }
         } else if (filteredDonors.isEmpty()) {
-            item {
+            item(key = "blood_empty") {
                 EmptyStateCard(
                     icon = Icons.Outlined.Bloodtype,
                     title = if (bloodDonors.isEmpty()) "No donors added yet" else "No donors found",
-                    subtitle = if (bloodDonors.isEmpty()) "Verified donor entries will appear here once added." else "Try another blood group or location.",
+                    subtitle = if (bloodDonors.isEmpty()) {
+                        "Verified donor entries will appear here once added."
+                    } else {
+                        "Try another blood group or location."
+                    },
                 )
             }
         } else {
-            itemsIndexed(filteredDonors) { _, donor ->
+            itemsIndexed(
+                items = filteredDonors,
+                key = { idx, donor -> "donor_${donor.id.ifBlank { idx.toString() }}" },
+            ) { _, donor ->
                 val coralAccent = if (darkMode) BtecColors.DarkCoralAccent else Color(0xFFE11D48)
+                val hasPhone = remember(donor.contactNumber) { donor.contactNumber.any { it.isDigit() } }
+                val callInteraction = rememberBtecInteraction()
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -916,31 +1181,71 @@ fun BloodScreen(
                                 .background(coralAccent.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(donor.bloodGroup, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = coralAccent)
+                            Text(
+                                donor.bloodGroup,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = coralAccent,
+                                maxLines = 1,
+                            )
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(donor.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                             Text(
-                                "${donor.department} • Batch ${donor.batch} • ${donor.location}",
+                                donor.name,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                "${donor.department} • Batch ${donor.batch}" +
+                                    if (donor.location.isNotBlank()) " • ${donor.location}" else "",
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                val statusColor = if (donor.available) {
+                                    if (darkMode) Color(0xFF22C55E) else BtecColors.Success
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                                 Box(
-                                    modifier = Modifier.size(7.dp).clip(CircleShape)
-                                        .background(if (donor.available) (if (darkMode) Color(0xFF22C55E) else BtecColors.Success) else MaterialTheme.colorScheme.onSurfaceVariant),
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(statusColor),
                                 )
-                                Text(donor.contactNumber, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                                Text(
+                                    text = donor.contactNumber.ifBlank { if (donor.available) "Available" else "Unavailable" },
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                         FilledTonalButton(
-                            onClick = { onCallDonor(donor.contactNumber) },
+                            onClick = {
+                                if (hasPhone) {
+                                    safeInvokeAction { onCallDonor(donor.contactNumber) }
+                                }
+                            },
+                            enabled = hasPhone,
                             shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                            interactionSource = callInteraction,
+                            modifier = Modifier.pressScale(callInteraction, pressedScale = 0.94f),
                         ) {
-                            Icon(Icons.Filled.Call, contentDescription = "Call", modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Filled.Call,
+                                contentDescription = "Call ${donor.name}",
+                                modifier = Modifier.size(16.dp),
+                            )
                             Spacer(Modifier.width(4.dp))
                             Text("Call", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
@@ -948,7 +1253,7 @@ fun BloodScreen(
                 }
             }
         }
-        item { Spacer(Modifier.height(10.dp)) }
+        item(key = "blood_bottom_spacer") { Spacer(Modifier.height(10.dp)) }
     }
 }
 
@@ -981,7 +1286,7 @@ fun SyllabusScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "syl_dept_selector") {
             SegmentedSelector(
                 options = DEPT_ORDER.map { it to it },
                 selected = selectedDept,
@@ -989,7 +1294,7 @@ fun SyllabusScreen(
             )
         }
 
-        item {
+        item(key = "syl_header") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(deptFullName, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
@@ -1000,10 +1305,10 @@ fun SyllabusScreen(
             }
         }
 
-        if (loading) {
-            item { Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+        if (loading && syllabus.isEmpty()) {
+            item(key = "syl_loading") { BtecLoadingSkeletonList(count = 4) }
         } else if (deptItems.isEmpty()) {
-            item {
+            item(key = "syl_empty") {
                 EmptyStateCard(
                     icon = Icons.AutoMirrored.Outlined.MenuBook,
                     title = "No syllabus added yet",
@@ -1011,7 +1316,10 @@ fun SyllabusScreen(
                 )
             }
         } else {
-            itemsIndexed((1..4).toList()) { _, level ->
+            itemsIndexed(
+                items = (1..4).toList(),
+                key = { _, level -> "syl_level_$level" },
+            ) { _, level ->
                 val t1 = deptItems.firstOrNull { it.level == level && it.term == 1 }
                 val t2 = deptItems.firstOrNull { it.level == level && it.term == 2 }
                 Surface(
@@ -1046,16 +1354,33 @@ fun SyllabusScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             listOf(1 to t1, 2 to t2).forEach { (term, item) ->
+                                val available = item != null
+                                val termInteraction = rememberBtecInteraction()
+                                val disabledFg = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                                 Surface(
-                                    onClick = { if (item != null) onOpenSyllabusPdf(item) },
-                                    enabled = item != null,
+                                    onClick = {
+                                        if (item != null) {
+                                            safeInvokeAction { onOpenSyllabusPdf(item) }
+                                        }
+                                    },
+                                    enabled = available,
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (item != null) accentBg else MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, if (item != null) accentBorder else MaterialTheme.colorScheme.outlineVariant),
-                                    modifier = Modifier.weight(1f),
+                                    color = if (available) accentBg else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (available) accentBorder else MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                    interactionSource = termInteraction,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .then(
+                                            if (available) Modifier.pressScale(termInteraction, pressedScale = 0.96f)
+                                            else Modifier
+                                        ),
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
@@ -1066,22 +1391,25 @@ fun SyllabusScreen(
                                             Icon(
                                                 Icons.Outlined.PictureAsPdf,
                                                 contentDescription = null,
-                                                tint = accentFg,
+                                                tint = if (available) accentFg else disabledFg,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                             Text(
                                                 "Term ${if (term == 1) "I" else "II"}",
                                                 fontSize = 13.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
+                                                color = if (available) MaterialTheme.colorScheme.onSurface else disabledFg,
+                                                maxLines = 1,
                                             )
                                         }
-                                        Icon(
-                                            Icons.Outlined.ChevronRight,
-                                            contentDescription = null,
-                                            tint = accentFg,
-                                            modifier = Modifier.size(17.dp),
-                                        )
+                                        if (available) {
+                                            Icon(
+                                                Icons.Outlined.ChevronRight,
+                                                contentDescription = null,
+                                                tint = accentFg,
+                                                modifier = Modifier.size(17.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1090,7 +1418,7 @@ fun SyllabusScreen(
                 }
             }
         }
-        item { Spacer(Modifier.height(10.dp)) }
+        item(key = "syl_bottom_spacer") { Spacer(Modifier.height(10.dp)) }
     }
 }
 
@@ -1125,7 +1453,7 @@ fun AdminApprovalScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "admin_pending_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1146,7 +1474,7 @@ fun AdminApprovalScreen(
         }
 
         if (total == 0) {
-            item {
+            item(key = "admin_pending_empty") {
                 EmptyStateCard(
                     icon = Icons.Filled.TaskAlt,
                     title = "All caught up",
@@ -1154,32 +1482,44 @@ fun AdminApprovalScreen(
                 )
             }
         } else {
-            itemsIndexed(resList) { _, item ->
+            itemsIndexed(
+                items = resList,
+                key = { idx, item -> "pend_res_${item.id.ifBlank { idx.toString() }}" },
+            ) { _, item ->
                 PendingCard(
                     meta = "${item.subjectCode} • ${item.category}",
                     title = item.title,
                     url = item.url,
                     submittedBy = item.submittedBy,
                     amberAccent = amberAccent,
-                    onOpenUrl = { onOpenUrl(item.url) },
+                    onOpenUrl = {
+                        val cleanUrl = item.url.trim()
+                        if (cleanUrl.isNotBlank()) safeInvokeAction { onOpenUrl(cleanUrl) }
+                    },
                     onApprove = { onApproveResource(item.id) },
                     onReject = { onRejectResource(item.id) },
                 )
             }
-            itemsIndexed(labList) { _, item ->
+            itemsIndexed(
+                items = labList,
+                key = { idx, item -> "pend_lab_${item.id.ifBlank { idx.toString() }}" },
+            ) { _, item ->
                 PendingCard(
                     meta = "${item.subjectCode} • Lab Report",
                     title = item.title,
                     url = item.url,
                     submittedBy = null,
                     amberAccent = amberAccent,
-                    onOpenUrl = { onOpenUrl(item.url) },
+                    onOpenUrl = {
+                        val cleanUrl = item.url.trim()
+                        if (cleanUrl.isNotBlank()) safeInvokeAction { onOpenUrl(cleanUrl) }
+                    },
                     onApprove = { onApproveLab(item.id) },
                     onReject = { onRejectLab(item.id) },
                 )
             }
         }
-        item { Spacer(Modifier.height(10.dp)) }
+        item(key = "admin_pending_spacer") { Spacer(Modifier.height(10.dp)) }
     }
 }
 
@@ -1194,6 +1534,9 @@ private fun PendingCard(
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
+    val rejectInteraction = rememberBtecInteraction()
+    val approveInteraction = rememberBtecInteraction()
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -1210,20 +1553,54 @@ private fun PendingCard(
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(meta, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                    Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
+                    Text(
+                        meta,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        title,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
                 Surface(shape = CircleShape, color = amberAccent.copy(alpha = 0.16f)) {
-                    Text("pending", fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = amberAccent, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                    Text(
+                        "pending",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = amberAccent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
                 }
             }
-            TextButton(onClick = onOpenUrl, contentPadding = PaddingValues(0.dp)) {
+            TextButton(onClick = onOpenUrl, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)) {
                 Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(compactUrl(url), fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    compactUrl(url),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (!submittedBy.isNullOrBlank()) {
-                Text("Submitted by: $submittedBy", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Submitted by: $submittedBy",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1236,10 +1613,17 @@ private fun PendingCard(
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
                     shape = RoundedCornerShape(12.dp),
+                    interactionSource = rejectInteraction,
+                    modifier = Modifier.pressScale(rejectInteraction, pressedScale = 0.95f),
                 ) {
                     Text("Reject", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Button(onClick = onApprove, shape = RoundedCornerShape(12.dp)) {
+                Button(
+                    onClick = onApprove,
+                    shape = RoundedCornerShape(12.dp),
+                    interactionSource = approveInteraction,
+                    modifier = Modifier.pressScale(approveInteraction, pressedScale = 0.95f),
+                ) {
                     Text("Approve", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -1258,21 +1642,28 @@ fun SavedPdfsScreen(
     onBrowseNotes: () -> Unit,
 ) {
     val q = searchQuery.trim().lowercase()
-    val filtered = remember(pinnedPdfs, q) {
-        if (q.isEmpty()) pinnedPdfs
-        else pinnedPdfs.filter {
+    val qNorm = remember(q) { normalizeSearchToken(q) }
+    val uniquePinned = remember(pinnedPdfs) {
+        pinnedPdfs.filter { it.url.isNotBlank() }.distinctBy { it.url }
+    }
+    val filtered = remember(uniquePinned, q, qNorm) {
+        if (q.isEmpty()) uniquePinned
+        else uniquePinned.filter {
             it.title.lowercase().contains(q) ||
                 it.subjectCode.lowercase().contains(q) ||
-                it.category.lowercase().contains(q)
+                it.category.lowercase().contains(q) ||
+                (qNorm.length >= 2 && normalizeSearchToken(it.subjectCode).contains(qNorm))
         }
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        item(key = "saved_header") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1281,7 +1672,7 @@ fun SavedPdfsScreen(
                 Column {
                     Text("Pinned & Saved", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "${pinnedPdfs.size} favourite PDF${if (pinnedPdfs.size == 1) "" else "s"} ready for quick access",
+                        "${uniquePinned.size} favourite PDF${if (uniquePinned.size == 1) "" else "s"} ready for quick access",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1290,7 +1681,7 @@ fun SavedPdfsScreen(
         }
 
         if (filtered.isEmpty()) {
-            item {
+            item(key = "saved_empty") {
                 EmptyStateCard(
                     icon = Icons.Outlined.PushPin,
                     title = if (q.isEmpty()) "No pinned PDFs yet" else "No matches found",
@@ -1302,11 +1693,16 @@ fun SavedPdfsScreen(
                 )
             }
             if (q.isEmpty()) {
-                item {
+                item(key = "saved_browse_cta") {
+                    val browseInteraction = rememberBtecInteraction()
                     Button(
                         onClick = onBrowseNotes,
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        interactionSource = browseInteraction,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .pressScale(browseInteraction, pressedScale = 0.97f),
                     ) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -1315,9 +1711,13 @@ fun SavedPdfsScreen(
                 }
             }
         } else {
-            itemsIndexed(filtered, key = { _, item -> item.url }) { idx, item ->
+            itemsIndexed(
+                items = filtered,
+                key = { idx, item -> "pinned_${item.url.ifBlank { idx.toString() }}" },
+            ) { idx, item ->
                 val (bg, fg, border) = BtecColors.notePastel(idx, darkMode)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val unpinInteraction = rememberBtecInteraction()
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     PastelResourceCard(
                         title = item.title,
                         description = "",
@@ -1329,26 +1729,37 @@ fun SavedPdfsScreen(
                         bgColor = bg,
                         fgColor = fg,
                         borderColor = border,
-                        onClick = { onOpenPinned(item) },
+                        onClick = {
+                            if (item.url.isNotBlank()) safeInvokeAction { onOpenPinned(item) }
+                        },
                         onReport = { onReportPinned(item) },
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.End,
                     ) {
                         TextButton(
                             onClick = { onUnpin(item.url) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            interactionSource = unpinInteraction,
+                            modifier = Modifier.pressScale(unpinInteraction, pressedScale = 0.95f),
                         ) {
-                            Icon(Icons.Filled.PushPin, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(
+                                Icons.Filled.PushPin,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                             Spacer(Modifier.width(4.dp))
-                            Text("Unpin", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Unpin", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
         }
+        item(key = "saved_bottom_spacer") { Spacer(Modifier.height(10.dp)) }
     }
 }
 
@@ -1363,12 +1774,16 @@ private fun StitchQuickCard(
     border: Color,
     onClick: () -> Unit,
 ) {
+    val interaction = rememberBtecInteraction()
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         color = bg,
         border = BorderStroke(1.dp, border),
-        modifier = modifier.heightIn(min = 112.dp),
+        interactionSource = interaction,
+        modifier = modifier
+            .heightIn(min = 112.dp)
+            .pressScale(interaction),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -1401,6 +1816,8 @@ private fun StitchQuickCard(
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     subtitle,
@@ -1426,8 +1843,9 @@ fun QuestionbankScreen(
     var deptFilter by remember { mutableStateOf("ALL") }
     var levelFilter by remember { mutableIntStateOf(0) }
     val q = searchQuery.trim().lowercase()
+    val qNorm = remember(q) { normalizeSearchToken(q) }
 
-    val items = remember(resources, deptFilter, levelFilter, q) {
+    val items = remember(resources, deptFilter, levelFilter, q, qNorm) {
         resources
             .filter { it.category == "Previous Questions" || it.category == "Suggestions" }
             .filter { deptFilter == "ALL" || it.department == deptFilter }
@@ -1436,58 +1854,70 @@ fun QuestionbankScreen(
                 q.isEmpty() ||
                     "${it.title} ${it.subjectCode} ${it.department} ${it.category} ${it.description}"
                         .lowercase()
-                        .contains(q)
+                        .contains(q) ||
+                    (qNorm.length >= 2 && normalizeSearchToken(it.subjectCode).contains(qNorm))
             }
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
+        item(key = "qb_dept_filters") {
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 (listOf("ALL") + DEPT_ORDER).forEach { dept ->
-                    FilterChip(
+                    FilterPill(
+                        label = if (dept == "ALL") "All Depts" else dept,
                         selected = deptFilter == dept,
                         onClick = { deptFilter = dept },
-                        label = { Text(if (dept == "ALL") "All Depts" else dept, fontSize = 12.sp) },
                     )
                 }
             }
         }
 
-        item {
+        item(key = "qb_level_filters") {
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(0, 1, 2, 3, 4).forEach { lvl ->
-                    FilterChip(
+                    FilterPill(
+                        label = if (lvl == 0) "All Levels" else "L$lvl",
                         selected = levelFilter == lvl,
                         onClick = { levelFilter = lvl },
-                        label = { Text(if (lvl == 0) "All Levels" else "L$lvl", fontSize = 12.sp) },
                     )
                 }
             }
         }
 
         if (items.isEmpty()) {
-            item {
+            item(key = "qb_empty") {
                 EmptyStateCard(
                     icon = Icons.Outlined.Quiz,
                     title = "No question papers found",
                     subtitle = "Try changing the department or level filter, or submit a past exam PDF.",
                 )
             }
-            item {
+            item(key = "qb_submit_cta") {
+                val submitInteraction = rememberBtecInteraction()
                 Button(
                     onClick = onSubmitPdf,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    interactionSource = submitInteraction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .pressScale(submitInteraction, pressedScale = 0.97f),
                 ) {
                     Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -1495,18 +1925,31 @@ fun QuestionbankScreen(
                 }
             }
         } else {
-            itemsIndexed(items, key = { _, it -> it.id }) { _, item ->
+            itemsIndexed(
+                items = items,
+                key = { idx, it -> "qb_${it.id.ifBlank { idx.toString() }}" },
+            ) { _, item ->
+                val cardInteraction = rememberBtecInteraction()
+                val reportInteraction = rememberBtecInteraction()
                 Surface(
-                    onClick = { onOpenUrl(item.url) },
+                    onClick = {
+                        val cleanUrl = item.url.trim()
+                        if (cleanUrl.isNotBlank()) safeInvokeAction { onOpenUrl(cleanUrl) }
+                    },
                     shape = RoundedCornerShape(16.dp),
                     color = if (darkMode) Color(0xFF111111) else Color.White,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
+                    interactionSource = cardInteraction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressScale(cardInteraction),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Box(
                             modifier = Modifier
@@ -1522,12 +1965,14 @@ fun QuestionbankScreen(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (darkMode) Color(0xFF86EFAC) else Color(0xFF15803D),
+                                    maxLines = 1,
                                 )
                                 Text(
                                     text = "L${item.level}-T${item.term}",
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 9.sp,
                                     color = if (darkMode) Color(0xFF86EFAC) else Color(0xFF15803D),
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -1566,24 +2011,27 @@ fun QuestionbankScreen(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (darkMode) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
+                                maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                         }
                         IconButton(
                             onClick = { onReportResource(item) },
-                            modifier = Modifier.size(30.dp),
+                            interactionSource = reportInteraction,
+                            modifier = Modifier.pressScale(reportInteraction, pressedScale = 0.9f),
                         ) {
                             Icon(
                                 Icons.Outlined.Flag,
                                 contentDescription = "Report PDF",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(17.dp),
                             )
                         }
                     }
                 }
             }
         }
+        item(key = "qb_bottom_spacer") { Spacer(Modifier.height(10.dp)) }
     }
 }
 

@@ -112,37 +112,19 @@ export function ResourceCard({
   const fileKind = detectFileKind(description, title);
 
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(e) => {
-        recordRecentViewed({
-          title,
-          subjectCode,
-          platform,
-          url,
-          category,
-          pageCount: liveCount,
-        });
-        if (openInAppPdf(title, url)) {
-          e.preventDefault();
-        }
-      }}
-      className={`pastel-card-lift h-full p-5 flex flex-col justify-between gap-4 ${tone}`}
+    <article
+      className={`relative pastel-card-lift btec-press h-full p-5 flex flex-col justify-between gap-4 ${tone}`}
     >
       <header className="flex items-center justify-between gap-2">
         <span className="font-mono text-xs font-medium tabular-nums opacity-85">
           {formatDisplayDate(uploadDate)}
         </span>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="relative z-10 flex items-center gap-0.5 shrink-0 -my-2 -mr-1.5">
           <button
             type="button"
             title="Report PDF (remove / move / rename)"
-            aria-label="Report PDF"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
+            aria-label={`Report ${title}`}
+            onClick={() => {
               openReportPdf({
                 resourceId,
                 department,
@@ -154,11 +136,16 @@ export function ResourceCard({
                 category: (category as ResourceCategory) || 'Class Notes',
               });
             }}
-            className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 transition-colors opacity-75 hover:opacity-100"
+            className="btec-press w-10 h-10 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 transition-colors opacity-75 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <Icon name="flag" className="text-[16px]" />
+            <Icon name="flag" className="text-[17px]" />
           </button>
-          <Icon name="open_in_new" className="text-[17px] opacity-80 shrink-0" />
+          <span
+            aria-hidden="true"
+            className="w-7 h-7 inline-flex items-center justify-center pointer-events-none"
+          >
+            <Icon name="open_in_new" className="text-[17px] opacity-80 shrink-0" />
+          </span>
         </div>
       </header>
 
@@ -167,7 +154,27 @@ export function ResourceCard({
           {subjectCode}
         </span>
         <h3 className="font-headline font-semibold text-base leading-snug break-words">
-          {title}
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              recordRecentViewed({
+                title,
+                subjectCode,
+                platform,
+                url,
+                category,
+                pageCount: liveCount,
+              });
+              if (openInAppPdf(title, url)) {
+                e.preventDefault();
+              }
+            }}
+            className="after:content-[''] after:absolute after:inset-0 after:z-0 after:rounded-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary"
+          >
+            {title}
+          </a>
         </h3>
         {description && (
           <p className="font-body text-xs leading-relaxed opacity-85 line-clamp-2">
@@ -186,6 +193,6 @@ export function ResourceCard({
           </span>
         )}
       </footer>
-    </a>
+    </article>
   );
 }

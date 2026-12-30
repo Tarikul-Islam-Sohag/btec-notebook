@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   addDoc,
@@ -47,10 +47,6 @@ import { Sidebar } from './components/Sidebar';
 import { CanvasHeader } from './components/CanvasHeader';
 import { BottomNav } from './components/BottomNav';
 import { AuthNoticeBanner } from './components/AuthNoticeBanner';
-import { AddResourceModal } from './components/AddResourceModal';
-import { DownloadAppsModal } from './components/DownloadAppsModal';
-import { PdfViewerModal } from './components/PdfViewerModal';
-import { ReportPdfModal } from './components/ReportPdfModal';
 import { subscribeOpenInAppPdf, type InAppPdfPayload } from './lib/openViewer';
 import { subscribeOpenReportPdf, type ReportPdfTarget } from './lib/openReport';
 import {
@@ -61,6 +57,7 @@ import {
 } from './lib/backNav';
 import { isRunningAsApp } from './lib/appEnv';
 import { subscribePageCountDetected } from './lib/pdfPageCount';
+import { canonicalPdfKey } from './lib/pinnedFiles';
 import { clearPublicCache, readPublicCache, writePublicCache } from './lib/firestoreCache';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
@@ -69,12 +66,27 @@ import { SavedPage } from './pages/SavedPage';
 import { QuestionbankPage } from './pages/QuestionbankPage';
 import { CommunityPage } from './pages/CommunityPage';
 import { SyllabusPage } from './pages/SyllabusPage';
-import { AdminPage } from './pages/AdminPage';
+
+const AddResourceModal = lazy(() =>
+  import('./components/AddResourceModal').then((m) => ({ default: m.AddResourceModal })),
+);
+const DownloadAppsModal = lazy(() =>
+  import('./components/DownloadAppsModal').then((m) => ({ default: m.DownloadAppsModal })),
+);
+const PdfViewerModal = lazy(() =>
+  import('./components/PdfViewerModal').then((m) => ({ default: m.PdfViewerModal })),
+);
+const ReportPdfModal = lazy(() =>
+  import('./components/ReportPdfModal').then((m) => ({ default: m.ReportPdfModal })),
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
+);
 
 const THEME_STORAGE_KEY = 'btec-notebook-theme';
 
 const PAGE_META: Record<AppTab, { title: string; placeholder: string }> = {
-  home: { title: 'BTEC NOTEBOOK', placeholder: 'Search notes, syllabus, pinned...' },
+  home: { title: 'BTEC NOTEBOOK', placeholder: 'Search subjects, notes, or codes...' },
   notes: { title: 'ALL NOTES', placeholder: 'Search subject or code...' },
   saved: { title: 'PINNED FILES', placeholder: 'Search pinned PDFs...' },
   questionbank: { title: 'QUESTIONBANK', placeholder: 'Search past exams or subject...' },
@@ -289,8 +301,11 @@ export default function App() {
 
   useEffect(() => {
     return subscribePageCountDetected(({ url, pageCount }) => {
+      const targetKey = canonicalPdfKey(url);
+      const matchesUrl = (candidate: string) =>
+        candidate === url || (targetKey.length > 0 && canonicalPdfKey(candidate) === targetKey);
       setResources((prev) => {
-        const match = prev.find((r) => r.url === url);
+        const match = prev.find((r) => matchesUrl(r.url));
         if (match && match.pageCount !== pageCount) {
           if (isAdmin) {
             void updateDoc(doc(db, 'resources', match.id), { pageCount }).catch(() => undefined);
@@ -300,7 +315,7 @@ export default function App() {
         return prev;
       });
       setSyllabus((prev) => {
-        const match = prev.find((s) => s.url === url);
+        const match = prev.find((s) => matchesUrl(s.url));
         if (match && match.pageCount !== pageCount) {
           if (isAdmin) {
             void updateDoc(doc(db, 'syllabus', match.id), { pageCount }).catch(() => undefined);
@@ -310,7 +325,7 @@ export default function App() {
         return prev;
       });
       setLabReports((prev) => {
-        const match = prev.find((l) => l.url === url);
+        const match = prev.find((l) => matchesUrl(l.url));
         if (match && match.pageCount !== pageCount) {
           if (isAdmin) {
             void updateDoc(doc(db, 'labReports', match.id), { pageCount }).catch(() => undefined);
@@ -1094,113 +1109,127 @@ export default function App() {
           {loadError && (
             <div
               role="alert"
-              className="rounded-card bg-error-container text-error-on-container px-4 py-3 text-sm font-medium flex items-center justify-between gap-3"
+              className="rounded-card bg-error-container text-error-on-container px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 btec-fade-up"
             >
               <span>{loadError}</span>
               <button
                 type="button"
                 onClick={() => void loadPublicData(true)}
-                className="px-3.5 py-1 rounded-full bg-error text-white text-xs font-semibold"
+                className="px-3.5 py-1 rounded-full bg-error text-white text-xs font-semibold btec-press"
               >
                 Retry
               </button>
             </div>
           )}
 
-          {activeTab === 'home' && (
-            <HomePage
-              departments={departments}
-              subjects={subjects}
-              resources={resources}
-              searchQuery={searchByTab.home}
-              loading={loadingPublic}
-              onNavigate={handleNavigate}
-              onQuickAdd={() => openAddModal(null, 'Class Notes')}
-            />
-          )}
+          <div key={activeTab} className="btec-fade-in">
+            {activeTab === 'home' && (
+              <HomePage
+                departments={departments}
+                subjects={subjects}
+                resources={resources}
+                searchQuery={searchByTab.home}
+                loading={loadingPublic}
+                onNavigate={handleNavigate}
+                onQuickAdd={() => openAddModal(null, 'Class Notes')}
+              />
+            )}
 
-          {activeTab === 'notes' && (
-            <NotesPage
-              subjects={subjects}
-              resources={resources}
-              searchQuery={searchByTab.notes}
-              loading={loadingPublic}
-              initialDept={notesInitialDept}
-              initialSubject={notesInitialSubject}
-              onAddFileForSubject={(subj, cat) => openAddModal(subj, cat)}
-            />
-          )}
+            {activeTab === 'notes' && (
+              <NotesPage
+                subjects={subjects}
+                resources={resources}
+                searchQuery={searchByTab.notes}
+                loading={loadingPublic}
+                initialDept={notesInitialDept}
+                initialSubject={notesInitialSubject}
+                onAddFileForSubject={(subj, cat) => openAddModal(subj, cat)}
+              />
+            )}
 
-          {activeTab === 'saved' && (
-            <SavedPage
-              searchQuery={searchByTab.saved}
-              onBrowseNotes={() => handleNavigate('notes')}
-            />
-          )}
+            {activeTab === 'saved' && (
+              <SavedPage
+                searchQuery={searchByTab.saved}
+                onBrowseNotes={() => handleNavigate('notes')}
+              />
+            )}
 
-          {activeTab === 'questionbank' && (
-            <QuestionbankPage
-              resources={resources}
-              searchQuery={searchByTab.questionbank}
-              loading={loadingPublic}
-              onAddFile={() => openAddModal(null, 'Previous Questions')}
-            />
-          )}
+            {activeTab === 'questionbank' && (
+              <QuestionbankPage
+                resources={resources}
+                searchQuery={searchByTab.questionbank}
+                loading={loadingPublic}
+                onAddFile={() => openAddModal(null, 'Previous Questions')}
+              />
+            )}
 
-          {activeTab === 'community' && (
-            <CommunityPage
-              key={communityTab}
-              initialTab={communityTab}
-              bloodDonors={bloodDonors}
-              labReports={labReports}
-              subjects={subjects}
-              searchQuery={searchByTab.community}
-              loading={loadingPublic}
-            />
-          )}
+            {activeTab === 'community' && (
+              <CommunityPage
+                key={communityTab}
+                initialTab={communityTab}
+                bloodDonors={bloodDonors}
+                labReports={labReports}
+                subjects={subjects}
+                searchQuery={searchByTab.community}
+                loading={loadingPublic}
+              />
+            )}
 
-          {activeTab === 'syllabus' && (
-            <SyllabusPage
-              syllabus={syllabus}
-              searchQuery={searchByTab.syllabus}
-              loading={loadingPublic}
-            />
-          )}
+            {activeTab === 'syllabus' && (
+              <SyllabusPage
+                syllabus={syllabus}
+                searchQuery={searchByTab.syllabus}
+                loading={loadingPublic}
+              />
+            )}
 
-          {activeTab === 'admin' && isAdmin && (
-            <AdminPage
-              departmentsCount={departments.length}
-              subjects={subjects}
-              resources={resources}
-              pendingResources={pendingResources}
-              pendingLabs={pendingLabs}
-              pdfReports={pdfReports}
-              syllabus={syllabus}
-              bloodDonors={bloodDonors}
-              searchQuery={searchByTab.admin}
-              onApproveResource={handleApproveResource}
-              onDeleteResource={handleDeleteResource}
-              onApproveLab={handleApproveLab}
-              onDeleteLab={handleDeleteLab}
-              onCreateResourceAdmin={handleCreateResourceAdmin}
-              onUpdateResourceAdmin={handleUpdateResourceAdmin}
-              onCreateSyllabusAdmin={handleCreateSyllabusAdmin}
-              onUpdateSyllabusAdmin={handleUpdateSyllabusAdmin}
-              onDeleteSyllabusAdmin={handleDeleteSyllabusAdmin}
-              onCreateSubjectAdmin={handleCreateSubjectAdmin}
-              onUpdateSubjectAdmin={handleUpdateSubjectAdmin}
-              onDeleteSubjectAdmin={handleDeleteSubjectAdmin}
-              onCreateDonorAdmin={handleCreateDonorAdmin}
-              onUpdateDonorAdmin={handleUpdateDonorAdmin}
-              onDeleteDonorAdmin={handleDeleteDonorAdmin}
-              trashItems={trashItems}
-              onRestoreTrash={handleRestoreTrash}
-              onDeleteTrashForever={handleDeleteTrashForever}
-              onCleanExpiredTrash={handleCleanExpiredTrash}
-              onApproveReport={handleApproveReport}
-              onRejectReport={handleRejectReport}
-            />
-          )}
+            {activeTab === 'admin' && isAdmin && (
+              <Suspense
+                fallback={
+                  <div className="space-y-4 py-4">
+                    <div className="h-12 rounded-card btec-skeleton" />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="h-32 rounded-card btec-skeleton" />
+                      <div className="h-32 rounded-card btec-skeleton" />
+                    </div>
+                  </div>
+                }
+              >
+                <AdminPage
+                  departmentsCount={departments.length}
+                  subjects={subjects}
+                  resources={resources}
+                  pendingResources={pendingResources}
+                  pendingLabs={pendingLabs}
+                  pdfReports={pdfReports}
+                  syllabus={syllabus}
+                  bloodDonors={bloodDonors}
+                  searchQuery={searchByTab.admin}
+                  onApproveResource={handleApproveResource}
+                  onDeleteResource={handleDeleteResource}
+                  onApproveLab={handleApproveLab}
+                  onDeleteLab={handleDeleteLab}
+                  onCreateResourceAdmin={handleCreateResourceAdmin}
+                  onUpdateResourceAdmin={handleUpdateResourceAdmin}
+                  onCreateSyllabusAdmin={handleCreateSyllabusAdmin}
+                  onUpdateSyllabusAdmin={handleUpdateSyllabusAdmin}
+                  onDeleteSyllabusAdmin={handleDeleteSyllabusAdmin}
+                  onCreateSubjectAdmin={handleCreateSubjectAdmin}
+                  onUpdateSubjectAdmin={handleUpdateSubjectAdmin}
+                  onDeleteSubjectAdmin={handleDeleteSubjectAdmin}
+                  onCreateDonorAdmin={handleCreateDonorAdmin}
+                  onUpdateDonorAdmin={handleUpdateDonorAdmin}
+                  onDeleteDonorAdmin={handleDeleteDonorAdmin}
+                  trashItems={trashItems}
+                  onRestoreTrash={handleRestoreTrash}
+                  onDeleteTrashForever={handleDeleteTrashForever}
+                  onCleanExpiredTrash={handleCleanExpiredTrash}
+                  onApproveReport={handleApproveReport}
+                  onRejectReport={handleRejectReport}
+                />
+              </Suspense>
+            )}
+          </div>
         </main>
       </div>
 
@@ -1209,54 +1238,71 @@ export default function App() {
 
       {/* Global Add Resource Modal */}
       {addModalState.open && (
-        <AddResourceModal
-          subjects={subjects}
-          initialSubject={addModalState.subject}
-          defaultCategory={addModalState.category}
-          onClose={() => setAddModalState((prev) => ({ ...prev, open: false }))}
-          onSubmit={handleSubmitResource}
-        />
+        <Suspense fallback={null}>
+          <AddResourceModal
+            subjects={subjects}
+            initialSubject={addModalState.subject}
+            defaultCategory={addModalState.category}
+            onClose={() => setAddModalState((prev) => ({ ...prev, open: false }))}
+            onSubmit={handleSubmitResource}
+          />
+        </Suspense>
       )}
 
       {/* Global Report PDF Modal (anyone can suggest remove / move / rename) */}
       {reportTarget && (
-        <ReportPdfModal
-          target={reportTarget}
-          resources={resources}
-          subjects={subjects}
-          onClose={() => setReportTarget(null)}
-          onSubmit={handleSubmitPdfReport}
-        />
+        <Suspense fallback={null}>
+          <ReportPdfModal
+            target={reportTarget}
+            resources={resources}
+            subjects={subjects}
+            onClose={() => setReportTarget(null)}
+            onSubmit={handleSubmitPdfReport}
+          />
+        </Suspense>
       )}
 
       {/* Download Android & Windows Apps Modal (web only) */}
-      {!isRunningAsApp() && (
-        <DownloadAppsModal
-          open={downloadModalOpen}
-          onClose={() => setDownloadModalOpen(false)}
-        />
+      {!isRunningAsApp() && downloadModalOpen && (
+        <Suspense fallback={null}>
+          <DownloadAppsModal
+            open={downloadModalOpen}
+            onClose={() => setDownloadModalOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* Global In-App PDF Viewer Modal */}
       {activePdf && (
-        <PdfViewerModal
-          key={activePdf.externalUrl || activePdf.embedUrl}
-          title={activePdf.title}
-          embedUrl={activePdf.embedUrl}
-          externalUrl={activePdf.externalUrl}
-          onClose={() => setActivePdf(null)}
-        />
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm btec-backdrop-in">
+              <div className="px-5 py-3.5 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-xl flex items-center gap-3 text-sm font-semibold text-[#0F172A] dark:text-white btec-modal-pop">
+                <span className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                <span>Opening PDF viewer...</span>
+              </div>
+            </div>
+          }
+        >
+          <PdfViewerModal
+            key={activePdf.externalUrl || activePdf.embedUrl}
+            title={activePdf.title}
+            embedUrl={activePdf.embedUrl}
+            externalUrl={activePdf.externalUrl}
+            onClose={() => setActivePdf(null)}
+          />
+        </Suspense>
       )}
 
       {/* Desktop App Update Available Popup */}
       {desktopUpdate && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 btec-backdrop-in"
           role="dialog"
           aria-modal="true"
           aria-labelledby="desktop-update-title"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-2xl overflow-hidden btec-modal-pop">
             <div className="px-5 py-4 bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white flex items-center gap-3">
               <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                 <Icon name="system_update" className="text-[22px]" />
@@ -1308,7 +1354,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed left-1/2 -translate-x-1/2 bottom-20 lg:bottom-6 z-50 px-4 py-2.5 rounded-full shadow-lg text-sm font-medium flex items-center gap-2 max-w-[92vw] ${
+          className={`fixed left-1/2 -translate-x-1/2 bottom-20 lg:bottom-6 z-50 px-4 py-2.5 rounded-full shadow-lg text-sm font-medium flex items-center gap-2 max-w-[92vw] btec-fade-up ${
             toast.kind === 'error'
               ? 'bg-error text-white'
               : 'bg-[#0F172A] dark:bg-white text-white dark:text-[#0F172A]'

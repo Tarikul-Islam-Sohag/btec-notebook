@@ -293,10 +293,13 @@ object DrivePdfPageCounts {
     private val PARENT_RE = Regex("/Parent\\b")
     private val NON_PDF_DESC_RE = Regex("^(PPTX|PPT|DOCX|DOC|XLSX|XLS|ZIP|RAR)\\b", RegexOption.IGNORE_CASE)
 
+    private val DRIVE_FILE_ID_RE = Regex("drive\\.google\\.com/file/d/([a-zA-Z0-9_-]{10,})")
+    private val DRIVE_QUERY_ID_RE = Regex("[?&]id=([a-zA-Z0-9_-]{10,})")
+
     private fun extractDriveId(url: String): String? {
-        val m1 = Regex("drive\\.google\\.com/file/d/([a-zA-Z0-9_-]{10,})").find(url)
+        val m1 = DRIVE_FILE_ID_RE.find(url)
         if (m1 != null) return m1.groupValues[1]
-        val m2 = Regex("[?&]id=([a-zA-Z0-9_-]{10,})").find(url)
+        val m2 = DRIVE_QUERY_ID_RE.find(url)
         return m2?.groupValues?.get(1)
     }
 
@@ -357,18 +360,25 @@ object DrivePdfPageCounts {
     }
 
     private fun fetchRangeBytes(urlString: String, rangeHeader: String, maxBytes: Int): Pair<Int, ByteArray>? {
-        val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 10000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Range", rangeHeader)
-        }
+        var conn: HttpURLConnection? = null
         return try {
+            conn = (URL(urlString).openConnection() as? HttpURLConnection ?: return null).apply {
+                connectTimeout = 8000
+                readTimeout = 10000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Range", rangeHeader)
+            }
             val code = conn.responseCode
-            if (code != 206 && code != 200) return null
+            if (code != 206 && code != 200) {
+                runCatching { conn.errorStream?.close() }
+                return null
+            }
             val ct = conn.contentType.orEmpty().lowercase()
-            if (ct.contains("text/html")) return null
+            if (ct.contains("text/html")) {
+                runCatching { conn.inputStream.close() }
+                return null
+            }
             val out = ByteArrayOutputStream(minOf(maxBytes, 65536))
             conn.inputStream.use { input ->
                 val buf = ByteArray(8192)
@@ -379,10 +389,12 @@ object DrivePdfPageCounts {
                 }
             }
             code to out.toByteArray()
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             null
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
     }
 

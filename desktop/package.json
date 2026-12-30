@@ -1,6 +1,6 @@
 {
   "name": "btec-notebook-desktop",
-  "version": "2.28.0",
+  "version": "2.29.0",
   "description": "BTEC NOTEBOOK — Academic Resource & Student Utility Desktop App for Windows",
   "author": "Md. Tarikul Islam Sohag",
   "main": "main.cjs",
@@ -16,6 +16,10 @@
       "output": "dist-electron",
       "buildResources": "build"
     },
+    "asar": true,
+    "asarUnpack": [
+      "build/**"
+    ],
     "files": [
       "main.cjs",
       "preload.cjs",
@@ -48,6 +52,10 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "BTEC NOTEBOOK",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
       "artifactName": "BTEC-NOTEBOOK-${version}-Setup.exe"
     },
     "portable": {

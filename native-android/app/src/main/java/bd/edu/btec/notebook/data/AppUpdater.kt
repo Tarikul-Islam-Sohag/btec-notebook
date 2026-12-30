@@ -1,5 +1,7 @@
 package bd.edu.btec.notebook.data
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -71,8 +73,10 @@ object AppUpdater {
             val conn = (URL(withCacheBuster(urlString)).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000
                 readTimeout = 8000
+                instanceFollowRedirects = true
                 useCaches = false
                 setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("Pragma", "no-cache")
             }
             try {
                 if (conn.responseCode !in 200..299) return null
@@ -114,9 +118,12 @@ object AppUpdater {
             }
         }
         if (best == null) {
-            // Clean up stale cached APK after successful update
-            val cached = File(File(context.cacheDir, UPDATE_DIR), UPDATE_APK_NAME)
+            // Clean up stale cached APK and partial downloads after successful update
+            val dir = File(context.cacheDir, UPDATE_DIR)
+            val cached = File(dir, UPDATE_APK_NAME)
             if (cached.exists()) cached.delete()
+            val part = File(dir, "$UPDATE_APK_NAME.part")
+            if (part.exists()) part.delete()
         }
         best
     }
@@ -138,6 +145,9 @@ object AppUpdater {
             readTimeout = 30000
             instanceFollowRedirects = true
             useCaches = false
+            setRequestProperty("Cache-Control", "no-cache")
+            setRequestProperty("Pragma", "no-cache")
+            setRequestProperty("Accept-Encoding", "identity")
         }
         try {
             if (conn.responseCode !in 200..299) {
@@ -183,9 +193,9 @@ object AppUpdater {
             }
             withContext(Dispatchers.Main) { onProgress(1f) }
             target
-        } catch (e: Exception) {
+        } catch (t: Throwable) {
             if (temp.exists()) temp.delete()
-            throw e
+            throw t
         } finally {
             conn.disconnect()
         }
@@ -207,11 +217,24 @@ object AppUpdater {
             ).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(intent)
+            try {
+                context.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                val fallback = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${context.packageName}"),
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(fallback)
+            }
         }
     }
 
     fun installApk(context: Context, apkFile: File) {
+        require(apkFile.exists() && apkFile.isFile && apkFile.length() >= 100_000L) {
+            "Update file is missing or corrupted. Please download again."
+        }
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -219,9 +242,14 @@ object AppUpdater {
         )
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
+            clipData = ClipData.newRawUri("APK", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        try {
+            context.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            throw IllegalStateException("No package installer available on this device.", e)
+        }
     }
 }

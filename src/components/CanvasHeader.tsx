@@ -51,19 +51,19 @@ export function CanvasHeader({
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors"
+            className="btec-press lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             aria-label="Go to Home"
           >
             <Icon name="menu_book" className="text-[18px] sm:text-[19px]" filled />
           </button>
           <div className="min-w-0">
-            <h1 className="font-headline font-extrabold text-[15px] sm:text-xl uppercase tracking-tight text-white truncate leading-tight">
+            <h1 className="font-headline font-extrabold text-[13.5px] sm:text-xl uppercase tracking-tight text-white truncate leading-tight">
               {title}
             </h1>
             <p className="text-[11px] font-semibold text-white/95 truncate">
               Hello, {user?.displayName || 'Student'}
             </p>
-            <p className="font-mono text-[9.5px] sm:text-[10px] font-medium text-white/80 tracking-wide">
+            <p className="font-mono text-[9px] sm:text-[10px] font-medium text-white/80 tracking-wide whitespace-nowrap">
               AE • WPE • YE • FE
             </p>
           </div>
@@ -73,23 +73,29 @@ export function CanvasHeader({
         <form
           role="search"
           onSubmit={handleSubmit}
-          className="hidden md:flex flex-1 max-w-md items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#111111] text-[#0F172A] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-all"
+          className="hidden md:flex flex-1 max-w-md items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#0A0A0A] dark:border dark:border-[#262626] text-[#0F172A] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-shadow"
         >
-          <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#9CA3AF] shrink-0" />
+          <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#A3A3A3] shrink-0" />
           <input
             type="search"
             aria-label={searchPlaceholder}
             placeholder={searchPlaceholder}
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full bg-transparent border-0 p-0 text-sm text-[#0F172A] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-0"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && searchValue) {
+                e.preventDefault();
+                onSearchChange('');
+              }
+            }}
+            className="w-full bg-transparent border-0 p-0 text-sm text-[#0F172A] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#A3A3A3] focus:outline-none focus:ring-0"
           />
           {searchValue && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Clear search"
-              className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white"
+              className="btec-press p-0.5 rounded-full text-[#64748B] dark:text-[#A3A3A3] hover:text-[#0F172A] dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <Icon name="close" className="text-[16px]" />
             </button>
@@ -103,7 +109,7 @@ export function CanvasHeader({
               type="button"
               onClick={() => onNavigate('admin')}
               aria-label="Admin Panel"
-              className="lg:hidden relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors"
+              className="btec-press lg:hidden relative inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               <Icon name="verified_user" className="text-[17px] sm:text-[18px]" filled />
               {pendingCount > 0 && (
@@ -120,7 +126,7 @@ export function CanvasHeader({
               onClick={onOpenDownloads}
               aria-label="Download Android & Windows apps"
               title="Download Apps (Android & Windows)"
-              className="inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="btec-press inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Icon name="download" className="text-[18px] sm:text-[19px]" />
               <span className="hidden sm:inline font-label text-xs font-semibold">Apps</span>
@@ -131,7 +137,7 @@ export function CanvasHeader({
             type="button"
             onClick={onToggleDarkMode}
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="btec-press inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <Icon name={darkMode ? 'light_mode' : 'dark_mode'} className="text-[18px] sm:text-[19px]" />
           </button>
@@ -165,7 +171,7 @@ export function CanvasHeader({
                 onClick={onSignOut}
                 title="Sign out"
                 aria-label="Sign out"
-                className="inline-flex items-center justify-center w-6 h-6 rounded-full text-white/90 hover:bg-white/25 hover:text-white transition-colors"
+                className="btec-press inline-flex items-center justify-center w-6 h-6 rounded-full text-white/90 hover:bg-white/25 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
               >
                 <Icon name="logout" className="text-[15px]" />
               </button>
@@ -175,7 +181,8 @@ export function CanvasHeader({
               type="button"
               onClick={onSignIn}
               disabled={signingIn}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 h-8 sm:h-9 rounded-full bg-white text-[#0F172A] font-label text-[11px] sm:text-xs font-semibold shadow-sm hover:bg-white/95 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              aria-label="Sign in with Google"
+              className="btec-press inline-flex items-center gap-1.5 px-2.5 sm:px-4 h-8 sm:h-9 rounded-full bg-white text-[#0F172A] font-label text-[11px] sm:text-xs font-semibold shadow-sm hover:bg-white/95 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               <GoogleLogo className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span className="hidden sm:inline">
@@ -191,23 +198,29 @@ export function CanvasHeader({
       <form
         role="search"
         onSubmit={handleSubmit}
-        className="flex md:hidden items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#111111] text-[#0F172A] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-all"
+        className="flex md:hidden items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#0A0A0A] dark:border dark:border-[#262626] text-[#0F172A] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-shadow"
       >
-        <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#9CA3AF] shrink-0" />
+        <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#A3A3A3] shrink-0" />
         <input
           type="search"
           aria-label={searchPlaceholder}
           placeholder={searchPlaceholder}
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="w-full bg-transparent border-0 p-0 text-sm text-[#0F172A] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-0"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && searchValue) {
+              e.preventDefault();
+              onSearchChange('');
+            }
+          }}
+          className="w-full bg-transparent border-0 p-0 text-sm text-[#0F172A] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#A3A3A3] focus:outline-none focus:ring-0"
         />
         {searchValue && (
           <button
             type="button"
             onClick={() => onSearchChange('')}
             aria-label="Clear search"
-            className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white"
+            className="btec-press p-0.5 rounded-full text-[#64748B] dark:text-[#A3A3A3] hover:text-[#0F172A] dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <Icon name="close" className="text-[16px]" />
           </button>

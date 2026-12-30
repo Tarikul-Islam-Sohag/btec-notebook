@@ -28,15 +28,16 @@ export function BottomNav({ activeTab, onNavigate }: BottomNavProps) {
               type="button"
               onClick={() => onNavigate(item.id)}
               aria-current={active ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              aria-label={item.label}
+              className={`btec-press flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 active
                   ? 'text-brand-purple dark:text-[#60A5FA]'
-                  : 'text-[#474556] dark:text-[#9CA3AF]'
+                  : 'text-[#474556] dark:text-[#A3A3A3] hover:text-[#0F172A] dark:hover:text-white'
               }`}
             >
               <span
                 className={`px-4 py-1 rounded-full flex items-center justify-center transition-colors ${
-                  active ? 'bg-card-lavender dark:bg-[#2563EB]/25' : ''
+                  active ? 'bg-card-lavender dark:bg-[#2563EB]/30' : ''
                 }`}
               >
                 <Icon name={item.icon} className="text-[21px]" filled={active} />

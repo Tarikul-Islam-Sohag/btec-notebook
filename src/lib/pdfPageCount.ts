@@ -3,11 +3,27 @@ import { DRIVE_PDF_PAGE_COUNTS } from './resourcePageCounts';
 const STORAGE_KEY = 'btec_pdf_page_counts';
 const EVENT_NAME = 'btec-pdf-pagecount-detected';
 
+let memoryCache: Record<string, number> | null = null;
+let storageSyncAttached = false;
+
+function ensureStorageSync(): void {
+  if (storageSyncAttached || typeof window === 'undefined') return;
+  storageSyncAttached = true;
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === null || ev.key === STORAGE_KEY) {
+      memoryCache = null;
+    }
+  });
+}
+
 function extractDriveId(url: string): string | undefined {
   if (!url) return undefined;
+  const trimmed = url.trim();
   const m =
-    url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
-    url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+    trimmed.match(/(?:drive|docs)\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+    trimmed.match(
+      /(?:drive\.google\.com\/(?:open|uc)|drive\.usercontent\.google\.com\/download|\/proxy-drive-pdf)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]{10,})/
+    );
   return m ? m[1] : undefined;
 }
 
@@ -26,13 +42,23 @@ export interface PageCountDetectedDetail {
 
 function readMap(): Record<string, number> {
   if (typeof window === 'undefined') return {};
+  ensureStorageSync();
+  if (memoryCache) return memoryCache;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
+    if (!raw) {
+      memoryCache = {};
+      return memoryCache;
+    }
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    memoryCache =
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, number>)
+        : {};
+    return memoryCache;
   } catch {
-    return {};
+    memoryCache = {};
+    return memoryCache;
   }
 }
 
@@ -58,10 +84,11 @@ export function saveCachedPageCount(url: string, pageCount: number): void {
   const rounded = Math.round(pageCount);
   const id = extractDriveId(url);
   try {
-    const map = readMap();
+    const map = { ...readMap() };
     if (map[url] === rounded && (!id || map[`id:${id}`] === rounded)) return;
     map[url] = rounded;
     if (id) map[`id:${id}`] = rounded;
+    memoryCache = map;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
   } catch {
     // ignore storage quota errors
@@ -76,6 +103,7 @@ export function saveCachedPageCount(url: string, pageCount: number): void {
 export function subscribePageCountDetected(
   handler: (detail: PageCountDetectedDetail) => void
 ): () => void {
+  if (typeof window === 'undefined') return () => {};
   const listener = (ev: Event) => {
     const custom = ev as CustomEvent<PageCountDetectedDetail>;
     if (custom.detail?.url && custom.detail.pageCount > 0) {

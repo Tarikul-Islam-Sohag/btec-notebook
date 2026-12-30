@@ -1,5 +1,7 @@
 package bd.edu.btec.notebook.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -11,6 +13,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -30,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import bd.edu.btec.notebook.data.*
 import bd.edu.btec.notebook.ui.theme.BtecColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private enum class AdminSection(val label: String) {
@@ -79,7 +84,6 @@ fun AdminPanelScreen(
     onUpdateDonor: suspend (String, String, String, String, String, String, Int, Boolean) -> Unit,
     onDeleteDonor: (String) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     var section by remember {
         mutableStateOf(
             when {
@@ -103,6 +107,15 @@ fun AdminPanelScreen(
     var showDonorDialog by remember { mutableStateOf(false) }
     var editingDonor by remember { mutableStateOf<BloodDonor?>(null) }
 
+    var busyPendingId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingResources, pendingLabs) { busyPendingId = null }
+    LaunchedEffect(busyPendingId) {
+        if (busyPendingId != null) {
+            kotlinx.coroutines.delay(5000)
+            busyPendingId = null
+        }
+    }
+
     var busyReportId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pdfReports) { busyReportId = null }
     LaunchedEffect(busyReportId) {
@@ -111,6 +124,26 @@ fun AdminPanelScreen(
             busyReportId = null
         }
     }
+
+    var busyTrashId by remember { mutableStateOf<String?>(null) }
+    var cleaningTrash by remember { mutableStateOf(false) }
+    LaunchedEffect(trashItems) {
+        busyTrashId = null
+        cleaningTrash = false
+    }
+    LaunchedEffect(busyTrashId) {
+        if (busyTrashId != null) {
+            kotlinx.coroutines.delay(5000)
+            busyTrashId = null
+        }
+    }
+    LaunchedEffect(cleaningTrash) {
+        if (cleaningTrash) {
+            kotlinx.coroutines.delay(5000)
+            cleaningTrash = false
+        }
+    }
+
     var confirmDeleteTitle by remember { mutableStateOf<String?>(null) }
     var confirmDeleteAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -133,6 +166,9 @@ fun AdminPanelScreen(
     }
     val totalPending = pendingResources.size + pendingLabs.size
     val amberAccent = if (darkMode) BtecColors.DarkAmberAccent else Color(0xFFB45309)
+    val mintAccent = if (darkMode) BtecColors.DarkMintAccent else Color(0xFF059669)
+    val roseAccent = if (darkMode) BtecColors.DarkCoralAccent else Color(0xFFE11D48)
+    val blueAccent = if (darkMode) BtecColors.DarkBlueAccent else Color(0xFF2563EB)
 
     val filteredPendingRes = remember(pendingResources, q) {
         if (q.isEmpty()) pendingResources
@@ -246,276 +282,324 @@ fun AdminPanelScreen(
             }
         }
 
-        LazyColumn(
+        AnimatedContent(
+            targetState = section,
+            transitionSpec = { BtecMotion.screenEnter togetherWith BtecMotion.screenExit },
+            label = "adminSection",
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            when (section) {
-                AdminSection.OVERVIEW -> {
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AdminStatBox(Modifier.weight(1f), "Pending", totalPending, Icons.Filled.PendingActions, amberAccent) {
-                                section = AdminSection.PENDING
-                            }
-                            AdminStatBox(Modifier.weight(1f), "Resources", resources.size, Icons.Filled.FolderOpen, MaterialTheme.colorScheme.primary) {
-                                section = AdminSection.RESOURCES
-                            }
-                        }
-                    }
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AdminStatBox(Modifier.weight(1f), "Subjects", subjects.size, Icons.Filled.MenuBook, MaterialTheme.colorScheme.secondary) {
-                                section = AdminSection.SUBJECTS
-                            }
-                            AdminStatBox(Modifier.weight(1f), "Syllabus", syllabus.size, Icons.Filled.Assignment, Color(0xFF059669)) {
-                                section = AdminSection.SYLLABUS
-                            }
-                        }
-                    }
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AdminStatBox(Modifier.weight(1f), "Reports", pdfReports.size, Icons.Outlined.Flag, Color(0xFFD97706)) {
-                                section = AdminSection.REPORTS
-                            }
-                            AdminStatBox(Modifier.weight(1f), "Trash", trashItems.size, Icons.Outlined.Delete, MaterialTheme.colorScheme.onSurfaceVariant) {
-                                section = AdminSection.TRASH
-                            }
-                        }
-                    }
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            AdminStatBox(Modifier.weight(1f), "Donors", bloodDonors.size, Icons.Filled.Bloodtype, Color(0xFFE11D48)) {
-                                section = AdminSection.DONORS
-                            }
-                            AdminStatBox(Modifier.weight(1f), "Depts", departmentsCount, Icons.Filled.School, MaterialTheme.colorScheme.onSurfaceVariant) {}
-                        }
-                    }
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Quick Actions", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { editingResource = null; showResourceDialog = true },
-                                        shape = RoundedCornerShape(12.dp),
-                                    ) {
-                                        Text("+ Resource", fontSize = 12.sp)
-                                    }
-                                    OutlinedButton(
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { editingSyllabus = null; showSyllabusDialog = true },
-                                        shape = RoundedCornerShape(12.dp),
-                                    ) {
-                                        Text("+ Syllabus", fontSize = 12.sp)
-                                    }
+        ) { activeSection ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (activeSection) {
+                    AdminSection.OVERVIEW -> {
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AdminStatBox(Modifier.weight(1f), "Pending", totalPending, Icons.Filled.PendingActions, amberAccent) {
+                                    section = AdminSection.PENDING
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { editingSubject = null; showSubjectDialog = true },
-                                        shape = RoundedCornerShape(12.dp),
-                                    ) {
-                                        Text("+ Subject", fontSize = 12.sp)
-                                    }
-                                    OutlinedButton(
-                                        modifier = Modifier.weight(1f),
-                                        onClick = { editingDonor = null; showDonorDialog = true },
-                                        shape = RoundedCornerShape(12.dp),
-                                    ) {
-                                        Text("+ Donor", fontSize = 12.sp)
-                                    }
+                                AdminStatBox(Modifier.weight(1f), "Resources", resources.size, Icons.Filled.FolderOpen, MaterialTheme.colorScheme.primary) {
+                                    section = AdminSection.RESOURCES
                                 }
                             }
                         }
-                    }
-                }
-
-                AdminSection.PENDING -> {
-                    val count = filteredPendingRes.size + filteredPendingLabs.size
-                    if (count == 0) {
                         item {
-                            EmptyStateCard(
-                                icon = Icons.Filled.TaskAlt,
-                                title = "All caught up",
-                                subtitle = "No pending submissions waiting for review.",
-                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AdminStatBox(Modifier.weight(1f), "Subjects", subjects.size, Icons.AutoMirrored.Filled.MenuBook, MaterialTheme.colorScheme.secondary) {
+                                    section = AdminSection.SUBJECTS
+                                }
+                                AdminStatBox(Modifier.weight(1f), "Syllabus", syllabus.size, Icons.AutoMirrored.Filled.Assignment, mintAccent) {
+                                    section = AdminSection.SYLLABUS
+                                }
+                            }
                         }
-                    } else {
-                        itemsIndexed(filteredPendingRes) { _, item ->
-                            AdminPendingCard(
-                                meta = "${item.subjectCode} • ${formatCategoryLabel(item.category)}",
-                                title = item.title,
-                                url = item.url,
-                                submittedBy = item.submittedBy,
-                                amberAccent = amberAccent,
-                                onOpenUrl = { onOpenUrl(item.url) },
-                                onApprove = { onApproveResource(item.id) },
-                                onReject = { onRejectResource(item.id) },
-                            )
-                        }
-                        itemsIndexed(filteredPendingLabs) { _, item ->
-                            AdminPendingCard(
-                                meta = "${item.subjectCode} • Lab Report",
-                                title = item.title,
-                                url = item.url,
-                                submittedBy = null,
-                                amberAccent = amberAccent,
-                                onOpenUrl = { onOpenUrl(item.url) },
-                                onApprove = { onApproveLab(item.id) },
-                                onReject = { onRejectLab(item.id) },
-                            )
-                        }
-                    }
-                }
-
-                AdminSection.REPORTS -> {
-                    item {
-                        Text(
-                            "${filteredReports.size} pending report(s) — changes apply only when approved.",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (filteredReports.isEmpty()) {
                         item {
-                            EmptyStateCard(
-                                icon = Icons.Filled.TaskAlt,
-                                title = "No pending reports",
-                                subtitle = "User-reported PDF edits, moves, or removals will appear here.",
-                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AdminStatBox(Modifier.weight(1f), "Reports", pdfReports.size, Icons.Outlined.Flag, amberAccent) {
+                                    section = AdminSection.REPORTS
+                                }
+                                AdminStatBox(Modifier.weight(1f), "Trash", trashItems.size, Icons.Outlined.Delete, MaterialTheme.colorScheme.onSurfaceVariant) {
+                                    section = AdminSection.TRASH
+                                }
+                            }
                         }
-                    } else {
-                        itemsIndexed(filteredReports, key = { _, r -> r.id }) { _, report ->
-                            val actionLabel = when (report.action) {
-                                "remove" -> "Remove PDF"
-                                "rename" -> "Change Name"
-                                else -> "Move / Subject"
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AdminStatBox(Modifier.weight(1f), "Donors", bloodDonors.size, Icons.Filled.Bloodtype, roseAccent) {
+                                    section = AdminSection.DONORS
+                                }
+                                AdminStatBox(Modifier.weight(1f), "Depts", departmentsCount, Icons.Filled.School, MaterialTheme.colorScheme.onSurfaceVariant) {}
                             }
-                            val badgeColor = when (report.action) {
-                                "remove" -> Color(0xFFE11D48)
-                                "rename" -> Color(0xFF2563EB)
-                                else -> Color(0xFFD97706)
-                            }
+                        }
+                        item {
+                            val resBtnIx = rememberBtecInteraction()
+                            val sylBtnIx = rememberBtecInteraction()
+                            val subBtnIx = rememberBtecInteraction()
+                            val donBtnIx = rememberBtecInteraction()
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = badgeColor.copy(alpha = 0.14f),
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Quick Actions", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            modifier = Modifier.weight(1f).pressScale(resBtnIx),
+                                            interactionSource = resBtnIx,
+                                            onClick = { editingResource = null; showResourceDialog = true },
+                                            shape = RoundedCornerShape(12.dp),
                                         ) {
+                                            Text("+ Resource", fontSize = 12.sp)
+                                        }
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f).pressScale(sylBtnIx),
+                                            interactionSource = sylBtnIx,
+                                            onClick = { editingSyllabus = null; showSyllabusDialog = true },
+                                            shape = RoundedCornerShape(12.dp),
+                                        ) {
+                                            Text("+ Syllabus", fontSize = 12.sp)
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f).pressScale(subBtnIx),
+                                            interactionSource = subBtnIx,
+                                            onClick = { editingSubject = null; showSubjectDialog = true },
+                                            shape = RoundedCornerShape(12.dp),
+                                        ) {
+                                            Text("+ Subject", fontSize = 12.sp)
+                                        }
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f).pressScale(donBtnIx),
+                                            interactionSource = donBtnIx,
+                                            onClick = { editingDonor = null; showDonorDialog = true },
+                                            shape = RoundedCornerShape(12.dp),
+                                        ) {
+                                            Text("+ Donor", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    AdminSection.PENDING -> {
+                        val count = filteredPendingRes.size + filteredPendingLabs.size
+                        if (count == 0) {
+                            item {
+                                EmptyStateCard(
+                                    icon = Icons.Filled.TaskAlt,
+                                    title = "All caught up",
+                                    subtitle = "No pending submissions waiting for review.",
+                                )
+                            }
+                        } else {
+                            itemsIndexed(filteredPendingRes, key = { _, item -> "res_${item.id}" }) { _, item ->
+                                val itemKey = "res:${item.id}"
+                                val isBusy = busyPendingId == itemKey
+                                AdminPendingCard(
+                                    meta = "${item.subjectCode} • ${formatCategoryLabel(item.category)}",
+                                    title = item.title,
+                                    url = item.url,
+                                    submittedBy = item.submittedBy,
+                                    amberAccent = amberAccent,
+                                    busy = isBusy,
+                                    onOpenUrl = { onOpenUrl(item.url) },
+                                    onApprove = {
+                                        if (busyPendingId == null) {
+                                            busyPendingId = itemKey
+                                            onApproveResource(item.id)
+                                        }
+                                    },
+                                    onReject = {
+                                        if (busyPendingId == null) {
+                                            busyPendingId = itemKey
+                                            onRejectResource(item.id)
+                                        }
+                                    },
+                                )
+                            }
+                            itemsIndexed(filteredPendingLabs, key = { _, item -> "lab_${item.id}" }) { _, item ->
+                                val itemKey = "lab:${item.id}"
+                                val isBusy = busyPendingId == itemKey
+                                AdminPendingCard(
+                                    meta = "${item.subjectCode} • Lab Report",
+                                    title = item.title,
+                                    url = item.url,
+                                    submittedBy = null,
+                                    amberAccent = amberAccent,
+                                    busy = isBusy,
+                                    onOpenUrl = { onOpenUrl(item.url) },
+                                    onApprove = {
+                                        if (busyPendingId == null) {
+                                            busyPendingId = itemKey
+                                            onApproveLab(item.id)
+                                        }
+                                    },
+                                    onReject = {
+                                        if (busyPendingId == null) {
+                                            busyPendingId = itemKey
+                                            onRejectLab(item.id)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    AdminSection.REPORTS -> {
+                        item {
+                            Text(
+                                "${filteredReports.size} pending report(s) — changes apply only when approved.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (filteredReports.isEmpty()) {
+                            item {
+                                EmptyStateCard(
+                                    icon = Icons.Filled.TaskAlt,
+                                    title = "No pending reports",
+                                    subtitle = "User-reported PDF edits, moves, or removals will appear here.",
+                                )
+                            }
+                        } else {
+                            itemsIndexed(filteredReports, key = { _, r -> r.id }) { _, report ->
+                                val actionLabel = when (report.action) {
+                                    "remove" -> "Remove PDF"
+                                    "rename" -> "Change Name"
+                                    else -> "Move / Subject"
+                                }
+                                val badgeColor = when (report.action) {
+                                    "remove" -> roseAccent
+                                    "rename" -> blueAccent
+                                    else -> amberAccent
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = badgeColor.copy(alpha = 0.16f),
+                                            ) {
+                                                Text(
+                                                    actionLabel,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = badgeColor,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                                )
+                                            }
                                             Text(
-                                                actionLabel,
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = badgeColor,
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                                formatDisplayDate(report.createdAt),
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 10.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                         Text(
-                                            formatDisplayDate(report.createdAt),
+                                            report.resourceTitle,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                        )
+                                        Text(
+                                            "Current: ${report.currentDepartment} L${report.currentLevel}T${report.currentTerm} • ${report.currentSubjectCode} • ${formatCategoryLabel(report.currentCategory)}",
                                             fontFamily = FontFamily.Monospace,
-                                            fontSize = 10.sp,
+                                            fontSize = 10.5.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                    }
-                                    Text(
-                                        report.resourceTitle,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                    )
-                                    Text(
-                                        "Current: ${report.currentDepartment} L${report.currentLevel}T${report.currentTerm} • ${report.currentSubjectCode} • ${formatCategoryLabel(report.currentCategory)}",
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 10.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    if (report.action == "rename" && report.suggestedTitle.isNotBlank()) {
-                                        Text(
-                                            "New name → ${report.suggestedTitle}",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    } else if (report.action == "move") {
-                                        Text(
-                                            "Move to → ${report.suggestedDepartment ?: report.currentDepartment} L${report.suggestedLevel ?: report.currentLevel}T${report.suggestedTerm ?: report.currentTerm} • ${report.suggestedSubjectCode ?: report.currentSubjectCode} • ${formatCategoryLabel(report.suggestedCategory ?: report.currentCategory)}",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                    if (report.reason.isNotBlank()) {
-                                        Text(
-                                            "Reason: ${report.reason}",
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                    Text(
-                                        "Reported by: ${report.reportedBy}",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        TextButton(
-                                            onClick = { onOpenUrl(report.resourceUrl) },
-                                            contentPadding = PaddingValues(horizontal = 6.dp),
-                                        ) {
-                                            Icon(Icons.Outlined.Link, null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Open", fontSize = 12.sp)
+                                        if (report.action == "rename" && report.suggestedTitle.isNotBlank()) {
+                                            Text(
+                                                "New name → ${report.suggestedTitle}",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        } else if (report.action == "move") {
+                                            Text(
+                                                "Move to → ${report.suggestedDepartment ?: report.currentDepartment} L${report.suggestedLevel ?: report.currentLevel}T${report.suggestedTerm ?: report.currentTerm} • ${report.suggestedSubjectCode ?: report.currentSubjectCode} • ${formatCategoryLabel(report.suggestedCategory ?: report.currentCategory)}",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
                                         }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            val reportBusy = busyReportId == report.id
-                                            OutlinedButton(
-                                                enabled = !reportBusy,
-                                                onClick = {
-                                                    busyReportId = report.id
-                                                    onRejectReport(report.id)
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        if (report.reason.isNotBlank()) {
+                                            Text(
+                                                "Reason: ${report.reason}",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        Text(
+                                            "Reported by: ${report.reportedBy}",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            TextButton(
+                                                onClick = { onOpenUrl(report.resourceUrl) },
+                                                contentPadding = PaddingValues(horizontal = 6.dp),
                                             ) {
-                                                Text(if (reportBusy) "..." else "Dismiss", fontSize = 12.sp)
+                                                Icon(Icons.Outlined.Link, null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Open", fontSize = 12.sp)
                                             }
-                                            Button(
-                                                enabled = !reportBusy,
-                                                onClick = {
-                                                    busyReportId = report.id
-                                                    onApproveReport(report)
-                                                },
-                                                shape = RoundedCornerShape(10.dp),
-                                                colors = if (report.action == "remove") {
-                                                    ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
-                                                } else {
-                                                    ButtonDefaults.buttonColors()
-                                                },
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                            ) {
-                                                Text(if (reportBusy) "..." else "Approve", fontSize = 12.sp)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                val reportBusy = busyReportId == report.id
+                                                OutlinedButton(
+                                                    enabled = !reportBusy,
+                                                    onClick = {
+                                                        if (busyReportId == null) {
+                                                            busyReportId = report.id
+                                                            onRejectReport(report.id)
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                ) {
+                                                    Text(if (reportBusy) "..." else "Dismiss", fontSize = 12.sp)
+                                                }
+                                                Button(
+                                                    enabled = !reportBusy,
+                                                    onClick = {
+                                                        if (busyReportId == null) {
+                                                            busyReportId = report.id
+                                                            onApproveReport(report)
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    colors = if (report.action == "remove") {
+                                                        ButtonDefaults.buttonColors(
+                                                            containerColor = Color(0xFFE11D48),
+                                                            contentColor = Color.White,
+                                                        )
+                                                    } else {
+                                                        ButtonDefaults.buttonColors()
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                                ) {
+                                                    Text(if (reportBusy) "..." else "Approve", fontSize = 12.sp)
+                                                }
                                             }
                                         }
                                     }
@@ -523,181 +607,204 @@ fun AdminPanelScreen(
                             }
                         }
                     }
-                }
 
-                AdminSection.RESOURCES -> {
-                    item {
-                        Text(
-                            "${filteredResources.size} of ${resources.size} approved resources",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    itemsIndexed(filteredResources) { _, item ->
-                        AdminItemCard(
-                            meta = "${item.subjectCode} • ${item.department} L${item.level}T${item.term} • ${item.platform}",
-                            title = item.title,
-                            subtitle = "${formatCategoryLabel(item.category)} • ${formatDisplayDate(item.uploadDate)}",
-                            onOpen = { onOpenUrl(item.url) },
-                            onEdit = { editingResource = item; showResourceDialog = true },
-                            onDelete = {
-                                confirmDeleteTitle = item.title
-                                confirmDeleteAction = { onDeleteResource(item.id) }
-                            },
-                        )
-                    }
-                }
-
-                AdminSection.SYLLABUS -> {
-                    item {
-                        Text(
-                            "${filteredSyllabus.size} syllabus PDFs",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    itemsIndexed(filteredSyllabus) { _, item ->
-                        AdminItemCard(
-                            meta = "${item.department} • Level ${item.level} Term ${item.term}",
-                            title = item.title,
-                            subtitle = "${item.subjectCode} — ${item.subjectName}",
-                            onOpen = { onOpenUrl(item.url) },
-                            onEdit = { editingSyllabus = item; showSyllabusDialog = true },
-                            onDelete = {
-                                confirmDeleteTitle = item.title
-                                confirmDeleteAction = { onDeleteSyllabus(item.id) }
-                            },
-                        )
-                    }
-                }
-
-                AdminSection.SUBJECTS -> {
-                    item {
-                        Text(
-                            "${filteredSubjects.size} subjects",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    itemsIndexed(filteredSubjects) { _, item ->
-                        val files = resources.count { it.subjectCode == item.code && it.department == item.department }
-                        AdminItemCard(
-                            meta = "${item.code} • ${item.department} L${item.level}T${item.term}" + if (item.isPractical) " • Lab" else "",
-                            title = item.name,
-                            subtitle = "$files linked file(s)",
-                            onOpen = null,
-                            onEdit = { editingSubject = item; showSubjectDialog = true },
-                            onDelete = {
-                                confirmDeleteTitle = "${item.code} ${item.name}"
-                                confirmDeleteAction = { onDeleteSubject(item.id) }
-                            },
-                        )
-                    }
-                }
-
-                AdminSection.DONORS -> {
-                    item {
-                        Text(
-                            "${filteredDonors.size} blood donors (public directory stays read-only)",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (filteredDonors.isEmpty()) {
+                    AdminSection.RESOURCES -> {
                         item {
-                            EmptyStateCard(
-                                icon = Icons.Filled.Bloodtype,
-                                title = "No blood donors yet",
-                                subtitle = "Tap Add to insert verified donors into Firestore.",
+                            Text(
+                                "${filteredResources.size} of ${resources.size} approved resources",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    } else {
-                        itemsIndexed(filteredDonors) { _, d ->
+                        itemsIndexed(filteredResources, key = { _, item -> item.id }) { _, item ->
                             AdminItemCard(
-                                meta = "${d.bloodGroup} • ${d.department} Batch ${d.batch} • " + if (d.available) "Available" else "Unavailable",
-                                title = d.name,
-                                subtitle = "${d.contactNumber} • ${d.location}",
-                                onOpen = null,
-                                onEdit = { editingDonor = d; showDonorDialog = true },
+                                meta = "${item.subjectCode} • ${item.department} L${item.level}T${item.term} • ${item.platform}",
+                                title = item.title,
+                                subtitle = "${formatCategoryLabel(item.category)} • ${formatDisplayDate(item.uploadDate)}",
+                                onOpen = { onOpenUrl(item.url) },
+                                onEdit = { editingResource = item; showResourceDialog = true },
                                 onDelete = {
-                                    confirmDeleteTitle = d.name
-                                    confirmDeleteAction = { onDeleteDonor(d.id) }
+                                    confirmDeleteTitle = item.title
+                                    confirmDeleteAction = { onDeleteResource(item.id) }
                                 },
                             )
                         }
                     }
-                }
 
-                AdminSection.TRASH -> {
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                    AdminSection.SYLLABUS -> {
+                        item {
                             Text(
-                                "${filteredTrash.size} item(s) — auto-recovery for 30 days",
+                                "${filteredSyllabus.size} syllabus PDFs",
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (expiredTrashCount > 0) {
-                                TextButton(onClick = onCleanExpiredTrash) {
-                                    Text("Clean ($expiredTrashCount)", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                                }
+                        }
+                        itemsIndexed(filteredSyllabus, key = { _, item -> item.id }) { _, item ->
+                            AdminItemCard(
+                                meta = "${item.department} • Level ${item.level} Term ${item.term}",
+                                title = item.title,
+                                subtitle = "${item.subjectCode} — ${item.subjectName}",
+                                onOpen = { onOpenUrl(item.url) },
+                                onEdit = { editingSyllabus = item; showSyllabusDialog = true },
+                                onDelete = {
+                                    confirmDeleteTitle = item.title
+                                    confirmDeleteAction = { onDeleteSyllabus(item.id) }
+                                },
+                            )
+                        }
+                    }
+
+                    AdminSection.SUBJECTS -> {
+                        item {
+                            Text(
+                                "${filteredSubjects.size} subjects",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        itemsIndexed(filteredSubjects, key = { _, item -> item.id }) { _, item ->
+                            val files = resources.count { it.subjectCode == item.code && it.department == item.department }
+                            AdminItemCard(
+                                meta = "${item.code} • ${item.department} L${item.level}T${item.term}" + if (item.isPractical) " • Lab" else "",
+                                title = item.name,
+                                subtitle = "$files linked file(s)",
+                                onOpen = null,
+                                onEdit = { editingSubject = item; showSubjectDialog = true },
+                                onDelete = {
+                                    confirmDeleteTitle = "${item.code} ${item.name}"
+                                    confirmDeleteAction = { onDeleteSubject(item.id) }
+                                },
+                            )
+                        }
+                    }
+
+                    AdminSection.DONORS -> {
+                        item {
+                            Text(
+                                "${filteredDonors.size} blood donors (public directory stays read-only)",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (filteredDonors.isEmpty()) {
+                            item {
+                                EmptyStateCard(
+                                    icon = Icons.Filled.Bloodtype,
+                                    title = "No blood donors yet",
+                                    subtitle = "Tap Add to insert verified donors into Firestore.",
+                                )
+                            }
+                        } else {
+                            itemsIndexed(filteredDonors, key = { _, d -> d.id }) { _, d ->
+                                AdminItemCard(
+                                    meta = "${d.bloodGroup} • ${d.department} Batch ${d.batch} • " + if (d.available) "Available" else "Unavailable",
+                                    title = d.name,
+                                    subtitle = "${d.contactNumber} • ${d.location}",
+                                    onOpen = null,
+                                    onEdit = { editingDonor = d; showDonorDialog = true },
+                                    onDelete = {
+                                        confirmDeleteTitle = d.name
+                                        confirmDeleteAction = { onDeleteDonor(d.id) }
+                                    },
+                                )
                             }
                         }
                     }
-                    if (filteredTrash.isEmpty()) {
+
+                    AdminSection.TRASH -> {
                         item {
-                            EmptyStateCard(
-                                icon = Icons.Outlined.Delete,
-                                title = "Trash is empty",
-                                subtitle = "Deleted items stay here for 30 days so you can restore them anytime.",
-                            )
-                        }
-                    } else {
-                        itemsIndexed(filteredTrash, key = { _, t -> t.id }) { _, trash ->
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        "${trash.originalCollection} • deleted ${formatDisplayDate(trash.deletedAt)}",
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(trash.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                    Text(
-                                        "By ${trash.deletedBy} • expires ${formatDisplayDate(trash.expiresAt)}",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                Text(
+                                    "${filteredTrash.size} item(s) — auto-recovery for 30 days",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (expiredTrashCount > 0) {
+                                    TextButton(
+                                        enabled = !cleaningTrash,
+                                        onClick = {
+                                            if (!cleaningTrash) {
+                                                cleaningTrash = true
+                                                onCleanExpiredTrash()
+                                            }
+                                        },
                                     ) {
-                                        TextButton(
-                                            onClick = {
-                                                confirmDeleteTitle = trash.title
-                                                confirmDeleteAction = { onDeleteTrashForever(trash.id) }
-                                            },
+                                        Text(
+                                            if (cleaningTrash) "Cleaning..." else "Clean ($expiredTrashCount)",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (filteredTrash.isEmpty()) {
+                            item {
+                                EmptyStateCard(
+                                    icon = Icons.Outlined.Delete,
+                                    title = "Trash is empty",
+                                    subtitle = "Deleted items stay here for 30 days so you can restore them anytime.",
+                                )
+                            }
+                        } else {
+                            itemsIndexed(filteredTrash, key = { _, t -> t.id }) { _, trash ->
+                                val trashBusy = busyTrashId == trash.id
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text(
+                                            "${trash.originalCollection} • deleted ${formatDisplayDate(trash.deletedAt)}",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(trash.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(
+                                            "By ${trash.deletedBy} • expires ${formatDisplayDate(trash.expiresAt)}",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                                         ) {
-                                            Text("Delete Forever", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                                        }
-                                        FilledTonalButton(
-                                            onClick = { onRestoreTrash(trash) },
-                                            shape = RoundedCornerShape(10.dp),
-                                        ) {
-                                            Icon(Icons.Outlined.RestoreFromTrash, null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Restore", fontSize = 12.sp)
+                                            TextButton(
+                                                enabled = !trashBusy,
+                                                onClick = {
+                                                    confirmDeleteTitle = trash.title
+                                                    confirmDeleteAction = {
+                                                        busyTrashId = trash.id
+                                                        onDeleteTrashForever(trash.id)
+                                                    }
+                                                },
+                                            ) {
+                                                Text("Delete Forever", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                                            }
+                                            FilledTonalButton(
+                                                enabled = !trashBusy,
+                                                onClick = {
+                                                    if (busyTrashId == null) {
+                                                        busyTrashId = trash.id
+                                                        onRestoreTrash(trash)
+                                                    }
+                                                },
+                                                shape = RoundedCornerShape(10.dp),
+                                            ) {
+                                                Icon(Icons.Outlined.RestoreFromTrash, null, modifier = Modifier.size(16.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(if (trashBusy) "..." else "Restore", fontSize = 12.sp)
+                                            }
                                         }
                                     }
                                 }
@@ -705,9 +812,9 @@ fun AdminPanelScreen(
                         }
                     }
                 }
-            }
 
-            item { Spacer(Modifier.height(14.dp)) }
+                item { Spacer(Modifier.height(14.dp)) }
+            }
         }
     }
 
@@ -721,9 +828,10 @@ fun AdminPanelScreen(
                 Button(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     onClick = {
-                        confirmDeleteAction?.invoke()
+                        val action = confirmDeleteAction
                         confirmDeleteTitle = null
                         confirmDeleteAction = null
+                        action?.invoke()
                     },
                 ) { Text("Delete") }
             },
@@ -806,12 +914,14 @@ private fun AdminStatBox(
     accent: Color,
     onClick: () -> Unit,
 ) {
+    val interaction = rememberBtecInteraction()
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier,
+        modifier = modifier.pressScale(interaction),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -831,6 +941,7 @@ private fun AdminPendingCard(
     url: String,
     submittedBy: String?,
     amberAccent: Color,
+    busy: Boolean = false,
     onOpenUrl: () -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit,
@@ -864,15 +975,16 @@ private fun AdminPendingCard(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 FilledTonalButton(
+                    enabled = !busy,
                     onClick = onReject,
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
                     shape = RoundedCornerShape(12.dp),
-                ) { Text("Reject", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-                Button(onClick = onApprove, shape = RoundedCornerShape(12.dp)) {
-                    Text("Approve", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                ) { Text(if (busy) "..." else "Reject", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                Button(enabled = !busy, onClick = onApprove, shape = RoundedCornerShape(12.dp)) {
+                    Text(if (busy) "..." else "Approve", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -888,11 +1000,14 @@ private fun AdminItemCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val interaction = rememberBtecInteraction()
     Surface(
+        onClick = onOpen ?: onEdit,
+        interactionSource = interaction,
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().pressScale(interaction),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(meta, fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
@@ -994,14 +1109,20 @@ private fun AdminResourceDialog(
             Button(
                 enabled = !busy,
                 onClick = {
-                    if (title.isBlank()) { error = "Title is required."; return@Button }
-                    if (!isValidResourceUrl(url)) { error = "Use a valid Google Drive https:// link."; return@Button }
+                    if (busy) return@Button
+                    val cleanTitle = title.trim()
+                    val cleanUrl = url.trim()
+                    val cleanDesc = description.trim()
+                    if (cleanTitle.isBlank()) { error = "Title is required."; return@Button }
+                    if (!isValidResourceUrl(cleanUrl)) { error = "Use a valid Google Drive https:// link."; return@Button }
                     if (activeSubject == null) { error = "No subject for this semester."; return@Button }
                     busy = true; error = null
                     scope.launch {
                         try {
-                            onSave(activeSubject, title, url, category, description)
+                            onSave(activeSubject, cleanTitle, cleanUrl, category, cleanDesc)
                             onDismiss()
+                        } catch (ce: CancellationException) {
+                            throw ce
                         } catch (e: Exception) {
                             error = e.message ?: "Failed to save."
                         } finally {
@@ -1049,13 +1170,20 @@ private fun AdminSyllabusDialog(
             Button(
                 enabled = !busy,
                 onClick = {
-                    if (code.isBlank() || subjectName.isBlank() || title.isBlank()) { error = "All fields required."; return@Button }
-                    if (!isValidResourceUrl(url)) { error = "Use a valid Google Drive https:// link."; return@Button }
+                    if (busy) return@Button
+                    val cleanCode = code.trim()
+                    val cleanSubjectName = subjectName.trim()
+                    val cleanTitle = title.trim()
+                    val cleanUrl = url.trim()
+                    if (cleanCode.isBlank() || cleanSubjectName.isBlank() || cleanTitle.isBlank()) { error = "All fields required."; return@Button }
+                    if (!isValidResourceUrl(cleanUrl)) { error = "Use a valid Google Drive https:// link."; return@Button }
                     busy = true; error = null
                     scope.launch {
                         try {
-                            onSave(dept, level, term, code, subjectName, title, url)
+                            onSave(dept, level, term, cleanCode, cleanSubjectName, cleanTitle, cleanUrl)
                             onDismiss()
+                        } catch (ce: CancellationException) {
+                            throw ce
                         } catch (e: Exception) {
                             error = e.message ?: "Failed to save."
                         } finally {
@@ -1104,12 +1232,17 @@ private fun AdminSubjectDialog(
             Button(
                 enabled = !busy,
                 onClick = {
-                    if (code.isBlank() || name.isBlank()) { error = "Code and name required."; return@Button }
+                    if (busy) return@Button
+                    val cleanCode = code.trim()
+                    val cleanName = name.trim()
+                    if (cleanCode.isBlank() || cleanName.isBlank()) { error = "Code and name required."; return@Button }
                     busy = true; error = null
                     scope.launch {
                         try {
-                            onSave(code, name, dept, level, term, practical)
+                            onSave(cleanCode, cleanName, dept, level, term, practical)
                             onDismiss()
+                        } catch (ce: CancellationException) {
+                            throw ce
                         } catch (e: Exception) {
                             error = e.message ?: "Failed to save."
                         } finally {
@@ -1174,13 +1307,19 @@ private fun AdminDonorDialog(
             Button(
                 enabled = !busy,
                 onClick = {
-                    if (name.isBlank() || location.isBlank()) { error = "Name and location required."; return@Button }
-                    if (!Regex("^[+0-9 ()-]{6,30}$").matches(phone.trim())) { error = "Enter valid phone number."; return@Button }
+                    if (busy) return@Button
+                    val cleanName = name.trim()
+                    val cleanPhone = phone.trim()
+                    val cleanLocation = location.trim()
+                    if (cleanName.isBlank() || cleanLocation.isBlank()) { error = "Name and location required."; return@Button }
+                    if (!Regex("^[+0-9 ()-]{6,30}$").matches(cleanPhone)) { error = "Enter valid phone number."; return@Button }
                     busy = true; error = null
                     scope.launch {
                         try {
-                            onSave(name, bg, phone, location, dept, batch, available)
+                            onSave(cleanName, bg, cleanPhone, cleanLocation, dept, batch, available)
                             onDismiss()
+                        } catch (ce: CancellationException) {
+                            throw ce
                         } catch (e: Exception) {
                             error = e.message ?: "Failed to save."
                         } finally {

@@ -1,5 +1,6 @@
 package bd.edu.btec.notebook
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -12,6 +13,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -33,17 +37,20 @@ import bd.edu.btec.notebook.ui.theme.BtecNotebookTheme
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
-import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+
+private val PDF_URL_REGEX = Regex("\\.pdf(\\?.*)?$", RegexOption.IGNORE_CASE)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
@@ -161,6 +168,9 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         }
     }
 
+    var user by remember { mutableStateOf<FirebaseUser?>(repo.auth.currentUser) }
+    var isAdmin by remember { mutableStateOf(false) }
+
     // Intercept Android Back button/gesture across every screen, modal, PDF viewer, and tab
     BackHandler(enabled = reportTarget != null || pdfTarget != null || addModalOpen || openedSubject != null || tabBackStack.isNotEmpty() || activeTab != AppTab.HOME) {
         when {
@@ -168,7 +178,17 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             pdfTarget != null -> pdfTarget = null
             addModalOpen -> addModalOpen = false
             openedSubject != null -> openedSubject = null
-            tabBackStack.isNotEmpty() -> activeTab = tabBackStack.removeAt(tabBackStack.lastIndex)
+            tabBackStack.isNotEmpty() -> {
+                var prev: AppTab? = null
+                while (tabBackStack.isNotEmpty()) {
+                    val candidate = tabBackStack.removeAt(tabBackStack.lastIndex)
+                    if (candidate != AppTab.ADMIN || isAdmin) {
+                        prev = candidate
+                        break
+                    }
+                }
+                activeTab = prev ?: AppTab.HOME
+            }
             activeTab != AppTab.HOME -> activeTab = AppTab.HOME
         }
     }
@@ -184,9 +204,6 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             AppTab.ADMIN to "",
         )
     }
-
-    var user by remember { mutableStateOf<FirebaseUser?>(repo.auth.currentUser) }
-    var isAdmin by remember { mutableStateOf(false) }
 
     var departments by remember { mutableStateOf<List<Department>>(emptyList()) }
     var subjects by remember { mutableStateOf<List<Subject>>(emptyList()) }
@@ -248,6 +265,8 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             labReports = data.labReports
             syllabus = data.syllabus
             bloodDonors = data.bloodDonors
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             loadError = e.message ?: "Unable to load resources. Check internet connection."
         } finally {
@@ -285,10 +304,15 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     val signInLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
+        if (result.resultCode == Activity.RESULT_CANCELED && result.data == null) {
+            pendingOpenAddAfterLogin = false
+            scope.launch { snackbarHostState.showSnackbar("Google Sign-In cancelled.") }
+            return@rememberLauncherForActivityResult
+        }
         val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
         try {
             val account = task.getResult(ApiException::class.java)
-            val idToken = account.idToken ?: throw IllegalStateException("No ID token received")
+            val idToken = account.idToken ?: throw IllegalStateException("Google Sign-In configuration missing ID token.")
             val cred = GoogleAuthProvider.getCredential(idToken, null)
             scope.launch {
                 try {
@@ -299,22 +323,38 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         pendingOpenAddAfterLogin = false
                         addModalOpen = true
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     pendingOpenAddAfterLogin = false
-                    snackbarHostState.showSnackbar("Sign-in failed: ${e.message}")
+                    snackbarHostState.showSnackbar("Sign-in failed: ${e.message ?: "Please try again."}")
                 }
             }
+        } catch (e: ApiException) {
+            pendingOpenAddAfterLogin = false
+            val msg = when (e.statusCode) {
+                CommonStatusCodes.CANCELED, 12501 -> "Google Sign-In cancelled."
+                CommonStatusCodes.NETWORK_ERROR -> "Network error during Google Sign-In. Check connection."
+                else -> "Google Sign-In failed (code ${e.statusCode})."
+            }
+            scope.launch { snackbarHostState.showSnackbar(msg) }
         } catch (e: Exception) {
             pendingOpenAddAfterLogin = false
-            scope.launch { snackbarHostState.showSnackbar("Google Sign-In cancelled or unavailable.") }
+            scope.launch { snackbarHostState.showSnackbar(e.message ?: "Google Sign-In unavailable.") }
         }
     }
 
     fun startGoogleSignIn() {
+        if (webClientId.isBlank()) {
+            pendingOpenAddAfterLogin = false
+            scope.launch { snackbarHostState.showSnackbar("Google Sign-In is not configured in this build.") }
+            return
+        }
         googleSignInClient.signOut().addOnCompleteListener {
             try {
                 signInLauncher.launch(googleSignInClient.signInIntent)
             } catch (_: Exception) {
+                pendingOpenAddAfterLogin = false
                 scope.launch { snackbarHostState.showSnackbar("Google Sign-In unavailable on this device.") }
             }
         }
@@ -332,7 +372,13 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             if (activeTab == AppTab.ADMIN) activeTab = AppTab.HOME
             return@LaunchedEffect
         }
-        val allowed = repo.checkIsAdmin(currentUser)
+        val allowed = try {
+            repo.checkIsAdmin(currentUser)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
         if (repo.auth.currentUser?.uid != currentUser.uid) return@LaunchedEffect
         isAdmin = allowed
         if (!allowed) {
@@ -366,7 +412,6 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     }
 
     val activeOpened = openedSubject
-    var subjectSearchQuery by remember(activeOpened?.id) { mutableStateOf("") }
 
     val (title, placeholder) = when (activeTab) {
         AppTab.HOME -> "BTEC NOTEBOOK" to "Search notes, syllabus, pinned..."
@@ -410,7 +455,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         )
 
         val isDriveFile = extractDriveFileId(url) != null
-        val isPdfUrl = Regex("\\.pdf(\\?.*)?$", RegexOption.IGNORE_CASE).containsMatchIn(url)
+        val isPdfUrl = PDF_URL_REGEX.containsMatchIn(url)
         if (isDriveFile || isPdfUrl) {
             pdfTarget = PdfViewerTarget(
                 title = label,
@@ -450,7 +495,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     fun openRecentItem(item: RecentlyViewedItem) {
         recordViewed(item.copy(viewedAt = nowIsoUtc()))
         val isDriveFile = extractDriveFileId(item.url) != null
-        val isPdfUrl = item.url.lowercase().endsWith(".pdf")
+        val isPdfUrl = PDF_URL_REGEX.containsMatchIn(item.url)
         if (!item.directPdfUrl.isNullOrBlank() || isDriveFile || isPdfUrl) {
             pdfTarget = PdfViewerTarget(
                 title = item.title,
@@ -558,25 +603,30 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         .padding(innerPadding)
                         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
                 ) {
-                    tabStateHolder.SaveableStateProvider(key = activeTab.name) {
-                        when {
-                            loadError != null && departments.isEmpty() && activeTab != AppTab.HOME && activeTab != AppTab.SAVED -> {
-                                Column(
-                                    modifier = Modifier.fillMaxSize().padding(24.dp),
-                                    verticalArrangement = Arrangement.Center,
-                                ) {
-                                    Text(
-                                        loadError!!,
-                                        color = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.padding(bottom = 12.dp),
-                                    )
-                                    Button(onClick = { scope.launch { refreshPublicData() } }) {
-                                        Text("Retry")
+                    AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = { BtecMotion.screenEnter togetherWith BtecMotion.screenExit },
+                        label = "tabSwitch",
+                    ) { currentTab ->
+                        tabStateHolder.SaveableStateProvider(key = currentTab.name) {
+                            when {
+                                loadError != null && departments.isEmpty() && currentTab != AppTab.HOME && currentTab != AppTab.SAVED -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Text(
+                                            loadError!!,
+                                            color = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.padding(bottom = 12.dp),
+                                        )
+                                        Button(onClick = { scope.launch { refreshPublicData() } }) {
+                                            Text("Retry")
+                                        }
                                     }
                                 }
-                            }
 
-                            activeTab == AppTab.HOME -> HomeScreen(
+                                currentTab == AppTab.HOME -> HomeScreen(
                         departments = departments,
                         subjects = subjects,
                         resources = resources,
@@ -600,7 +650,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onQuickAdd = { requestAddFile(null, "Class Notes") },
                     )
 
-                    activeTab == AppTab.NOTES -> NotesScreen(
+                    currentTab == AppTab.NOTES -> NotesScreen(
                         subjects = subjects,
                         resources = resources,
                         searchQuery = searchMap[AppTab.NOTES].orEmpty(),
@@ -615,7 +665,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onOpenSubject = { subj -> openedSubject = subj },
                     )
 
-                    activeTab == AppTab.SAVED -> SavedPdfsScreen(
+                    currentTab == AppTab.SAVED -> SavedPdfsScreen(
                         pinnedPdfs = pinnedPdfs,
                         searchQuery = searchMap[AppTab.SAVED].orEmpty(),
                         darkMode = darkMode,
@@ -625,7 +675,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onBrowseNotes = { navigateToTab(AppTab.NOTES) },
                     )
 
-                    activeTab == AppTab.QUESTIONBANK -> QuestionbankScreen(
+                    currentTab == AppTab.QUESTIONBANK -> QuestionbankScreen(
                         resources = resources,
                         searchQuery = searchMap[AppTab.QUESTIONBANK].orEmpty(),
                         darkMode = darkMode,
@@ -634,7 +684,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onReportResource = ::openReportForResource,
                     )
 
-                    activeTab == AppTab.BLOOD -> BloodScreen(
+                    currentTab == AppTab.BLOOD -> BloodScreen(
                         bloodDonors = bloodDonors,
                         searchQuery = searchMap[AppTab.BLOOD].orEmpty(),
                         loading = loadingPublic,
@@ -642,7 +692,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onCallDonor = ::callNumber,
                     )
 
-                    activeTab == AppTab.SYLLABUS -> SyllabusScreen(
+                    currentTab == AppTab.SYLLABUS -> SyllabusScreen(
                         syllabus = syllabus,
                         selectedDept = savedDept,
                         onSelectDept = ::updateDept,
@@ -651,7 +701,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onOpenSyllabusPdf = ::openSyllabusPdf,
                     )
 
-                    activeTab == AppTab.ADMIN && isAdmin -> AdminPanelScreen(
+                    currentTab == AppTab.ADMIN && isAdmin -> AdminPanelScreen(
                         departmentsCount = departments.size,
                         subjects = subjects,
                         resources = resources,
@@ -851,13 +901,22 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                             }
                         },
                     )
+                            }
                         }
                     }
                 }
             }
 
             // Layer 2: SubjectDetail overlay stays mounted beneath PdfViewer so Back restores exact scroll
-            if (activeOpened != null) {
+            var lastOpenedSubject by remember { mutableStateOf<Subject?>(null) }
+            if (activeOpened != null) lastOpenedSubject = activeOpened
+            AnimatedVisibility(
+                visible = activeOpened != null,
+                enter = BtecMotion.screenEnter,
+                exit = BtecMotion.screenExit,
+                label = "subjectDetailOverlay",
+            ) {
+                val subj = activeOpened ?: lastOpenedSubject ?: return@AnimatedVisibility
                 Surface(
                     modifier = Modifier
                         .fillMaxSize()
@@ -879,12 +938,12 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                                 .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
                         ) {
                             SubjectDetailScreen(
-                                subject = activeOpened,
+                                subject = subj,
                                 resources = resources,
                                 darkMode = darkMode,
                                 onBack = { openedSubject = null },
                                 onOpenUrl = ::openSmart,
-                                onAddFile = { cat -> requestAddFile(activeOpened, cat) },
+                                onAddFile = { cat -> requestAddFile(subj, cat) },
                                 onReportResource = ::openReportForResource,
                             )
                         }
@@ -893,8 +952,16 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             }
 
             // Layer 3: Full-screen PDF viewer overlay preserves exact scroll on SubjectDetail & all tabs
-            if (activePdf != null) {
-                val isCurrentlyPinned = pinnedPdfs.any { it.url == activePdf.originalUrl }
+            var lastPdfTarget by remember { mutableStateOf<PdfViewerTarget?>(null) }
+            if (activePdf != null) lastPdfTarget = activePdf
+            AnimatedVisibility(
+                visible = activePdf != null,
+                enter = BtecMotion.popEnter,
+                exit = BtecMotion.popExit,
+                label = "pdfViewerOverlay",
+            ) {
+                val pdf = activePdf ?: lastPdfTarget ?: return@AnimatedVisibility
+                val isCurrentlyPinned = pinnedPdfs.any { it.url == pdf.originalUrl }
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.surface,
@@ -914,31 +981,31 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                                 .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
                         ) {
                             PdfViewerScreen(
-                                target = activePdf,
+                                target = pdf,
                                 isPinned = isCurrentlyPinned,
                                 onTogglePin = {
                                     togglePin(
                                         RecentlyViewedItem(
-                                            title = activePdf.title,
-                                            subjectCode = activePdf.subjectCode,
-                                            platform = activePdf.platform,
-                                            url = activePdf.originalUrl,
-                                            category = activePdf.category,
+                                            title = pdf.title,
+                                            subjectCode = pdf.subjectCode,
+                                            platform = pdf.platform,
+                                            url = pdf.originalUrl,
+                                            category = pdf.category,
                                             viewedAt = nowIsoUtc(),
-                                            directPdfUrl = activePdf.directPdfUrl,
+                                            directPdfUrl = pdf.directPdfUrl,
                                         )
                                     )
                                 },
                                 onReport = {
-                                    val matched = resources.firstOrNull { it.url == activePdf.originalUrl }
+                                    val matched = resources.firstOrNull { it.url == pdf.originalUrl }
                                     if (matched != null) {
                                         openReportForResource(matched)
                                     } else {
                                         reportTarget = ReportPdfTarget(
-                                            title = activePdf.title,
-                                            url = activePdf.originalUrl,
-                                            subjectCode = activePdf.subjectCode.ifBlank { "UNKNOWN" },
-                                            category = if (activePdf.category in RESOURCE_CATEGORIES) activePdf.category else "Class Notes",
+                                            title = pdf.title,
+                                            url = pdf.originalUrl,
+                                            subjectCode = pdf.subjectCode.ifBlank { "UNKNOWN" },
+                                            category = if (pdf.category in RESOURCE_CATEGORIES) pdf.category else "Class Notes",
                                         )
                                     }
                                 },
@@ -1037,28 +1104,45 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                             text = pendingUpdate.changelog,
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        if (isDownloadingUpdate) {
-                            Spacer(Modifier.height(4.dp))
-                            LinearProgressIndicator(
-                                progress = { updateProgress },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Text(
-                                text = "Downloading update... ${(updateProgress * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                        AnimatedVisibility(
+                            visible = isDownloadingUpdate,
+                            enter = BtecMotion.bannerEnter,
+                            exit = BtecMotion.bannerExit,
+                            label = "updateDownloadProgress",
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Spacer(Modifier.height(4.dp))
+                                LinearProgressIndicator(
+                                    progress = { updateProgress },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = "Downloading update... ${(updateProgress * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
-                        if (needsInstallPermission && downloadedApkFile != null) {
+                        AnimatedVisibility(
+                            visible = needsInstallPermission && downloadedApkFile != null,
+                            enter = BtecMotion.bannerEnter,
+                            exit = BtecMotion.bannerExit,
+                            label = "updatePermissionHint",
+                        ) {
                             Text(
                                 text = "Allow \"Install unknown apps\" for BTEC NOTEBOOK once, then return and tap Install Update.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        updateError?.let { err ->
+                        AnimatedVisibility(
+                            visible = updateError != null,
+                            enter = BtecMotion.bannerEnter,
+                            exit = BtecMotion.bannerExit,
+                            label = "updateErrorBanner",
+                        ) {
                             Text(
-                                text = err,
+                                text = updateError.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -1135,8 +1219,8 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
 }
 
 private fun loadRecentlyViewed(prefs: android.content.SharedPreferences): List<RecentlyViewedItem> {
-    val raw = prefs.getString("recently_viewed_json", null) ?: return emptyList()
     return try {
+        val raw = prefs.getString("recently_viewed_json", null) ?: return emptyList()
         val arr = JSONArray(raw)
         buildList {
             for (i in 0 until arr.length()) {
@@ -1162,26 +1246,29 @@ private fun loadRecentlyViewed(prefs: android.content.SharedPreferences): List<R
 }
 
 private fun saveRecentlyViewed(prefs: android.content.SharedPreferences, items: List<RecentlyViewedItem>) {
-    val arr = JSONArray()
-    items.take(10).forEach { item ->
-        arr.put(
-            JSONObject().apply {
-                put("title", item.title)
-                put("subjectCode", item.subjectCode)
-                put("platform", item.platform)
-                put("url", item.url)
-                put("category", item.category)
-                put("viewedAt", item.viewedAt)
-                if (!item.directPdfUrl.isNullOrBlank()) put("directPdfUrl", item.directPdfUrl)
-            }
-        )
+    try {
+        val arr = JSONArray()
+        items.take(10).forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("title", item.title)
+                    put("subjectCode", item.subjectCode)
+                    put("platform", item.platform)
+                    put("url", item.url)
+                    put("category", item.category)
+                    put("viewedAt", item.viewedAt)
+                    if (!item.directPdfUrl.isNullOrBlank()) put("directPdfUrl", item.directPdfUrl)
+                }
+            )
+        }
+        prefs.edit().putString("recently_viewed_json", arr.toString()).apply()
+    } catch (_: Exception) {
     }
-    prefs.edit().putString("recently_viewed_json", arr.toString()).apply()
 }
 
 private fun loadPinnedPdfs(prefs: android.content.SharedPreferences): List<RecentlyViewedItem> {
-    val raw = prefs.getString("pinned_pdfs_json", null) ?: return emptyList()
     return try {
+        val raw = prefs.getString("pinned_pdfs_json", null) ?: return emptyList()
         val arr = JSONArray(raw)
         buildList {
             for (i in 0 until arr.length()) {
@@ -1207,20 +1294,23 @@ private fun loadPinnedPdfs(prefs: android.content.SharedPreferences): List<Recen
 }
 
 private fun savePinnedPdfs(prefs: android.content.SharedPreferences, items: List<RecentlyViewedItem>) {
-    val arr = JSONArray()
-    items.forEach { item ->
-        arr.put(
-            JSONObject().apply {
-                put("title", item.title)
-                put("subjectCode", item.subjectCode)
-                put("platform", item.platform)
-                put("url", item.url)
-                put("category", item.category)
-                put("viewedAt", item.viewedAt)
-                if (!item.directPdfUrl.isNullOrBlank()) put("directPdfUrl", item.directPdfUrl)
-            }
-        )
+    try {
+        val arr = JSONArray()
+        items.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("title", item.title)
+                    put("subjectCode", item.subjectCode)
+                    put("platform", item.platform)
+                    put("url", item.url)
+                    put("category", item.category)
+                    put("viewedAt", item.viewedAt)
+                    if (!item.directPdfUrl.isNullOrBlank()) put("directPdfUrl", item.directPdfUrl)
+                }
+            )
+        }
+        prefs.edit().putString("pinned_pdfs_json", arr.toString()).apply()
+    } catch (_: Exception) {
     }
-    prefs.edit().putString("pinned_pdfs_json", arr.toString()).apply()
 }
 

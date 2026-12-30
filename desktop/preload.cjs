@@ -1,5 +1,33 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+const authSubscribers = new Set();
+let bufferedUpdatePayload = null;
+const updateSubscribers = new Set();
+
+ipcRenderer.on('desktop-auth-token', (_event, payload) => {
+  for (const cb of authSubscribers) {
+    try {
+      cb(payload);
+    } catch {
+      // ignore subscriber errors
+    }
+  }
+});
+
+ipcRenderer.on('desktop-update-available', (_event, payload) => {
+  if (updateSubscribers.size === 0) {
+    bufferedUpdatePayload = payload;
+    return;
+  }
+  for (const cb of updateSubscribers) {
+    try {
+      cb(payload);
+    } catch {
+      // ignore subscriber errors
+    }
+  }
+});
+
 contextBridge.exposeInMainWorld('btecDesktop', {
   isDesktop: true,
   openExternalLogin: () => ipcRenderer.invoke('desktop-open-login'),
@@ -8,14 +36,31 @@ contextBridge.exposeInMainWorld('btecDesktop', {
   fetchPdfBytes: (payload) => ipcRenderer.invoke('desktop-fetch-pdf-bytes', payload),
   getPdfPageCount: (payload) => ipcRenderer.invoke('desktop-get-pdf-page-count', payload),
   onAuthToken: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('desktop-auth-token', listener);
-    return () => ipcRenderer.removeListener('desktop-auth-token', listener);
+    if (typeof callback !== 'function') return () => {};
+    authSubscribers.add(callback);
+    return () => {
+      authSubscribers.delete(callback);
+    };
   },
   consumePendingAuth: () => ipcRenderer.invoke('desktop-consume-pending-auth'),
   onUpdateAvailable: (callback) => {
-    const listener = (_event, payload) => callback(payload);
-    ipcRenderer.on('desktop-update-available', listener);
-    return () => ipcRenderer.removeListener('desktop-update-available', listener);
+    if (typeof callback !== 'function') return () => {};
+    updateSubscribers.add(callback);
+    if (bufferedUpdatePayload !== null) {
+      queueMicrotask(() => {
+        if (updateSubscribers.has(callback) && bufferedUpdatePayload !== null) {
+          const pending = bufferedUpdatePayload;
+          bufferedUpdatePayload = null;
+          try {
+            callback(pending);
+          } catch {
+            // ignore subscriber errors
+          }
+        }
+      });
+    }
+    return () => {
+      updateSubscribers.delete(callback);
+    };
   },
 });
