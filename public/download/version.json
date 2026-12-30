@@ -1,9 +1,9 @@
 {
-  "versionCode": 29,
-  "versionName": "2.21.0",
+  "versionCode": 30,
+  "versionName": "2.22.0",
   "desktopVersion": "2.25.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.21.0 (Full Parity): Added community PDF Report system (Move / Subject, Change Name, Remove PDF) with Flag button on every PDF card & inside PDF viewer; Admin Panel now includes Reports review tab & 30-day Trash recovery bin; removed remaining Telegram link labels (Google Drive only); live 64KB Range PDF page counts + Question & Solve label everywhere.",
+  "changelog": "Android v2.22.0: Preserves exact scroll position & filters when pressing Back from a PDF or Subject view (and across tab switches) by keeping lists mounted beneath full-screen overlays.",
   "mandatory": false
 }

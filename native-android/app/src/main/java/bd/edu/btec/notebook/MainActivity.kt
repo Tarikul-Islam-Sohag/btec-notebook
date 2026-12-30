@@ -12,12 +12,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
@@ -471,134 +475,90 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         }
     }
 
-    BtecNotebookTheme(darkTheme = darkMode) {
-        if (activePdf != null) {
-            val isCurrentlyPinned = pinnedPdfs.any { it.url == activePdf.originalUrl }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-            ) {
-                PdfViewerScreen(
-                    target = activePdf,
-                    isPinned = isCurrentlyPinned,
-                    onTogglePin = {
-                        togglePin(
-                            RecentlyViewedItem(
-                                title = activePdf.title,
-                                subjectCode = activePdf.subjectCode,
-                                platform = activePdf.platform,
-                                url = activePdf.originalUrl,
-                                category = activePdf.category,
-                                viewedAt = nowIsoUtc(),
-                                directPdfUrl = activePdf.directPdfUrl,
-                            )
-                        )
-                    },
-                    onReport = {
-                        val matched = resources.firstOrNull { it.url == activePdf.originalUrl }
-                        if (matched != null) {
-                            openReportForResource(matched)
-                        } else {
-                            reportTarget = ReportPdfTarget(
-                                title = activePdf.title,
-                                url = activePdf.originalUrl,
-                                subjectCode = activePdf.subjectCode.ifBlank { "UNKNOWN" },
-                                category = if (activePdf.category in RESOURCE_CATEGORIES) activePdf.category else "Class Notes",
-                            )
-                        }
-                    },
-                    onBack = { pdfTarget = null },
-                    onOpenExternal = ::openExternal,
-                )
-            }
-        } else if (activeOpened != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-            ) {
-                SubjectDetailScreen(
-                    subject = activeOpened,
-                    resources = resources,
-                    darkMode = darkMode,
-                    onBack = { openedSubject = null },
-                    onOpenUrl = ::openSmart,
-                    onAddFile = { cat -> requestAddFile(activeOpened, cat) },
-                    onReportResource = ::openReportForResource,
-                )
-            }
-        } else Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {
-                BtecTopHeader(
-                    title = title,
-                    searchPlaceholder = placeholder,
-                    searchQuery = searchMap[activeTab].orEmpty(),
-                    onSearchChange = { searchMap[activeTab] = it },
-                    user = user,
-                    isAdmin = isAdmin,
-                    pendingCount = pendingResources.size + pendingLabs.size + pdfReports.size,
-                    darkMode = darkMode,
-                    onToggleDarkMode = {
-                        darkMode = !darkMode
-                        prefs.edit().putBoolean("dark_mode", darkMode).apply()
-                    },
-                    onSignIn = { startGoogleSignIn() },
-                    onSignOut = {
-                        repo.auth.signOut()
-                        googleSignInClient.signOut()
-                        user = null
-                        isAdmin = false
-                        openedSubject = null
-                        tabBackStack.clear()
-                        activeTab = AppTab.HOME
-                        scope.launch { snackbarHostState.showSnackbar("Signed out.") }
-                    },
-                    onOpenAdmin = {
-                        if (isAdmin) {
-                            navigateToTab(AppTab.ADMIN)
-                        }
-                    },
-                    onLogoClick = {
-                        navigateToTab(AppTab.HOME)
-                    },
-                    showSearchBar = activeTab != AppTab.SYLLABUS,
-                )
-            },
-            bottomBar = {
-                BtecBottomNav(
-                    activeTab = if (activeTab == AppTab.ADMIN) AppTab.HOME else activeTab,
-                    onSelect = { navigateToTab(it) },
-                )
-            },
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
-            ) {
-                when {
-                    loadError != null && departments.isEmpty() -> {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(24.dp),
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Text(
-                                loadError!!,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(bottom = 12.dp),
-                            )
-                            Button(onClick = { scope.launch { refreshPublicData() } }) {
-                                Text("Retry")
-                            }
-                        }
-                    }
+    val tabStateHolder = rememberSaveableStateHolder()
 
-                    activeTab == AppTab.HOME -> HomeScreen(
+    BtecNotebookTheme(darkTheme = darkMode) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Layer 1: Always-mounted Scaffold so scroll position & filters are preserved
+            // across Subject views, PDF Viewer overlays, and tab switches.
+            Scaffold(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (activeOpened != null || activePdf != null) Modifier.clearAndSetSemantics {}
+                        else Modifier
+                    ),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                topBar = {
+                    BtecTopHeader(
+                        title = title,
+                        searchPlaceholder = placeholder,
+                        searchQuery = searchMap[activeTab].orEmpty(),
+                        onSearchChange = { searchMap[activeTab] = it },
+                        user = user,
+                        isAdmin = isAdmin,
+                        pendingCount = pendingResources.size + pendingLabs.size + pdfReports.size,
+                        darkMode = darkMode,
+                        onToggleDarkMode = {
+                            darkMode = !darkMode
+                            prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                        },
+                        onSignIn = { startGoogleSignIn() },
+                        onSignOut = {
+                            repo.auth.signOut()
+                            googleSignInClient.signOut()
+                            user = null
+                            isAdmin = false
+                            openedSubject = null
+                            tabBackStack.clear()
+                            activeTab = AppTab.HOME
+                            scope.launch { snackbarHostState.showSnackbar("Signed out.") }
+                        },
+                        onOpenAdmin = {
+                            if (isAdmin) {
+                                navigateToTab(AppTab.ADMIN)
+                            }
+                        },
+                        onLogoClick = {
+                            navigateToTab(AppTab.HOME)
+                        },
+                        showSearchBar = activeTab != AppTab.SYLLABUS,
+                    )
+                },
+                bottomBar = {
+                    BtecBottomNav(
+                        activeTab = if (activeTab == AppTab.ADMIN) AppTab.HOME else activeTab,
+                        onSelect = { navigateToTab(it) },
+                    )
+                },
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                ) {
+                    tabStateHolder.SaveableStateProvider(key = activeTab.name) {
+                        when {
+                            loadError != null && departments.isEmpty() -> {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        loadError!!,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.padding(bottom = 12.dp),
+                                    )
+                                    Button(onClick = { scope.launch { refreshPublicData() } }) {
+                                        Text("Retry")
+                                    }
+                                }
+                            }
+
+                            activeTab == AppTab.HOME -> HomeScreen(
                         departments = departments,
                         subjects = subjects,
                         resources = resources,
@@ -873,6 +833,102 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                             }
                         },
                     )
+                        }
+                    }
+                }
+            }
+
+            // Layer 2: SubjectDetail overlay stays mounted beneath PdfViewer so Back restores exact scroll
+            if (activeOpened != null) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (activePdf != null) Modifier.clearAndSetSemantics {} else Modifier),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {},
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+                        ) {
+                            SubjectDetailScreen(
+                                subject = activeOpened,
+                                resources = resources,
+                                darkMode = darkMode,
+                                onBack = { openedSubject = null },
+                                onOpenUrl = ::openSmart,
+                                onAddFile = { cat -> requestAddFile(activeOpened, cat) },
+                                onReportResource = ::openReportForResource,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Layer 3: Full-screen PDF viewer overlay preserves exact scroll on SubjectDetail & all tabs
+            if (activePdf != null) {
+                val isCurrentlyPinned = pinnedPdfs.any { it.url == activePdf.originalUrl }
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.surface,
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {},
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+                        ) {
+                            PdfViewerScreen(
+                                target = activePdf,
+                                isPinned = isCurrentlyPinned,
+                                onTogglePin = {
+                                    togglePin(
+                                        RecentlyViewedItem(
+                                            title = activePdf.title,
+                                            subjectCode = activePdf.subjectCode,
+                                            platform = activePdf.platform,
+                                            url = activePdf.originalUrl,
+                                            category = activePdf.category,
+                                            viewedAt = nowIsoUtc(),
+                                            directPdfUrl = activePdf.directPdfUrl,
+                                        )
+                                    )
+                                },
+                                onReport = {
+                                    val matched = resources.firstOrNull { it.url == activePdf.originalUrl }
+                                    if (matched != null) {
+                                        openReportForResource(matched)
+                                    } else {
+                                        reportTarget = ReportPdfTarget(
+                                            title = activePdf.title,
+                                            url = activePdf.originalUrl,
+                                            subjectCode = activePdf.subjectCode.ifBlank { "UNKNOWN" },
+                                            category = if (activePdf.category in RESOURCE_CATEGORIES) activePdf.category else "Class Notes",
+                                        )
+                                    }
+                                },
+                                onBack = { pdfTarget = null },
+                                onOpenExternal = ::openExternal,
+                            )
+                        }
+                    }
                 }
             }
         }
