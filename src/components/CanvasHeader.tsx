@@ -125,11 +125,13 @@ export function CanvasHeader({
               type="button"
               onClick={onOpenDownloads}
               aria-label="Download Android & Windows apps"
-              title="Download Apps (Android & Windows)"
-              className="btec-press inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2 sm:px-3 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              title="Download BTEC NOTEBOOK App (Android & Windows)"
+              className="btec-press btec-cta-shine inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full bg-white hover:bg-[#EFF6FF] text-[#1D4ED8] shadow-md ring-2 ring-white/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              <Icon name="download" className="text-[18px] sm:text-[19px]" />
-              <span className="hidden sm:inline font-label text-xs font-semibold">Apps</span>
+              <Icon name="download" className="text-[17px] sm:text-[18px]" filled />
+              <span className="font-label text-[11px] sm:text-xs font-extrabold tracking-tight whitespace-nowrap">
+                Get App
+              </span>
             </button>
           )}
 

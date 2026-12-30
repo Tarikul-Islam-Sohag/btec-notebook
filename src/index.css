@@ -355,7 +355,27 @@ input[type='search']::-webkit-search-decoration {
   animation: btecProgressIndeterminate 1.3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+@keyframes btecCtaShine {
+  0%, 72% { transform: translate3d(-140%, 0, 0) skewX(-20deg); opacity: 0; }
+  78% { opacity: 0.45; }
+  100% { transform: translate3d(260%, 0, 0) skewX(-20deg); opacity: 0; }
+}
+.btec-cta-shine {
+  position: relative;
+  overflow: hidden;
+}
+.btec-cta-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  pointer-events: none;
+  animation: btecCtaShine 4.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .btec-cta-shine::after,
   .btec-progress-indeterminate,
   .btec-fade-in,
   .btec-scale-in,

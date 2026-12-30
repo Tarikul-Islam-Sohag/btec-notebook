@@ -248,10 +248,10 @@ export function HomePage({
                   href="/download/btec-notebook.apk"
                   download="BTEC-NOTEBOOK.apk"
                   aria-label="Download BTEC NOTEBOOK Android APK"
-                  className="inline-flex items-center gap-1 min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-label text-xs font-semibold shrink-0 shadow-sm btec-press transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  className="btec-cta-shine inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-label text-xs font-bold shrink-0 shadow-md shadow-emerald-600/25 btec-press transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 >
-                  <Icon name="download" className="text-[16px]" />
-                  <span>APK</span>
+                  <Icon name="download" className="text-[17px]" filled />
+                  <span>Download</span>
                 </a>
               </div>
             </section>
