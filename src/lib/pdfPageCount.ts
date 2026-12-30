@@ -1,5 +1,17 @@
+import { DRIVE_PDF_PAGE_COUNTS } from './resourcePageCounts';
+
 const STORAGE_KEY = 'btec_pdf_page_counts';
 const EVENT_NAME = 'btec-pdf-pagecount-detected';
+
+function getPrecomputedPageCount(url: string): number | undefined {
+  if (!url) return undefined;
+  const m =
+    url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+    url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+  if (!m) return undefined;
+  const val = DRIVE_PDF_PAGE_COUNTS[m[1]];
+  return typeof val === 'number' && val > 0 ? val : undefined;
+}
 
 export interface PageCountDetectedDetail {
   url: string;
@@ -28,7 +40,7 @@ export function resolvePageCount(url: string, explicitCount?: number): number | 
   if (typeof explicitCount === 'number' && Number.isFinite(explicitCount) && explicitCount > 0) {
     return Math.round(explicitCount);
   }
-  return getCachedPageCount(url);
+  return getCachedPageCount(url) ?? getPrecomputedPageCount(url);
 }
 
 export function saveCachedPageCount(url: string, pageCount: number): void {

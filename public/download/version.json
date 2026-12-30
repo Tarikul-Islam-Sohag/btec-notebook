@@ -1,9 +1,9 @@
 {
   "versionCode": 25,
   "versionName": "2.17.1",
-  "desktopVersion": "2.21.0",
+  "desktopVersion": "2.22.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Desktop v2.21.0: Auto-detects & displays total PDF page count BEFORE opening; replaces 'Google Drive' pill on resource cards with page count (e.g. '12 pages'); removes Telegram link option (Google Drive links only).",
+  "changelog": "Desktop v2.22.0: Baked in exact total page counts for 250/279 PDFs (instant display before opening, zero wait); verified built-in pdf.js full-frame canvas reader on real Drive PDFs.",
   "mandatory": false
 }
