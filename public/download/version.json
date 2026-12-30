@@ -1,8 +1,8 @@
 {
   "versionCode": 31,
   "versionName": "2.23.0",
-  "desktopVersion": "2.27.1",
-  "desktopChangelog": "Desktop v2.27.1: Right-click drag-to-pan in any tool (even when zoomed), double right-click toggles Select/Hand tool, eliminated duplicate white ghost text on copy, smooth official pdf.js TextLayer selection, and visible right-side PC scrollbar.",
+  "desktopVersion": "2.27.2",
+  "desktopChangelog": "Desktop v2.27.2: Fixed visible unpositioned PDF text layer bug (official pdf.js v6 .textLayer CSS), left double-click toggles Select/Hand tool, smooth 4-way left-drag panning with preventDefault, right-drag panning, and clean transparent blue selection.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
   "changelog": "Android v2.23.0: Added real PDF Text Selection & Copy sheet (offline PDFBox extraction with native drag-handles, Select All, Copy & Share), fixed large Drive PDF virus-scan downloads, PdfRenderer exit crash race, page rotation clipping, screen rotation reset, APK integrity check & 64KB Range page-count parsing.",

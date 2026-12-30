@@ -283,7 +283,6 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   currentPageRef.current = currentPage;
   const isRightPanRef = useRef(false);
   const rightDragMovedRef = useRef(false);
-  const lastRightClickAtRef = useRef(0);
   const suppressCtxMenuRef = useRef(false);
 
   // Viewport tracking for crisp responsive Fit-Width / Fit-Page
@@ -789,8 +788,11 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     const isLeftHandPan = e.button === 0 && tool === 'hand';
     if (!isRightButton && !isLeftHandPan) return;
 
+    // Crucial: prevent browser native drag/text-select so left-drag moves smoothly in all 4 directions
+    e.preventDefault();
+    setCtxMenu(null);
+
     if (isRightButton) {
-      e.preventDefault();
       isRightPanRef.current = true;
       rightDragMovedRef.current = false;
     } else {
@@ -806,10 +808,38 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     setIsPanning(true);
   };
 
+  // Left double-click toggles Select text tool <-> Hand tool
+  const handleCanvasDoubleClick = (e: ReactMouseEvent<HTMLElement>) => {
+    const targetEl = e.target as HTMLElement;
+    if (targetEl.closest('button, input, textarea, a, aside')) return;
+    if (tool !== 'select' && tool !== 'hand') return;
+    window.getSelection()?.removeAllRanges();
+    setTool((prev) => {
+      const next = prev === 'select' ? 'hand' : 'select';
+      showToast(next === 'hand' ? 'Hand tool active' : 'Select tool active');
+      return next;
+    });
+  };
+
   useEffect(() => {
     if (!isPanning) return;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.userSelect = 'none';
+    const onUp = () => {
+      if (isRightPanRef.current && rightDragMovedRef.current) {
+        suppressCtxMenuRef.current = true;
+      }
+      panStartRef.current = null;
+      isRightPanRef.current = false;
+      setIsPanning(false);
+    };
     const onMove = (e: MouseEvent) => {
       if (!panStartRef.current || !scrollAreaRef.current) return;
+      if (e.buttons === 0) {
+        onUp();
+        return;
+      }
+      e.preventDefault();
       const dx = e.clientX - panStartRef.current.x;
       const dy = e.clientY - panStartRef.current.y;
       if (isRightPanRef.current && !rightDragMovedRef.current && Math.hypot(dx, dy) > 5) {
@@ -818,36 +848,14 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       scrollAreaRef.current.scrollLeft = panStartRef.current.left - dx;
       scrollAreaRef.current.scrollTop = panStartRef.current.top - dy;
     };
-    const onUp = () => {
-      if (isRightPanRef.current) {
-        if (rightDragMovedRef.current) {
-          suppressCtxMenuRef.current = true;
-          lastRightClickAtRef.current = 0;
-        } else {
-          const now = Date.now();
-          if (now - lastRightClickAtRef.current <= 380) {
-            // Double right-click toggles Select <-> Hand tool
-            suppressCtxMenuRef.current = true;
-            lastRightClickAtRef.current = 0;
-            setTool((prev) => {
-              const next = prev === 'select' ? 'hand' : 'select';
-              showToast(next === 'hand' ? 'Hand tool active' : 'Select tool active');
-              return next;
-            });
-          } else {
-            lastRightClickAtRef.current = now;
-          }
-        }
-      }
-      panStartRef.current = null;
-      isRightPanRef.current = false;
-      setIsPanning(false);
-    };
-    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mousemove', onMove, { passive: false });
     window.addEventListener('mouseup', onUp);
+    window.addEventListener('blur', onUp);
     return () => {
+      document.body.style.userSelect = prevUserSelect;
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('blur', onUp);
     };
   }, [isPanning]);
 
@@ -1987,6 +1995,13 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
             <main
               ref={scrollAreaRef}
               onMouseDown={handleCanvasMouseDown}
+              onDoubleClick={handleCanvasDoubleClick}
+              onContextMenu={(e) => {
+                if (suppressCtxMenuRef.current) {
+                  e.preventDefault();
+                  suppressCtxMenuRef.current = false;
+                }
+              }}
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
@@ -1997,7 +2012,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                 backgroundColor: workspaceBg(readingTheme),
                 cursor: tool === 'hand' ? (isPanning ? 'grabbing' : 'grab') : undefined,
               }}
-              className="flex-1 overflow-auto relative px-4 sm:px-6 pt-5 pb-20 no-scrollbar"
+              className="flex-1 overflow-y-scroll overflow-x-auto relative px-4 sm:px-6 pt-5 pb-20 pdf-scrollbar"
             >
               {loading && (
                 <div className="max-w-2xl mx-auto space-y-4 py-10">
@@ -2864,6 +2879,7 @@ function PdfPageCanvas({
           const textLayer = textLayerRef.current;
           textLayer.innerHTML = '';
           textLayer.style.setProperty('--scale-factor', String(viewport.scale));
+          textLayer.style.setProperty('--total-scale-factor', String(viewport.scale));
           const textContent = await page.getTextContent();
           if (cancelled) return;
 
@@ -2969,8 +2985,15 @@ function PdfPageCanvas({
       {/* Text Selection & Search Highlights */}
       <div
         ref={textLayerRef}
-        className="absolute inset-0 overflow-hidden"
-        style={{ pointerEvents: tool === 'select' ? 'auto' : 'none' }}
+        className="textLayer pdf-text-layer"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          overflow: 'hidden',
+          color: 'transparent',
+          lineHeight: 1,
+          pointerEvents: tool === 'select' ? 'auto' : 'none',
+        }}
       />
 
       {/* Saved Annotations Overlay */}

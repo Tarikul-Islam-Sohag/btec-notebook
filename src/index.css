@@ -96,41 +96,63 @@ input[type='search']::-webkit-search-decoration {
   background-color: #6b7280;
 }
 
-/* Official PDF.js TextLayer styling for accurate, smooth PC text selection */
+/* Official PDF.js v6 TextLayer styling — prevents visible ghost text & ensures pixel-exact smooth selection */
+.textLayer,
 .pdf-text-layer {
-  position: absolute;
-  inset: 0;
-  text-align: initial;
-  overflow: hidden;
-  line-height: 1;
+  position: absolute !important;
+  text-align: initial !important;
+  inset: 0 !important;
+  overflow: clip !important;
+  opacity: 1 !important;
+  line-height: 1 !important;
   text-size-adjust: none;
+  -webkit-text-size-adjust: none;
   forced-color-adjust: none;
-  transform-origin: 0 0;
-  caret-color: transparent;
-  z-index: 2;
+  transform-origin: 0 0 !important;
+  caret-color: transparent !important;
+  z-index: 2 !important;
   user-select: text;
   -webkit-user-select: text;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
 }
+.textLayer :is(span, br),
 .pdf-text-layer :is(span, br) {
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
-  position: absolute;
-  white-space: pre;
-  cursor: text;
-  transform-origin: 0% 0%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  line-height: 1;
+  position: absolute !important;
+  white-space: pre !important;
+  cursor: text !important;
+  transform-origin: 0% 0% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  line-height: 1 !important;
 }
+.textLayer span.markedContent,
+.pdf-text-layer span.markedContent {
+  top: 0 !important;
+  height: 0 !important;
+}
+.textLayer > :not(.markedContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+}
+.textLayer span[role="img"],
+.pdf-text-layer span[role="img"] {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+.textLayer span::selection,
+.textLayer ::selection,
 .pdf-text-layer span::selection,
 .pdf-text-layer ::selection {
   background: rgba(37, 99, 235, 0.28) !important;
   color: transparent !important;
   -webkit-text-fill-color: transparent !important;
 }
+.textLayer .endOfContent,
 .pdf-text-layer .endOfContent {
   display: block;
   position: absolute;
@@ -139,6 +161,7 @@ input[type='search']::-webkit-search-decoration {
   cursor: default;
   user-select: none;
 }
+.textLayer.selecting .endOfContent,
 .pdf-text-layer.selecting .endOfContent {
   top: 0;
 }

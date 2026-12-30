@@ -658,6 +658,18 @@ fun PdfViewerScreen(
 
     var toastMsg by remember(target) { mutableStateOf<String?>(null) }
     val renderMutex = remember(target) { Mutex() }
+    val textMutex = remember(target) { Mutex() }
+    val textLineCache = remember(target) { java.util.concurrent.ConcurrentHashMap<Int, List<PdfTextLine>>() }
+    LaunchedEffect(cachedFile) {
+        if (cachedFile != null) {
+            withContext(Dispatchers.IO) {
+                try {
+                    PDFBoxResourceLoader.init(context.applicationContext)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
     val isClosed = remember(target) { AtomicBoolean(false) }
     val listState = rememberLazyListState()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { max(1, pageCount) })
@@ -1169,20 +1181,6 @@ fun PdfViewerScreen(
                         }
 
                         if (pageCount > 0) {
-                            IconButton(
-                                onClick = {
-                                    textSheetPage = currentPage.coerceIn(1, pageCount)
-                                    textSheetOpen = true
-                                },
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.ContentCopy,
-                                    "Select & Copy Text",
-                                    tint = chromeContent,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                            }
                             IconButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.size(36.dp)) {
                                 Icon(
                                     Icons.Outlined.Search,
@@ -2072,8 +2070,11 @@ private fun extractPositionedTextLines(file: File, pageNumber: Int): List<PdfTex
         if (pageNumber < 1 || pageNumber > doc.numberOfPages) return emptyList()
         val page = doc.getPage(pageNumber - 1)
         val mediaBox = page.mediaBox ?: return emptyList()
-        val pw = mediaBox.width.coerceAtLeast(1f)
-        val ph = mediaBox.height.coerceAtLeast(1f)
+        val rawW = mediaBox.width.coerceAtLeast(1f)
+        val rawH = mediaBox.height.coerceAtLeast(1f)
+        val rot = ((page.rotation % 360) + 360) % 360
+        val pw = if (rot == 90 || rot == 270) rawH else rawW
+        val ph = if (rot == 90 || rot == 270) rawW else rawH
 
         val stripper = object : PDFTextStripper() {
             override fun writeString(text: String, textPositions: MutableList<TextPosition>) {
@@ -2081,8 +2082,8 @@ private fun extractPositionedTextLines(file: File, pageNumber: Int): List<PdfTex
                 if (cleaned.isBlank() || textPositions.isEmpty()) return
                 var minX = Float.MAX_VALUE
                 var minY = Float.MAX_VALUE
-                var maxX = Float.MIN_VALUE
-                var maxY = Float.MIN_VALUE
+                var maxX = -Float.MAX_VALUE
+                var maxY = -Float.MAX_VALUE
                 for (tp in textPositions) {
                     val x = tp.xDirAdj
                     val y = tp.yDirAdj
