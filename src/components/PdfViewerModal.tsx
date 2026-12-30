@@ -281,6 +281,10 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; text: string; page: number } | null>(null);
   const currentPageRef = useRef(currentPage);
   currentPageRef.current = currentPage;
+  const isRightPanRef = useRef(false);
+  const rightDragMovedRef = useRef(false);
+  const lastRightClickAtRef = useRef(0);
+  const suppressCtxMenuRef = useRef(false);
 
   // Viewport tracking for crisp responsive Fit-Width / Fit-Page
   const [viewportSize, setViewportSize] = useState({ width: 960, height: 680 });
@@ -775,11 +779,24 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     goToPage(searchMatches[next].page);
   };
 
-  // Hand tool smooth drag-to-pan
+  // Hand tool left-drag AND universal right-button drag-to-pan (works even while zoomed in Select mode)
   const handleCanvasMouseDown = (e: ReactMouseEvent<HTMLElement>) => {
-    if (tool !== 'hand' || e.button !== 0 || !scrollAreaRef.current) return;
+    if (!scrollAreaRef.current) return;
     const targetEl = e.target as HTMLElement;
     if (targetEl.closest('button, input, textarea, a')) return;
+
+    const isRightButton = e.button === 2;
+    const isLeftHandPan = e.button === 0 && tool === 'hand';
+    if (!isRightButton && !isLeftHandPan) return;
+
+    if (isRightButton) {
+      e.preventDefault();
+      isRightPanRef.current = true;
+      rightDragMovedRef.current = false;
+    } else {
+      isRightPanRef.current = false;
+    }
+
     panStartRef.current = {
       x: e.clientX,
       y: e.clientY,
@@ -793,11 +810,37 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     if (!isPanning) return;
     const onMove = (e: MouseEvent) => {
       if (!panStartRef.current || !scrollAreaRef.current) return;
-      scrollAreaRef.current.scrollLeft = panStartRef.current.left - (e.clientX - panStartRef.current.x);
-      scrollAreaRef.current.scrollTop = panStartRef.current.top - (e.clientY - panStartRef.current.y);
+      const dx = e.clientX - panStartRef.current.x;
+      const dy = e.clientY - panStartRef.current.y;
+      if (isRightPanRef.current && !rightDragMovedRef.current && Math.hypot(dx, dy) > 5) {
+        rightDragMovedRef.current = true;
+      }
+      scrollAreaRef.current.scrollLeft = panStartRef.current.left - dx;
+      scrollAreaRef.current.scrollTop = panStartRef.current.top - dy;
     };
     const onUp = () => {
+      if (isRightPanRef.current) {
+        if (rightDragMovedRef.current) {
+          suppressCtxMenuRef.current = true;
+          lastRightClickAtRef.current = 0;
+        } else {
+          const now = Date.now();
+          if (now - lastRightClickAtRef.current <= 380) {
+            // Double right-click toggles Select <-> Hand tool
+            suppressCtxMenuRef.current = true;
+            lastRightClickAtRef.current = 0;
+            setTool((prev) => {
+              const next = prev === 'select' ? 'hand' : 'select';
+              showToast(next === 'hand' ? 'Hand tool active' : 'Select tool active');
+              return next;
+            });
+          } else {
+            lastRightClickAtRef.current = now;
+          }
+        }
+      }
       panStartRef.current = null;
+      isRightPanRef.current = false;
       setIsPanning(false);
     };
     window.addEventListener('mousemove', onMove);
@@ -1999,7 +2042,13 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         annotations={annotations.filter((a) => a.page === p)}
                         onAddAnnotation={commitAnnotation}
                         onDeleteAnnotation={deleteAnnotation}
-                        onContextMenuOpen={(x, y, text) => setCtxMenu({ x, y, text, page: p })}
+                        onContextMenuOpen={(x, y, text) => {
+                          if (suppressCtxMenuRef.current) {
+                            suppressCtxMenuRef.current = false;
+                            return;
+                          }
+                          setCtxMenu({ x, y, text, page: p });
+                        }}
                         onRequestText={(x, y) => setTextDraft({ page: p, x, y, value: '' })}
                         onSnapshotToast={showToast}
                         onPageTap={() => {
@@ -2047,7 +2096,13 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         annotations={annotations.filter((a) => a.page === p)}
                         onAddAnnotation={commitAnnotation}
                         onDeleteAnnotation={deleteAnnotation}
-                        onContextMenuOpen={(x, y, text) => setCtxMenu({ x, y, text, page: p })}
+                        onContextMenuOpen={(x, y, text) => {
+                          if (suppressCtxMenuRef.current) {
+                            suppressCtxMenuRef.current = false;
+                            return;
+                          }
+                          setCtxMenu({ x, y, text, page: p });
+                        }}
                         onRequestText={(x, y) => setTextDraft({ page: p, x, y, value: '' })}
                         onSnapshotToast={showToast}
                         onPageTap={() => {

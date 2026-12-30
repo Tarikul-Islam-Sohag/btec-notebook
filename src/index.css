@@ -106,13 +106,16 @@ input[type='search']::-webkit-search-decoration {
   text-size-adjust: none;
   forced-color-adjust: none;
   transform-origin: 0 0;
-  caret-color: CanvasText;
+  caret-color: transparent;
   z-index: 2;
   user-select: text;
   -webkit-user-select: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
 }
 .pdf-text-layer :is(span, br) {
-  color: transparent;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
   position: absolute;
   white-space: pre;
   cursor: text;
@@ -124,8 +127,9 @@ input[type='search']::-webkit-search-decoration {
 }
 .pdf-text-layer span::selection,
 .pdf-text-layer ::selection {
-  background: rgba(37, 99, 235, 0.30);
-  color: transparent;
+  background: rgba(37, 99, 235, 0.28) !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
 }
 .pdf-text-layer .endOfContent {
   display: block;
