@@ -1,10 +1,10 @@
 {
-  "versionCode": 38,
-  "versionName": "2.30.0",
+  "versionCode": 39,
+  "versionName": "2.31.0",
   "desktopVersion": "2.31.0",
   "desktopChangelog": "Desktop v2.31.0: Animated PDF download progress card (live % & MB + bouncing icon) while loading from Drive, plus always-visible Save to Device (instant cached-bytes save with checkmark animation) & Rotate 90° buttons in the PDF reader toolbar.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.30.0: Redesigned native PDF Reader UI — clean edge-to-edge top bar with full readable title, direct Rotate 90° & Save buttons, proper status/nav bar insets, smooth page scrubber slider in a compact floating bottom dock, and non-clipping 2-row annotation toolbar.",
+  "changelog": "Android v2.31.0: Frosted glassmorphism PDF Reader UI, sleek floating page stepper pill (< (5) / 70 >), fixed seamless scrolling/navigation across pages while zoomed in, and split Search in PDF & Jump to Page into separate menu items.",
   "mandatory": false
 }

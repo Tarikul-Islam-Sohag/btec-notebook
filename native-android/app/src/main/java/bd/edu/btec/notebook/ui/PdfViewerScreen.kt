@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -1022,22 +1023,27 @@ fun PdfViewerScreen(
     val canvasBg = when (readingTheme) {
         ReadingTheme.NIGHT -> Color(0xFF000000)
         ReadingTheme.SEPIA -> Color(0xFFF3E9DC)
-        ReadingTheme.LIGHT -> Color(0xFFF1F5F9)
+        ReadingTheme.LIGHT -> Color(0xFFEEF2F7)
     }
     val chromeBg = when (readingTheme) {
-        ReadingTheme.NIGHT -> Color(0xEE121212)
-        ReadingTheme.SEPIA -> Color(0xF2FAF3E8)
-        ReadingTheme.LIGHT -> MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+        ReadingTheme.NIGHT -> Color(0xCC121216)
+        ReadingTheme.SEPIA -> Color(0xDCFAF3E8)
+        ReadingTheme.LIGHT -> Color(0xD9FFFFFF)
+    }
+    val chromeGlassBrush = when (readingTheme) {
+        ReadingTheme.NIGHT -> Brush.verticalGradient(listOf(Color(0xD91E1E24), Color(0xBF0B0B0F)))
+        ReadingTheme.SEPIA -> Brush.verticalGradient(listOf(Color(0xE8FDF8EF), Color(0xCCF3E8D6)))
+        ReadingTheme.LIGHT -> Brush.verticalGradient(listOf(Color(0xEBFFFFFF), Color(0xC9F8FAFC)))
     }
     val chromeContent = when (readingTheme) {
         ReadingTheme.NIGHT -> Color.White
         ReadingTheme.SEPIA -> Color(0xFF3B2F2F)
-        ReadingTheme.LIGHT -> MaterialTheme.colorScheme.onSurface
+        ReadingTheme.LIGHT -> Color(0xFF0F172A)
     }
     val chromeBorder = when (readingTheme) {
-        ReadingTheme.NIGHT -> Color(0xFF262626)
-        ReadingTheme.SEPIA -> Color(0xFFE3D5C1)
-        ReadingTheme.LIGHT -> MaterialTheme.colorScheme.outlineVariant
+        ReadingTheme.NIGHT -> Color(0x2EFFFFFF)
+        ReadingTheme.SEPIA -> Color(0x88D8C6AC)
+        ReadingTheme.LIGHT -> Color(0x99CBD5E1)
     }
 
     val isBookmarked = bookmarks.contains(currentPage)
@@ -1201,11 +1207,12 @@ fun PdfViewerScreen(
                                     },
                                 )
                             }
-                            // True centroid-locked pinch-to-zoom & touch-slop-guarded 1-finger pan when zoomed
-                            .pointerInput(target, annotTool) {
+                            // True centroid-locked pinch-to-zoom & zoomed 1-finger pan with seamless page scroll
+                            .pointerInput(target, annotTool, viewMode) {
                                 val touchSlop = viewConfiguration.touchSlop
                                 awaitEachGesture {
                                     var isPanning = false
+                                    var forwardedPagerDelta = false
                                     var panSlopAccum = Offset.Zero
                                     do {
                                         val event = awaitPointerEvent()
@@ -1232,15 +1239,37 @@ fun PdfViewerScreen(
                                                     }
                                                 }
                                                 if (isPanning) {
-                                                    val next = clampOffset(panOffset + panChange, zoom)
-                                                    if (next != panOffset) {
-                                                        panOffset = next
+                                                    val desired = panOffset + panChange
+                                                    val clamped = clampOffset(desired, zoom)
+                                                    val leftoverY = desired.y - clamped.y
+                                                    val leftoverX = desired.x - clamped.x
+                                                    var consumed = clamped != panOffset
+                                                    panOffset = clamped
+                                                    if (viewMode == PdfViewMode.VERTICAL && kotlin.math.abs(leftoverY) > 0.25f) {
+                                                        // Forward leftover vertical drag to LazyColumn so users can scroll across pages while zoomed
+                                                        listState.dispatchRawDelta(leftoverY / zoom)
+                                                        consumed = true
+                                                    } else if (viewMode == PdfViewMode.HORIZONTAL && kotlin.math.abs(leftoverX) > 0.25f) {
+                                                        pagerState.dispatchRawDelta(leftoverX / zoom)
+                                                        forwardedPagerDelta = true
+                                                        consumed = true
+                                                    }
+                                                    if (consumed) {
                                                         event.changes.forEach { it.consume() }
                                                     }
                                                 }
                                             }
                                         }
                                     } while (event.changes.any { it.pressed })
+                                    if (forwardedPagerDelta && viewMode == PdfViewMode.HORIZONTAL && pageCount > 0) {
+                                        val frac = pagerState.currentPageOffsetFraction
+                                        val nextIdx = when {
+                                            frac > 0.18f -> (pagerState.currentPage + 1).coerceAtMost(pageCount - 1)
+                                            frac < -0.18f -> (pagerState.currentPage - 1).coerceAtLeast(0)
+                                            else -> pagerState.currentPage
+                                        }
+                                        scope.launch { pagerState.animateScrollToPage(nextIdx) }
+                                    }
                                 }
                             },
                     ) {
@@ -1364,14 +1393,14 @@ fun PdfViewerScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Surface(
-                    color = chromeBg,
-                    tonalElevation = 2.dp,
-                    shadowElevation = 4.dp,
+                    color = Color.Transparent,
+                    shadowElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(chromeGlassBrush)
                             .statusBarsPadding(),
                     ) {
                         Row(
@@ -1473,11 +1502,20 @@ fun PdfViewerScreen(
                                 ) {
                                     if (pageCount > 0) {
                                         DropdownMenuItem(
-                                            text = { Text("Search & Jump to Page") },
+                                            text = { Text("Search in PDF") },
                                             leadingIcon = { Icon(Icons.Outlined.Search, null) },
                                             onClick = {
                                                 moreMenuExpanded = false
                                                 searchOpen = !searchOpen
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Jump to Page") },
+                                            leadingIcon = { Icon(Icons.Outlined.FindInPage, null) },
+                                            onClick = {
+                                                moreMenuExpanded = false
+                                                goToPageInput = currentPage.toString()
+                                                goToPageDialogOpen = true
                                             },
                                         )
                                         if (onTogglePin != null) {
@@ -1805,106 +1843,169 @@ fun PdfViewerScreen(
                     }
                 }
 
-                // Sleek Compact Capsule Dock: Slim Page Scrubber + 5 Clean Quick Actions
-                Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = chromeBg,
-                    border = BorderStroke(1.dp, chromeBorder),
-                    modifier = Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(26.dp), clip = false),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                // Frosted Glass Floating Page Stepper Pill: <  (5) / 70  >
+                if (pageCount > 1) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        if (pageCount > 1) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, chromeBorder),
+                            modifier = Modifier.shadow(10.dp, CircleShape, clip = false),
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                modifier = Modifier
+                                    .background(chromeGlassBrush, CircleShape)
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Slider(
-                                    value = currentPage.toFloat().coerceIn(1f, pageCount.toFloat()),
-                                    onValueChange = { v -> jumpToPage(v.toInt()) },
-                                    valueRange = 1f..pageCount.toFloat(),
-                                    modifier = Modifier.weight(1f).height(26.dp),
-                                )
-                                val pageJumpInteraction = rememberBtecInteraction()
-                                Surface(
-                                    onClick = {
-                                        goToPageInput = currentPage.toString()
-                                        goToPageDialogOpen = true
-                                    },
-                                    interactionSource = pageJumpInteraction,
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    modifier = Modifier.pressScale(pageJumpInteraction, 0.95f),
+                                val prevInteraction = rememberBtecInteraction()
+                                IconButton(
+                                    onClick = { jumpToPage(currentPage - 1) },
+                                    enabled = currentPage > 1,
+                                    interactionSource = prevInteraction,
+                                    modifier = Modifier.size(36.dp).pressScale(prevInteraction, 0.9f),
                                 ) {
+                                    Icon(
+                                        Icons.Outlined.ChevronLeft,
+                                        contentDescription = "Previous page",
+                                        tint = if (currentPage > 1) chromeContent else chromeContent.copy(alpha = 0.3f),
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+
+                                val pageJumpInteraction = rememberBtecInteraction()
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .pressScale(pageJumpInteraction, 0.95f)
+                                        .clickable(
+                                            interactionSource = pageJumpInteraction,
+                                            indication = null,
+                                        ) {
+                                            goToPageInput = currentPage.toString()
+                                            goToPageDialogOpen = true
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
+                                        modifier = Modifier.defaultMinSize(minWidth = 34.dp, minHeight = 34.dp),
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        ) {
+                                            Text(
+                                                text = "$currentPage",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
                                     Text(
-                                        text = "$currentPage / $pageCount",
-                                        fontSize = 11.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        text = "/",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        color = chromeContent.copy(alpha = 0.38f),
+                                    )
+                                    Text(
+                                        text = "$pageCount",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = chromeContent.copy(alpha = 0.72f),
+                                    )
+                                }
+
+                                val nextInteraction = rememberBtecInteraction()
+                                IconButton(
+                                    onClick = { jumpToPage(currentPage + 1) },
+                                    enabled = currentPage < pageCount,
+                                    interactionSource = nextInteraction,
+                                    modifier = Modifier.size(36.dp).pressScale(nextInteraction, 0.9f),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.ChevronRight,
+                                        contentDescription = "Next page",
+                                        tint = if (currentPage < pageCount) chromeContent else chromeContent.copy(alpha = 0.3f),
+                                        modifier = Modifier.size(22.dp),
                                     )
                                 }
                             }
                         }
+                    }
+                }
 
-                        // 5 Clean Quick Actions
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceAround,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            DockActionItem(
-                                icon = Icons.Outlined.GridView,
-                                label = "Pages",
-                                active = drawerOpen,
-                                contentColor = chromeContent,
-                                onClick = { drawerOpen = true },
-                            )
-                            DockActionItem(
-                                icon = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                label = if (isBookmarked) "Saved" else "Bookmark",
-                                active = isBookmarked,
-                                contentColor = if (isBookmarked) Color(0xFFF59E0B) else chromeContent,
-                                onClick = {
-                                    val next = if (isBookmarked) bookmarks - currentPage else (bookmarks + currentPage).sorted()
-                                    bookmarks = next
-                                    saveBookmarks(progressPrefs, progressKey, next)
-                                    toastMsg = if (isBookmarked) "Bookmark removed" else "Bookmarked page $currentPage"
-                                },
-                            )
-                            DockActionItem(
-                                icon = Icons.Outlined.Edit,
-                                label = "Annotate",
-                                active = annotBarOpen,
-                                contentColor = chromeContent,
-                                onClick = {
-                                    annotBarOpen = !annotBarOpen
-                                    if (!annotBarOpen) annotTool = PdfAnnotTool.NONE
-                                },
-                            )
-                            DockActionItem(
-                                icon = if (readingTheme == ReadingTheme.NIGHT) Icons.Outlined.DarkMode else if (readingTheme == ReadingTheme.SEPIA) Icons.Outlined.WbSunny else Icons.Outlined.LightMode,
-                                label = readingTheme.label,
-                                active = readingTheme != ReadingTheme.LIGHT,
-                                contentColor = chromeContent,
-                                onClick = {
-                                    val values = ReadingTheme.entries
-                                    readingTheme = values[(readingTheme.ordinal + 1) % values.size]
-                                    toastMsg = "${readingTheme.label} mode"
-                                },
-                            )
-                            DockActionItem(
-                                icon = Icons.Outlined.Tune,
-                                label = "Tools",
-                                active = toolsSheetOpen,
-                                contentColor = chromeContent,
-                                onClick = { toolsSheetOpen = true },
-                            )
-                        }
+                // Frosted Glass Bottom Capsule Dock (5 Clean Quick Actions)
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, chromeBorder),
+                    modifier = Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(26.dp), clip = false),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(chromeGlassBrush, RoundedCornerShape(26.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        DockActionItem(
+                            icon = Icons.Outlined.GridView,
+                            label = "Pages",
+                            active = drawerOpen,
+                            contentColor = chromeContent,
+                            onClick = { drawerOpen = true },
+                        )
+                        DockActionItem(
+                            icon = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                            label = if (isBookmarked) "Saved" else "Bookmark",
+                            active = isBookmarked,
+                            contentColor = if (isBookmarked) Color(0xFFF59E0B) else chromeContent,
+                            onClick = {
+                                val next = if (isBookmarked) bookmarks - currentPage else (bookmarks + currentPage).sorted()
+                                bookmarks = next
+                                saveBookmarks(progressPrefs, progressKey, next)
+                                toastMsg = if (isBookmarked) "Bookmark removed" else "Bookmarked page $currentPage"
+                            },
+                        )
+                        DockActionItem(
+                            icon = Icons.Outlined.Edit,
+                            label = "Annotate",
+                            active = annotBarOpen,
+                            contentColor = chromeContent,
+                            onClick = {
+                                annotBarOpen = !annotBarOpen
+                                if (!annotBarOpen) annotTool = PdfAnnotTool.NONE
+                            },
+                        )
+                        DockActionItem(
+                            icon = if (readingTheme == ReadingTheme.NIGHT) Icons.Outlined.DarkMode else if (readingTheme == ReadingTheme.SEPIA) Icons.Outlined.WbSunny else Icons.Outlined.LightMode,
+                            label = readingTheme.label,
+                            active = readingTheme != ReadingTheme.LIGHT,
+                            contentColor = chromeContent,
+                            onClick = {
+                                val values = ReadingTheme.entries
+                                readingTheme = values[(readingTheme.ordinal + 1) % values.size]
+                                toastMsg = "${readingTheme.label} mode"
+                            },
+                        )
+                        DockActionItem(
+                            icon = Icons.Outlined.Tune,
+                            label = "Tools",
+                            active = toolsSheetOpen,
+                            contentColor = chromeContent,
+                            onClick = { toolsSheetOpen = true },
+                        )
                     }
                 }
             }
