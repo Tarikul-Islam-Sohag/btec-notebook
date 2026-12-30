@@ -3,18 +3,24 @@ import { DRIVE_PDF_PAGE_COUNTS } from './resourcePageCounts';
 const STORAGE_KEY = 'btec_pdf_page_counts';
 const EVENT_NAME = 'btec-pdf-pagecount-detected';
 
-function getPrecomputedPageCount(url: string): number | undefined {
+function extractDriveId(url: string): string | undefined {
   if (!url) return undefined;
   const m =
     url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
     url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
-  if (!m) return undefined;
-  const val = DRIVE_PDF_PAGE_COUNTS[m[1]];
+  return m ? m[1] : undefined;
+}
+
+function getPrecomputedPageCount(url: string): number | undefined {
+  const id = extractDriveId(url);
+  if (!id) return undefined;
+  const val = DRIVE_PDF_PAGE_COUNTS[id];
   return typeof val === 'number' && val > 0 ? val : undefined;
 }
 
 export interface PageCountDetectedDetail {
   url: string;
+  driveId?: string;
   pageCount: number;
 }
 
@@ -32,7 +38,9 @@ function readMap(): Record<string, number> {
 
 export function getCachedPageCount(url: string): number | undefined {
   if (!url) return undefined;
-  const val = readMap()[url];
+  const map = readMap();
+  const id = extractDriveId(url);
+  const val = (id ? map[`id:${id}`] : undefined) ?? map[url];
   return typeof val === 'number' && Number.isFinite(val) && val > 0 ? Math.round(val) : undefined;
 }
 
@@ -48,17 +56,19 @@ export function saveCachedPageCount(url: string, pageCount: number): void {
     return;
   }
   const rounded = Math.round(pageCount);
+  const id = extractDriveId(url);
   try {
     const map = readMap();
-    if (map[url] === rounded) return;
+    if (map[url] === rounded && (!id || map[`id:${id}`] === rounded)) return;
     map[url] = rounded;
+    if (id) map[`id:${id}`] = rounded;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
   } catch {
     // ignore storage quota errors
   }
   window.dispatchEvent(
     new CustomEvent<PageCountDetectedDetail>(EVENT_NAME, {
-      detail: { url, pageCount: rounded },
+      detail: { url, driveId: id, pageCount: rounded },
     })
   );
 }

@@ -156,7 +156,28 @@ export function detectPlatform(url: string): Platform {
 
 export function isValidResourceUrl(raw: string): boolean {
   const trimmed = raw.trim();
-  return /^https:\/\/(drive|docs)\.google\.com\/.+/.test(trimmed);
+  if (trimmed.length < 12 || trimmed.length > 1000 || /\s/.test(trimmed)) return false;
+  try {
+    const u = new URL(trimmed);
+    const host = u.hostname.toLowerCase();
+    return (
+      u.protocol === 'https:' &&
+      (host === 'drive.google.com' || host === 'docs.google.com' || host === 'drive.usercontent.google.com')
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function detectFileKind(description?: string, title?: string): string {
+  const src = `${description || ''} ${title || ''}`.trim();
+  const m = src.match(/^(PPTX|PPT|DOCX|DOC|XLSX|XLS|ZIP|RAR|JPG|JPEG|PNG)\b/i);
+  if (m) return m[1].toUpperCase();
+  if (/\.pptx(\b|$)/i.test(src)) return 'PPTX';
+  if (/\.docx?(\b|$)/i.test(src)) return 'DOC';
+  if (/\.xlsx?(\b|$)/i.test(src)) return 'XLS';
+  if (/\.(png|jpe?g)(\b|$)/i.test(src)) return 'IMG';
+  return 'PDF';
 }
 
 export function toDrivePreviewUrl(raw: string): string | null {

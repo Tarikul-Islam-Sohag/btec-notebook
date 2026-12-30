@@ -65,14 +65,15 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
 
     DisposableEffect(darkMode) {
-        val barStyle = if (darkMode) {
+        // Light status bar icons always stay crisp over the dark purple-blue header gradient in both themes
+        val navStyle = if (darkMode) {
             SystemBarStyle.dark(Color.TRANSPARENT)
         } else {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         }
         activity.enableEdgeToEdge(
-            statusBarStyle = barStyle,
-            navigationBarStyle = barStyle,
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = navStyle,
         )
         onDispose {}
     }
@@ -513,6 +514,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                             isAdmin = false
                             openedSubject = null
                             tabBackStack.clear()
+                            tabStateHolder.removeState(AppTab.ADMIN.name)
                             activeTab = AppTab.HOME
                             scope.launch { snackbarHostState.showSnackbar("Signed out.") }
                         },
@@ -542,7 +544,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                 ) {
                     tabStateHolder.SaveableStateProvider(key = activeTab.name) {
                         when {
-                            loadError != null && departments.isEmpty() -> {
+                            loadError != null && departments.isEmpty() && activeTab != AppTab.HOME && activeTab != AppTab.SAVED -> {
                                 Column(
                                     modifier = Modifier.fillMaxSize().padding(24.dp),
                                     verticalArrangement = Arrangement.Center,
@@ -981,6 +983,20 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         val pendingUpdate = updateInfo
         if (pendingUpdate != null && (!updateDismissed || pendingUpdate.mandatory)) {
             val currentVer = remember { AppUpdater.getCurrentVersionName(context) }
+            var resumeTick by remember { mutableIntStateOf(0) }
+            val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner) {
+                val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                        resumeTick++
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(obs)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+            }
+            val canInstallNow = remember(resumeTick, downloadedApkFile) {
+                AppUpdater.canInstallPackages(context)
+            }
             AlertDialog(
                 onDismissRequest = {
                     if (!pendingUpdate.mandatory && !isDownloadingUpdate) {
@@ -1083,7 +1099,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                     ) {
                         val label = when {
                             isDownloadingUpdate -> "Downloading..."
-                            apkReady != null && apkReady.exists() && needsInstallPermission && !AppUpdater.canInstallPackages(context) -> "Allow & Install"
+                            apkReady != null && apkReady.exists() && needsInstallPermission && !canInstallNow -> "Allow & Install"
                             apkReady != null && apkReady.exists() -> "Install Update"
                             else -> "Update Now"
                         }

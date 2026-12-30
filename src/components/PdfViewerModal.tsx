@@ -132,11 +132,12 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-function writeJson<T>(key: string, value: T): void {
+function writeJson<T>(key: string, value: T): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // ignore storage quota errors
+    return false;
   }
 }
 
@@ -248,15 +249,22 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const pageTextCache = useRef<Map<number, string>>(new Map());
 
-  // Persistent bookmarks, pin, notes, annotations with Undo/Redo
+  // Persistent bookmarks, pin, notes, annotations with atomic Undo/Redo (StrictMode-safe)
   const [bookmarks, setBookmarks] = useState<number[]>(() => readJson(bookmarkKey, []));
   const [pinned, setPinned] = useState<boolean>(() => isFilePinned(docId));
   const [notes, setNotes] = useState<StickyNote[]>(() => readJson(noteKey, []));
-  const [annotations, setAnnotations] = useState<PdfAnnotation[]>(() =>
-    migrateAnnotations(readJson<unknown>(annotKey, [])),
-  );
-  const [undoStack, setUndoStack] = useState<PdfAnnotation[][]>([]);
-  const [redoStack, setRedoStack] = useState<PdfAnnotation[][]>([]);
+  const [annotHistory, setAnnotHistory] = useState<{
+    items: PdfAnnotation[];
+    past: PdfAnnotation[][];
+    future: PdfAnnotation[][];
+  }>(() => ({
+    items: migrateAnnotations(readJson<unknown>(annotKey, [])),
+    past: [],
+    future: [],
+  }));
+  const annotations = annotHistory.items;
+  const undoStack = annotHistory.past;
+  const redoStack = annotHistory.future;
 
   // Modals
   const [noteModalOpen, setNoteModalOpen] = useState(false);
@@ -265,12 +273,14 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [textDraft, setTextDraft] = useState<{ page: number; x: number; y: number; value: string } | null>(null);
 
-  // Scrubber drag state
+  // Scrubber & pan state
   const [scrubbing, setScrubbing] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
 
-  // Text selection quick actions
-  const [selectedText, setSelectedText] = useState('');
+  // Windows-native right-click context menu (zero lag — no selectionchange re-renders!)
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; text: string; page: number } | null>(null);
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
 
   // Viewport tracking for crisp responsive Fit-Width / Fit-Page
   const [viewportSize, setViewportSize] = useState({ width: 960, height: 680 });
@@ -287,24 +297,15 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     return () => ro.disconnect();
   }, [sidebarOpen, immersive, loading]);
 
-  // Close internal overlays on Back before closing reader itself
-  const hasInternalOverlay =
-    activeMenu !== null ||
-    noteModalOpen ||
-    signModalOpen ||
-    shortcutsOpen ||
-    textDraft !== null ||
-    searchOpen ||
-    sidebarOpen;
-  useBackHandler(hasInternalOverlay, () => {
-    if (activeMenu !== null) setActiveMenu(null);
-    else if (textDraft !== null) setTextDraft(null);
-    else if (signModalOpen) setSignModalOpen(false);
-    else if (noteModalOpen) setNoteModalOpen(false);
-    else if (shortcutsOpen) setShortcutsOpen(false);
-    else if (searchOpen) setSearchOpen(false);
-    else if (sidebarOpen) setSidebarOpen(false);
-  });
+  // Individual Back handlers so pressing Back pops only the topmost internal overlay
+  useBackHandler(sidebarOpen, () => setSidebarOpen(false));
+  useBackHandler(searchOpen, () => setSearchOpen(false));
+  useBackHandler(shortcutsOpen, () => setShortcutsOpen(false));
+  useBackHandler(noteModalOpen, () => setNoteModalOpen(false));
+  useBackHandler(signModalOpen, () => setSignModalOpen(false));
+  useBackHandler(textDraft !== null, () => setTextDraft(null));
+  useBackHandler(activeMenu !== null, () => setActiveMenu(null));
+  useBackHandler(ctxMenu !== null, () => setCtxMenu(null));
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -313,49 +314,73 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
   }, []);
 
-  const commitAnnotation = useCallback((ann: PdfAnnotation) => {
-    setAnnotations((prev) => {
-      setUndoStack((u) => [...u.slice(-29), prev]);
-      setRedoStack([]);
-      return [...prev, ann];
+  // Reset per-document state cleanly when switching PDF props while mounted
+  useEffect(() => {
+    setBookmarks(readJson(bookmarkKey, []));
+    setPinned(isFilePinned(docId));
+    setNotes(readJson(noteKey, []));
+    setAnnotHistory({
+      items: migrateAnnotations(readJson<unknown>(annotKey, [])),
+      past: [],
+      future: [],
     });
+    setOutline([]);
+    setSearchMatches([]);
+  }, [docId, bookmarkKey, noteKey, annotKey]);
+
+  const commitAnnotation = useCallback((ann: PdfAnnotation) => {
+    setAnnotHistory((h) => ({
+      items: [...h.items, ann],
+      past: [...h.past.slice(-29), h.items],
+      future: [],
+    }));
   }, []);
 
-  const handleUndo = useCallback(() => {
-    setUndoStack((prevUndo) => {
-      if (prevUndo.length === 0) return prevUndo;
-      const previous = prevUndo[prevUndo.length - 1];
-      setAnnotations((curr) => {
-        setRedoStack((r) => [...r.slice(-29), curr]);
-        return previous;
+  const deleteAnnotation = useCallback(
+    (id: string) => {
+      setAnnotHistory((h) => {
+        const next = h.items.filter((a) => a.id !== id);
+        if (next.length === h.items.length) return h;
+        return { items: next, past: [...h.past.slice(-29), h.items], future: [] };
       });
-      showToast('Undone');
-      return prevUndo.slice(0, -1);
+      showToast('Removed marking');
+    },
+    [showToast],
+  );
+
+  const handleUndo = useCallback(() => {
+    setAnnotHistory((h) => {
+      if (h.past.length === 0) return h;
+      const previous = h.past[h.past.length - 1];
+      return {
+        items: previous,
+        past: h.past.slice(0, -1),
+        future: [...h.future.slice(-29), h.items],
+      };
     });
+    showToast('Undone');
   }, [showToast]);
 
   const handleRedo = useCallback(() => {
-    setRedoStack((prevRedo) => {
-      if (prevRedo.length === 0) return prevRedo;
-      const next = prevRedo[prevRedo.length - 1];
-      setAnnotations((curr) => {
-        setUndoStack((u) => [...u.slice(-29), curr]);
-        return next;
-      });
-      showToast('Redone');
-      return prevRedo.slice(0, -1);
+    setAnnotHistory((h) => {
+      if (h.future.length === 0) return h;
+      const next = h.future[h.future.length - 1];
+      return {
+        items: next,
+        past: [...h.past.slice(-29), h.items],
+        future: h.future.slice(0, -1),
+      };
     });
+    showToast('Redone');
   }, [showToast]);
 
   const clearPageAnnotations = useCallback(() => {
-    setAnnotations((prev) => {
-      const next = prev.filter((a) => a.page !== currentPage);
-      if (next.length === prev.length) return prev;
-      setUndoStack((u) => [...u.slice(-29), prev]);
-      setRedoStack([]);
-      showToast(`Cleared annotations on page ${currentPage}`);
-      return next;
+    setAnnotHistory((h) => {
+      const next = h.items.filter((a) => a.page !== currentPage);
+      if (next.length === h.items.length) return h;
+      return { items: next, past: [...h.past.slice(-29), h.items], future: [] };
     });
+    showToast(`Cleared annotations on page ${currentPage}`);
   }, [currentPage, showToast]);
 
   // Load PDF document via Electron IPC (CORS-free) -> proxy -> direct
@@ -536,14 +561,35 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     };
   }, [embedUrl, externalUrl, docId, pageKey, showToast]);
 
-  // Persistence
+  // Persistence (warn on localStorage quota overflow)
   useEffect(() => {
     if (!loading && numPages > 0) writeJson(pageKey, currentPage);
   }, [currentPage, numPages, loading, pageKey]);
-  useEffect(() => writeJson(bookmarkKey, bookmarks), [bookmarks, bookmarkKey]);
-  useEffect(() => writeJson(noteKey, notes), [notes, noteKey]);
-  useEffect(() => writeJson(annotKey, annotations), [annotations, annotKey]);
+  useEffect(() => {
+    writeJson(bookmarkKey, bookmarks);
+  }, [bookmarks, bookmarkKey]);
+  useEffect(() => {
+    writeJson(noteKey, notes);
+  }, [notes, noteKey]);
+  useEffect(() => {
+    const ok = writeJson(annotKey, annotations);
+    if (!ok && annotations.length > 0) {
+      showToast('Storage full — remove old signatures/markings to keep saving');
+    }
+  }, [annotations, annotKey, showToast]);
   useEffect(() => setPageInput(String(currentPage)), [currentPage]);
+
+  // Keep immersive state synced when user exits fullscreen via browser/OS Esc
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement && immersive) {
+        setImmersive(false);
+        setChromeVisible(true);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, [immersive]);
 
   const goToPage = useCallback(
     (page: number) => {
@@ -577,11 +623,16 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         e.preventDefault();
         handleRedo();
       } else if (e.key === 'Escape') {
-        if (activeMenu !== null) setActiveMenu(null);
+        // Never close PDF Reader behind an active higher-z modal like Report PDF
+        if (document.querySelector('[aria-label="Report PDF Issue"]')) return;
+        if (ctxMenu !== null) setCtxMenu(null);
+        else if (activeMenu !== null) setActiveMenu(null);
         else if (textDraft !== null) setTextDraft(null);
         else if (signModalOpen) setSignModalOpen(false);
         else if (noteModalOpen) setNoteModalOpen(false);
         else if (shortcutsOpen) setShortcutsOpen(false);
+        else if (searchOpen) setSearchOpen(false);
+        else if (sidebarOpen) setSidebarOpen(false);
         else if (immersive) {
           setImmersive(false);
           setChromeVisible(true);
@@ -599,6 +650,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activeMenu,
+    ctxMenu,
     currentPage,
     goToPage,
     handleRedo,
@@ -606,7 +658,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     immersive,
     noteModalOpen,
     onClose,
+    searchOpen,
     shortcutsOpen,
+    sidebarOpen,
     signModalOpen,
     textDraft,
     viewMode,
@@ -640,14 +694,14 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     return () => el.removeEventListener('wheel', onWheel);
   }, [useIframeFallback, loading]);
 
-  // Track active page while scrolling continuously
+  // Track active page while scrolling continuously (stable observer — no re-subscribe on every page!)
   useEffect(() => {
     if (viewMode !== 'continuous' || numPages === 0 || scrubbing) return;
     const root = scrollAreaRef.current;
     if (!root) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        let bestPage = currentPage;
+        let bestPage = currentPageRef.current;
         let bestRatio = 0;
         for (const entry of entries) {
           if (entry.isIntersecting && entry.intersectionRatio > bestRatio) {
@@ -658,23 +712,15 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
             }
           }
         }
-        if (bestRatio > 0) setCurrentPage(bestPage);
+        if (bestRatio > 0 && bestPage !== currentPageRef.current) {
+          setCurrentPage(bestPage);
+        }
       },
-      { root, threshold: [0.2, 0.45, 0.7] },
+      { root, threshold: [0.15, 0.4, 0.65] },
     );
     pageRefs.current.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, [viewMode, numPages, currentPage, loading, scrubbing]);
-
-  // Native text selection tracking
-  useEffect(() => {
-    const onSelectionChange = () => {
-      const sel = window.getSelection()?.toString().trim() ?? '';
-      setSelectedText(sel.length > 0 && sel.length < 300 ? sel : '');
-    };
-    document.addEventListener('selectionchange', onSelectionChange);
-    return () => document.removeEventListener('selectionchange', onSelectionChange);
-  }, []);
+  }, [viewMode, numPages, loading, scrubbing]);
 
   // Search across PDF text
   const runSearch = useCallback(
@@ -879,9 +925,15 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   const handlePrint = () => {
     setActiveMenu(null);
-    const w = window.open(embedUrl, '_blank', 'noopener,noreferrer');
+    const w = window.open(embedUrl, '_blank');
     if (w) {
-      w.addEventListener('load', () => w.print(), { once: true });
+      w.addEventListener('load', () => {
+        try {
+          w.print();
+        } catch {
+          window.print();
+        }
+      }, { once: true });
       showToast('Opening print preview...');
     } else {
       window.print();
@@ -1552,38 +1604,74 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         </div>
       )}
 
-      {/* Selected Text Quick Action Banner */}
-      {selectedText && (
-        <div className="flex items-center justify-between gap-2 px-3 py-1 bg-[#EEF2FF] text-[#3525CD] border-b border-[#E0E7FF] text-[12px] shrink-0">
-          <span className="truncate font-medium">Selected: “{selectedText}”</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
+      {/* Right-click Windows-native Context Menu (Copy, Select All, Find, Highlight) */}
+      {ctxMenu && (
+        <>
+          <div
+            className="fixed inset-0 z-50"
+            onClick={() => setCtxMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setCtxMenu(null);
+            }}
+          />
+          <div
+            style={{
+              left: Math.min(ctxMenu.x, Math.max(8, window.innerWidth - 210)),
+              top: Math.min(ctxMenu.y, Math.max(8, window.innerHeight - 180)),
+            }}
+            className={`fixed z-50 w-52 rounded-lg border shadow-xl py-1 text-[12.5px] ${menuPanelTone}`}
+          >
+            <MenuBtn
+              icon="content_copy"
+              label={ctxMenu.text ? 'Copy (Ctrl+C)' : 'Copy (Select text first)'}
+              disabled={!ctxMenu.text}
               onClick={async () => {
+                const txt = ctxMenu.text;
+                setCtxMenu(null);
                 try {
-                  await navigator.clipboard.writeText(selectedText);
-                  showToast('Copied text');
+                  await navigator.clipboard.writeText(txt);
+                  showToast('Copied to clipboard');
                 } catch {
                   showToast('Copy failed');
                 }
               }}
-              className="px-2.5 py-0.5 rounded-full bg-[#3525CD] text-white font-semibold"
-            >
-              Copy
-            </button>
-            <button
-              type="button"
+              hover={subtleHover}
+            />
+            <MenuBtn
+              icon="find_in_page"
+              label="Find in PDF"
+              disabled={!ctxMenu.text}
               onClick={() => {
-                setSearchQuery(selectedText);
+                const txt = ctxMenu.text.slice(0, 120);
+                setCtxMenu(null);
+                setSearchQuery(txt);
                 setSearchOpen(true);
-                void runSearch(selectedText);
+                void runSearch(txt);
               }}
-              className="px-2.5 py-0.5 rounded-full bg-white border border-[#C7D2FE] font-semibold"
-            >
-              Find All
-            </button>
+              hover={subtleHover}
+            />
+            <div className={`my-1 h-px ${dividerBg}`} />
+            <MenuBtn
+              icon="select_all"
+              label={`Select Text Tool`}
+              onClick={() => {
+                setCtxMenu(null);
+                setTool('select');
+              }}
+              hover={subtleHover}
+            />
+            <MenuBtn
+              icon="ink_highlighter"
+              label="Highlight Tool"
+              onClick={() => {
+                setCtxMenu(null);
+                setTool('highlight');
+              }}
+              hover={subtleHover}
+            />
           </div>
-        </div>
+        </>
       )}
 
       {/* Active Tool Helper Pill (Snapshot / Add Text / Draw) */}
@@ -1910,6 +1998,8 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         activeColor={activeColor}
                         annotations={annotations.filter((a) => a.page === p)}
                         onAddAnnotation={commitAnnotation}
+                        onDeleteAnnotation={deleteAnnotation}
+                        onContextMenuOpen={(x, y, text) => setCtxMenu({ x, y, text, page: p })}
                         onRequestText={(x, y) => setTextDraft({ page: p, x, y, value: '' })}
                         onSnapshotToast={showToast}
                         onPageTap={() => {
@@ -1956,6 +2046,8 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         activeColor={activeColor}
                         annotations={annotations.filter((a) => a.page === p)}
                         onAddAnnotation={commitAnnotation}
+                        onDeleteAnnotation={deleteAnnotation}
+                        onContextMenuOpen={(x, y, text) => setCtxMenu({ x, y, text, page: p })}
                         onRequestText={(x, y) => setTextDraft({ page: p, x, y, value: '' })}
                         onSnapshotToast={showToast}
                         onPageTap={() => {
@@ -2619,6 +2711,8 @@ interface PdfPageCanvasProps {
   activeColor: string;
   annotations: PdfAnnotation[];
   onAddAnnotation: (ann: PdfAnnotation) => void;
+  onDeleteAnnotation?: (id: string) => void;
+  onContextMenuOpen?: (x: number, y: number, selectedText: string) => void;
   onRequestText: (x: number, y: number) => void;
   onSnapshotToast: (msg: string) => void;
   onPageTap: () => void;
@@ -2640,6 +2734,8 @@ function PdfPageCanvas({
   activeColor,
   annotations,
   onAddAnnotation,
+  onDeleteAnnotation,
+  onContextMenuOpen,
   onRequestText,
   onSnapshotToast,
   onPageTap,
@@ -2754,11 +2850,11 @@ function PdfPageCanvas({
 
   const captureSnapshot = async (x1: number, y1: number, x2: number, y2: number) => {
     const src = canvasRef.current;
-    if (!src) return;
-    const lx = Math.min(x1, x2) * src.width;
-    const ly = Math.min(y1, y2) * src.height;
-    const sw = Math.max(10, Math.abs(x2 - x1) * src.width);
-    const sh = Math.max(10, Math.abs(y2 - y1) * src.height);
+    if (!src || src.width === 0 || src.height === 0) return;
+    const lx = Math.max(0, Math.min(src.width - 1, Math.min(x1, x2) * src.width));
+    const ly = Math.max(0, Math.min(src.height - 1, Math.min(y1, y2) * src.height));
+    const sw = Math.max(10, Math.min(src.width - lx, Math.abs(x2 - x1) * src.width));
+    const sh = Math.max(10, Math.min(src.height - ly, Math.abs(y2 - y1) * src.height));
     const out = document.createElement('canvas');
     out.width = Math.round(sw);
     out.height = Math.round(sh);
@@ -2782,7 +2878,7 @@ function PdfPageCanvas({
       a.href = url;
       a.download = `page-${pageNumber}-snapshot.png`;
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       onSnapshotToast('Snapshot saved as PNG');
     }, 'image/png');
   };
@@ -2803,6 +2899,11 @@ function PdfPageCanvas({
         readingTheme === 'night' ? 'border-[#35343E]' : 'border-[#E5E7EB]'
       } ${tool === 'select' ? 'select-text' : 'select-none'}`}
       onClick={onPageTap}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const sel = window.getSelection()?.toString().trim() ?? '';
+        onContextMenuOpen?.(e.clientX, e.clientY, sel);
+      }}
     >
       <canvas
         ref={canvasRef}
@@ -2898,7 +2999,7 @@ function PdfPageCanvas({
         )}
       </svg>
 
-      {/* Placed Text Boxes & Signatures */}
+      {/* Placed Text Boxes & Signatures (hover delete button + readable in Night mode) */}
       {annotations.map((ann) => {
         if (ann.kind === 'text') {
           return (
@@ -2909,26 +3010,56 @@ function PdfPageCanvas({
                 top: `${ann.y * 100}%`,
                 color: ann.color,
               }}
-              className="absolute pointer-events-none max-w-[60%] text-[13px] font-semibold leading-snug bg-white/80 px-1.5 py-0.5 rounded shadow-sm border border-[#E5E7EB]"
+              className="group absolute max-w-[60%] text-[13px] font-semibold leading-snug bg-white/90 px-2 py-0.5 rounded shadow-sm border border-[#E5E7EB] pr-5"
             >
-              {ann.text}
+              <span>{ann.text}</span>
+              {onDeleteAnnotation && (
+                <button
+                  type="button"
+                  title="Delete text"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteAnnotation(ann.id);
+                  }}
+                  className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow"
+                >
+                  ×
+                </button>
+              )}
             </div>
           );
         }
         if (ann.kind === 'signature') {
           return (
-            <img
+            <div
               key={ann.id}
-              src={ann.dataUrl}
-              alt="Signature"
               style={{
                 left: `${ann.x * 100}%`,
                 top: `${ann.y * 100}%`,
                 width: `${ann.w * 100}%`,
                 height: `${ann.h * 100}%`,
               }}
-              className="absolute object-contain pointer-events-none"
-            />
+              className="group absolute bg-white/85 rounded p-0.5 border border-transparent hover:border-[#3525CD]/50"
+            >
+              <img
+                src={ann.dataUrl}
+                alt="Signature"
+                className="w-full h-full object-contain pointer-events-none"
+              />
+              {onDeleteAnnotation && (
+                <button
+                  type="button"
+                  title="Delete signature"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteAnnotation(ann.id);
+                  }}
+                  className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow"
+                >
+                  ×
+                </button>
+              )}
+            </div>
           );
         }
         return null;
@@ -2939,7 +3070,9 @@ function PdfPageCanvas({
         <div
           className="absolute inset-0 cursor-crosshair touch-none"
           onPointerDown={(e) => {
+            if (e.button !== 0) return;
             e.stopPropagation();
+            try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
             const pt = toNorm(e);
             if (tool === 'text') {
               onRequestText(pt.x, pt.y);
@@ -2954,6 +3087,17 @@ function PdfPageCanvas({
             setDraftBox({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
           }}
           onPointerMove={(e) => {
+            if (e.buttons !== 1 && e.pointerType === 'mouse') {
+              if (drawPointsRef.current.length > 0) {
+                drawPointsRef.current = [];
+                setDraftPoints(null);
+              }
+              if (dragStartRef.current) {
+                dragStartRef.current = null;
+                setDraftBox(null);
+              }
+              return;
+            }
             const pt = toNorm(e);
             if (tool === 'draw' && drawPointsRef.current.length > 0) {
               drawPointsRef.current.push(pt);
@@ -2969,18 +3113,21 @@ function PdfPageCanvas({
             });
           }}
           onPointerUp={(e) => {
+            try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
             const pt = toNorm(e);
-            if (tool === 'draw' && drawPointsRef.current.length > 1) {
+            if (tool === 'draw' && drawPointsRef.current.length > 0) {
               const pts = [...drawPointsRef.current];
               drawPointsRef.current = [];
               setDraftPoints(null);
-              onAddAnnotation({
-                id: `${Date.now()}-${Math.random()}`,
-                kind: 'draw',
-                page: pageNumber,
-                color: activeColor,
-                points: pts,
-              });
+              if (pts.length > 1) {
+                onAddAnnotation({
+                  id: `${Date.now()}-${Math.random()}`,
+                  kind: 'draw',
+                  page: pageNumber,
+                  color: activeColor,
+                  points: pts,
+                });
+              }
               return;
             }
             if (!dragStartRef.current) return;
@@ -3004,6 +3151,12 @@ function PdfPageCanvas({
                 y2: pt.y,
               });
             }
+          }}
+          onPointerCancel={() => {
+            drawPointsRef.current = [];
+            dragStartRef.current = null;
+            setDraftPoints(null);
+            setDraftBox(null);
           }}
         />
       )}

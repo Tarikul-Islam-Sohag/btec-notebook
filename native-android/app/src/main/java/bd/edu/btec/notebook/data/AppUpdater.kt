@@ -161,16 +161,22 @@ object AppUpdater {
                     output.flush()
                 }
             }
-            if (downloaded < 100_000L) {
+            if (downloaded < 100_000L || (total > 0L && downloaded != total)) {
                 temp.delete()
                 throw IllegalStateException("Downloaded APK is incomplete.")
+            }
+            val header = ByteArray(4)
+            val headerRead = temp.inputStream().use { it.read(header) }
+            if (headerRead != 4 || header[0] != 'P'.code.toByte() || header[1] != 'K'.code.toByte()) {
+                temp.delete()
+                throw IllegalStateException("Downloaded file is not a valid APK.")
             }
             if (target.exists()) target.delete()
             if (!temp.renameTo(target)) {
                 temp.copyTo(target, overwrite = true)
                 temp.delete()
             }
-            onProgress(1f)
+            withContext(Dispatchers.Main) { onProgress(1f) }
             target
         } catch (e: Exception) {
             if (temp.exists()) temp.delete()

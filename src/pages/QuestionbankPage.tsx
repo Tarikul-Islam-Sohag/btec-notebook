@@ -3,6 +3,8 @@ import type { DepartmentCode, ResourceItem } from '../types';
 import { DEPT_ORDER } from '../types';
 import { recordRecentViewed } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
+import { openReportForResource } from '../lib/openReport';
+import { formatCategoryLabel } from '../types';
 import { formatPageBadge, resolvePageCount } from '../lib/pdfPageCount';
 import { Icon } from '../components/Icons';
 
@@ -160,7 +162,7 @@ export function QuestionbankPage({
                   {item.title}
                 </h3>
                 <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">
-                  {item.subjectCode} • {item.category}
+                  {item.subjectCode} • {formatCategoryLabel(item.category)}
                 </p>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -170,8 +172,21 @@ export function QuestionbankPage({
                   </span>
                 )}
                 <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold">
-                  {item.platform === 'Telegram' ? 'TG' : 'PDF'}
+                  PDF
                 </span>
+                <button
+                  type="button"
+                  title="Report PDF"
+                  aria-label="Report PDF"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openReportForResource(item);
+                  }}
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 text-[#64748B] dark:text-[#A3A3A3]"
+                >
+                  <Icon name="flag" className="text-[16px]" />
+                </button>
               </div>
             </a>
           ))}

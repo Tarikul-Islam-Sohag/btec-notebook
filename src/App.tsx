@@ -56,11 +56,12 @@ import { subscribeOpenReportPdf, type ReportPdfTarget } from './lib/openReport';
 import {
   pushTabHistoryEntry,
   registerTabBackListener,
+  resetToHomeHistory,
   useBackHandler,
 } from './lib/backNav';
 import { isRunningAsApp } from './lib/appEnv';
 import { subscribePageCountDetected } from './lib/pdfPageCount';
-import { readPublicCache, writePublicCache } from './lib/firestoreCache';
+import { clearPublicCache, readPublicCache, writePublicCache } from './lib/firestoreCache';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
@@ -374,6 +375,8 @@ export default function App() {
       } catch (err) {
         console.error('Desktop deep-link sign-in failed:', err);
         showToast('error', 'Desktop sign-in failed. Please try again.');
+      } finally {
+        setSigningIn(false);
       }
     });
 
@@ -496,6 +499,7 @@ export default function App() {
     setAuthNotice(null);
     const result = await signInWithGoogle();
     if (result.redirecting) {
+      if (window.btecDesktop?.isDesktop) setSigningIn(false);
       return false;
     }
     setSigningIn(false);
@@ -517,7 +521,9 @@ export default function App() {
   async function handleSignOut() {
     try {
       await signOutUser();
+      setTabHistory((prev) => prev.filter((t) => t !== 'admin'));
       setActiveTab('home');
+      resetToHomeHistory();
       showToast('success', 'Signed out successfully.');
     } catch {
       showToast('error', 'Failed to sign out. Please try again.');
@@ -529,17 +535,19 @@ export default function App() {
     opts?: { communityTab?: CommunityTab; dept?: DepartmentCode; subject?: Subject }
   ) {
     if (opts?.communityTab) setCommunityTab(opts.communityTab);
-    if (opts?.dept) {
-      setNotesInitialDept(opts.dept);
-      setNotesInitialSubject(null);
-    }
     if (opts?.subject) {
       setNotesInitialSubject(opts.subject);
       setNotesInitialDept(opts.subject.department);
+    } else if (opts?.dept) {
+      setNotesInitialDept(opts.dept);
+      setNotesInitialSubject(null);
+    } else if (tab === 'notes') {
+      setNotesInitialSubject(null);
     }
     if (tab !== activeTab) {
       if (tab === 'home') {
         setTabHistory([]);
+        resetToHomeHistory();
       } else {
         setTabHistory((prev) => [...prev.slice(-15), activeTab]);
         pushTabHistoryEntry(tab);
@@ -698,7 +706,7 @@ export default function App() {
       term: payload.subject.term,
       subjectCode: payload.subject.code,
       status: 'pending' as const,
-      submittedBy: activeUser.displayName || 'BTEC Student',
+      submittedBy: (activeUser.displayName || 'BTEC Student').slice(0, 120),
       ownerId: activeUser.uid,
       uploadDate: new Date().toISOString(),
     };
@@ -916,10 +924,15 @@ export default function App() {
       }
 
       if (report.action === 'remove') {
-        await handleDeleteResource(targetRes.id);
-      } else if (report.action === 'rename' && report.suggestedTitle) {
+        await moveToTrash('resources', targetRes.id);
+        showToast('success', 'PDF moved to Trash (30 days) from report.');
+      } else if (report.action === 'rename') {
+        const nextTitle = (report.suggestedTitle || '').trim().slice(0, 200);
+        if (!nextTitle) {
+          throw new Error('Report has an empty suggested name.');
+        }
         await updateDoc(doc(db, 'resources', targetRes.id), {
-          title: report.suggestedTitle,
+          title: nextTitle,
         });
         showToast('success', 'PDF title updated from report.');
       } else if (report.action === 'move') {
@@ -927,12 +940,13 @@ export default function App() {
           department: report.suggestedDepartment ?? targetRes.department,
           level: report.suggestedLevel ?? targetRes.level,
           term: report.suggestedTerm ?? targetRes.term,
-          subjectCode: report.suggestedSubjectCode ?? targetRes.subjectCode,
+          subjectCode: (report.suggestedSubjectCode || targetRes.subjectCode).slice(0, 20),
           category: report.suggestedCategory ?? targetRes.category,
         });
         showToast('success', 'PDF moved to new subject/location.');
       }
       await deleteDoc(doc(db, 'pdfReports', report.id));
+      clearPublicCache();
       await loadPublicData(true);
     } catch (err) {
       console.error('Approve report failed:', err);

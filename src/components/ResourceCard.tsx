@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Platform, ResourceCategory } from '../types';
-import { formatCategoryLabel, formatDisplayDate } from '../types';
+import { detectFileKind, formatCategoryLabel, formatDisplayDate, type DepartmentCode } from '../types';
 import { getResourcePastel } from '../lib/pastels';
 import { recordRecentViewed } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
@@ -14,6 +14,10 @@ import {
 import { Icon } from './Icons';
 
 interface ResourceCardProps {
+  resourceId?: string;
+  department?: DepartmentCode;
+  level?: number;
+  term?: number;
   title: string;
   description?: string;
   subjectCode: string;
@@ -66,6 +70,10 @@ function drainProbeQueue() {
 }
 
 export function ResourceCard({
+  resourceId,
+  department,
+  level,
+  term,
   title,
   description,
   subjectCode,
@@ -85,21 +93,23 @@ export function ResourceCard({
   useEffect(() => {
     const resolved = resolvePageCount(url, pageCount);
     setLiveCount(resolved);
-    if (!resolved && /^https:\/\/drive\.google\.com\//i.test(url)) {
+    const kind = detectFileKind(description, title);
+    if (!resolved && kind === 'PDF' && /^https:\/\/drive\.google\.com\//i.test(url)) {
       enqueuePageCountProbe(url);
     }
-  }, [url, pageCount]);
+  }, [url, pageCount, description, title]);
 
   useEffect(() => {
     return subscribePageCountDetected((detail) => {
-      if (detail.url === url && detail.pageCount > 0) {
+      const myDrive = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/)?.[1] || url.match(/[?&]id=([a-zA-Z0-9_-]{10,})/)?.[1];
+      if (detail.pageCount > 0 && (detail.url === url || (myDrive && detail.driveId === myDrive))) {
         setLiveCount(detail.pageCount);
       }
     });
   }, [url]);
 
   const pageLabel = formatPageLabel(liveCount);
-  const fileKind = /^pptx/i.test(description || '') ? 'PPTX' : 'PDF';
+  const fileKind = detectFileKind(description, title);
 
   return (
     <a
@@ -134,6 +144,10 @@ export function ResourceCard({
               e.preventDefault();
               e.stopPropagation();
               openReportPdf({
+                resourceId,
+                department,
+                level,
+                term,
                 title,
                 url,
                 subjectCode,

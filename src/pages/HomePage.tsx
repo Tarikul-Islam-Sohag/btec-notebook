@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import type {
-  AppTab,
-  CommunityTab,
-  Department,
-  DepartmentCode,
-  ResourceItem,
-  Subject,
+import {
+  formatCategoryLabel,
+  type AppTab,
+  type CommunityTab,
+  type Department,
+  type DepartmentCode,
+  type ResourceCategory,
+  type ResourceItem,
+  type Subject,
 } from '../types';
 import { DEPT_PASTEL } from '../lib/pastels';
 import { clearRecentViewed, loadRecentViewed, type RecentViewedItem } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
+import { openReportPdf } from '../lib/openReport';
 import { isRunningAsApp } from '../lib/appEnv';
 import { formatPageBadge, resolvePageCount, subscribePageCountDetected } from '../lib/pdfPageCount';
 import { Icon } from '../components/Icons';
@@ -32,6 +35,7 @@ export function HomePage({
   subjects,
   resources,
   searchQuery,
+  loading,
   onNavigate,
   onQuickAdd,
 }: HomePageProps) {
@@ -289,7 +293,7 @@ export function HomePage({
                         {item.title}
                       </h3>
                       <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">
-                        {item.category || 'Academic Note'}
+                        {formatCategoryLabel(item.category || 'Academic Note')}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -299,8 +303,26 @@ export function HomePage({
                         </span>
                       )}
                       <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold">
-                        {item.platform === 'Telegram' ? 'TG' : 'PDF'}
+                        PDF
                       </span>
+                      <button
+                        type="button"
+                        title="Report PDF"
+                        aria-label="Report PDF"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openReportPdf({
+                            title: item.title,
+                            url: item.url,
+                            subjectCode: item.subjectCode || 'UNKNOWN',
+                            category: (item.category as ResourceCategory) || 'Class Notes',
+                          });
+                        }}
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 text-[#64748B] dark:text-[#A3A3A3]"
+                      >
+                        <Icon name="flag" className="text-[16px]" />
+                      </button>
                     </div>
                   </a>
                 ))}
@@ -344,7 +366,13 @@ export function HomePage({
             <h2 className="font-headline font-bold text-lg text-[#0F172A] dark:text-white">
               Files ({matchedResources.length})
             </h2>
-            {matchedResources.length === 0 ? (
+            {loading && matchedResources.length === 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="h-32 rounded-card bg-[#F1F5F9] dark:bg-[#141414] animate-pulse" />
+                ))}
+              </div>
+            ) : matchedResources.length === 0 ? (
               <div className="rounded-card bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] p-8 text-center">
                 <p className="text-sm text-[#64748B] dark:text-[#A3A3A3]">
                   No matching notes found for &ldquo;{searchQuery}&rdquo;.
@@ -355,6 +383,10 @@ export function HomePage({
                 {matchedResources.map((item, idx) => (
                   <ResourceCard
                     key={item.id}
+                    resourceId={item.id}
+                    department={item.department}
+                    level={item.level}
+                    term={item.term}
                     title={item.title}
                     description={item.description}
                     subjectCode={item.subjectCode}

@@ -287,7 +287,7 @@ object DrivePdfPageCounts {
     )
 
     private val LINEARIZED_N_RE = Regex("<<[^>]*?/Linearized\\b[^>]*?/N\\s+(\\d+)", RegexOption.DOT_MATCHES_ALL)
-    private val FLAT_DICT_RE = Regex("<<(?:(?!<<|>>).){0,600}>>", RegexOption.DOT_MATCHES_ALL)
+    private val FLAT_DICT_RE = Regex("<<(?:(?!<<|>>).){0,2500}>>", RegexOption.DOT_MATCHES_ALL)
     private val TYPE_PAGES_RE = Regex("/Type\\s*/Pages\\b")
     private val COUNT_RE = Regex("/Count\\s+(\\d+)")
     private val PARENT_RE = Regex("/Parent\\b")
@@ -312,12 +312,15 @@ object DrivePdfPageCounts {
         if (explicit != null && explicit > 0) return explicit
         if (url.isBlank()) return null
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = extractDriveId(url)
+        if (id != null) {
+            val savedById = prefs.getInt("id:$id", 0)
+            if (savedById > 0) return savedById
+            PRECOMPUTED[id]?.let { return it }
+        }
         val savedByUrl = prefs.getInt(url, 0)
         if (savedByUrl > 0) return savedByUrl
-        val id = extractDriveId(url) ?: return null
-        val savedById = prefs.getInt("id:$id", 0)
-        if (savedById > 0) return savedById
-        return PRECOMPUTED[id]
+        return null
     }
 
     fun save(context: Context, url: String, pageCount: Int) {
@@ -407,10 +410,9 @@ object DrivePdfPageCounts {
                     if (!headPrefix.contains("%PDF-")) return@withContext null
 
                     val (headCount, isExactRoot) = parsePagesFromPdfChunk(headBytes)
-                    if (headCount != null && (isExactRoot || headCode == 200)) {
+                    if (headCount != null && isExactRoot) {
                         return@withContext headCount
                     }
-
                     // If head didn't contain the root /Pages dict, inspect the last 128 KB (still tiny!)
                     if (headCode == 206) {
                         val tailRes = fetchRangeBytes(dlUrl, "bytes=-$TAIL_RANGE_BYTES", TAIL_RANGE_BYTES)
@@ -421,7 +423,7 @@ object DrivePdfPageCounts {
                             }
                         }
                     }
-                    headCount
+                    if (headCode == 206) headCount else null
                 }
                 finished = true
                 if (detected != null && detected > 0) {

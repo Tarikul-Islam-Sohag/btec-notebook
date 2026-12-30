@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type {
   DepartmentCode,
   PdfReportAction,
@@ -55,14 +55,19 @@ export function ReportPdfModal({
     [resources, target]
   );
 
-  const curDept: DepartmentCode = matchedResource?.department ?? target.department ?? 'AE';
-  const curLevel = matchedResource?.level ?? target.level ?? 1;
-  const curTerm = matchedResource?.term ?? target.term ?? 1;
-  const curSubjectCode = matchedResource?.subjectCode ?? target.subjectCode ?? 'UNKNOWN';
-  const curCategory: ResourceCategory = matchedResource?.category ?? target.category ?? 'Class Notes';
+  const rawDept = matchedResource?.department ?? target.department;
+  const curDept: DepartmentCode = rawDept && DEPT_ORDER.includes(rawDept) ? rawDept : 'AE';
+  const curLevel = Math.min(4, Math.max(1, Number(matchedResource?.level ?? target.level ?? 1) || 1));
+  const curTerm = (matchedResource?.term ?? target.term) === 2 ? 2 : 1;
+  const curSubjectCode = (matchedResource?.subjectCode || target.subjectCode || 'UNKNOWN').trim() || 'UNKNOWN';
+  const rawCategory = matchedResource?.category ?? target.category;
+  const curCategory: ResourceCategory =
+    rawCategory && (RESOURCE_CATEGORIES as string[]).includes(rawCategory)
+      ? (rawCategory as ResourceCategory)
+      : 'Class Notes';
 
   const [action, setAction] = useState<PdfReportAction>('move');
-  const [suggestedTitle, setSuggestedTitle] = useState(target.title);
+  const [suggestedTitle, setSuggestedTitle] = useState(target.title || matchedResource?.title || '');
   const [suggestedDept, setSuggestedDept] = useState<DepartmentCode>(curDept);
   const [suggestedLevel, setSuggestedLevel] = useState<number>(curLevel);
   const [suggestedTerm, setSuggestedTerm] = useState<number>(curTerm);
@@ -70,7 +75,20 @@ export function ReportPdfModal({
   const [suggestedCategory, setSuggestedCategory] = useState<ResourceCategory>(curCategory);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submittingRef.current) {
+        e.stopPropagation();
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
 
   const filteredSubjects = useMemo(
     () =>
@@ -94,21 +112,23 @@ export function ReportPdfModal({
     e.preventDefault();
     setError(null);
 
+    if (submittingRef.current) return;
     if (action === 'rename' && !suggestedTitle.trim()) {
       setError('Please enter the suggested new title or topic.');
       return;
     }
-    if (action === 'move' && !effectiveSuggestedSubject) {
+    if (action === 'move' && !effectiveSuggestedSubject.trim()) {
       setError('Please pick a valid destination subject.');
       return;
     }
 
+    submittingRef.current = true;
     setBusy(true);
     try {
       await onSubmit({
         resourceId: matchedResource?.id ?? target.resourceId ?? '',
-        resourceTitle: (matchedResource?.title ?? target.title).slice(0, 200),
-        resourceUrl: (matchedResource?.url ?? target.url).slice(0, 1000),
+        resourceTitle: (matchedResource?.title || target.title || 'PDF Document').trim().slice(0, 200) || 'PDF Document',
+        resourceUrl: (matchedResource?.url || target.url || '').trim().slice(0, 1000),
         currentDepartment: curDept,
         currentLevel: curLevel,
         currentTerm: curTerm,
@@ -122,7 +142,7 @@ export function ReportPdfModal({
               suggestedDepartment: suggestedDept,
               suggestedLevel,
               suggestedTerm,
-              suggestedSubjectCode: effectiveSuggestedSubject.slice(0, 20),
+              suggestedSubjectCode: effectiveSuggestedSubject.trim().slice(0, 20),
               suggestedCategory,
             }
           : {}),
@@ -131,6 +151,7 @@ export function ReportPdfModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit report. Please try again.');
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   }
@@ -169,7 +190,7 @@ export function ReportPdfModal({
 
         <div className="rounded-xl bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] p-3 mb-4">
           <span className="font-mono text-[11px] font-semibold text-primary dark:text-[#B4C5FF] block">
-            {curDept} L{curLevel}T{curTerm} • {curSubjectCode} • {curCategory}
+            {curDept} L{curLevel}T{curTerm} • {curSubjectCode} • {formatCategoryLabel(curCategory)}
           </span>
           <p className="text-sm font-semibold text-[#0F172A] dark:text-white mt-0.5 line-clamp-2">
             {target.title}

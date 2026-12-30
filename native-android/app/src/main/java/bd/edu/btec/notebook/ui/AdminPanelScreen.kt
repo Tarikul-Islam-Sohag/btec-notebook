@@ -103,6 +103,14 @@ fun AdminPanelScreen(
     var showDonorDialog by remember { mutableStateOf(false) }
     var editingDonor by remember { mutableStateOf<BloodDonor?>(null) }
 
+    var busyReportId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(pdfReports) { busyReportId = null }
+    LaunchedEffect(busyReportId) {
+        if (busyReportId != null) {
+            kotlinx.coroutines.delay(5000)
+            busyReportId = null
+        }
+    }
     var confirmDeleteTitle by remember { mutableStateOf<String?>(null) }
     var confirmDeleteAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -481,15 +489,24 @@ fun AdminPanelScreen(
                                             Text("Open", fontSize = 12.sp)
                                         }
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            val reportBusy = busyReportId == report.id
                                             OutlinedButton(
-                                                onClick = { onRejectReport(report.id) },
+                                                enabled = !reportBusy,
+                                                onClick = {
+                                                    busyReportId = report.id
+                                                    onRejectReport(report.id)
+                                                },
                                                 shape = RoundedCornerShape(10.dp),
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                             ) {
-                                                Text("Dismiss", fontSize = 12.sp)
+                                                Text(if (reportBusy) "..." else "Dismiss", fontSize = 12.sp)
                                             }
                                             Button(
-                                                onClick = { onApproveReport(report) },
+                                                enabled = !reportBusy,
+                                                onClick = {
+                                                    busyReportId = report.id
+                                                    onApproveReport(report)
+                                                },
                                                 shape = RoundedCornerShape(10.dp),
                                                 colors = if (report.action == "remove") {
                                                     ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
@@ -498,7 +515,7 @@ fun AdminPanelScreen(
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                             ) {
-                                                Text("Approve", fontSize = 12.sp)
+                                                Text(if (reportBusy) "..." else "Approve", fontSize = 12.sp)
                                             }
                                         }
                                     }

@@ -190,7 +190,7 @@ export function NotesPage({
               No files in this category yet
             </p>
             <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] mt-1">
-              Click “Add File” to submit a Google Drive or Telegram link.
+              Click “Add File” to submit a Google Drive link.
             </p>
           </div>
         ) : (
@@ -198,6 +198,10 @@ export function NotesPage({
             {filteredResources.map((item, idx) => (
               <ResourceCard
                 key={item.id}
+                resourceId={item.id}
+                department={item.department}
+                level={item.level}
+                term={item.term}
                 title={item.title}
                 description={item.description}
                 subjectCode={item.subjectCode}

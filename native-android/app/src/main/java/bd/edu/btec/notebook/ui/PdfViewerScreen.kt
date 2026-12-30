@@ -1,11 +1,15 @@
 package bd.edu.btec.notebook.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -47,6 +51,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -82,7 +89,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import bd.edu.btec.notebook.data.DrivePdfPageCounts
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -173,16 +185,129 @@ fun extractDriveFileId(url: String): String? {
 
 private fun resolveDirectPdfUrl(target: PdfViewerTarget): String? {
     if (!target.directPdfUrl.isNullOrBlank()) return target.directPdfUrl
-    if (target.originalUrl.lowercase().endsWith(".pdf")) return target.originalUrl
+    val path = try { Uri.parse(target.originalUrl).path.orEmpty() } catch (_: Exception) { target.originalUrl }
+    if (path.lowercase().endsWith(".pdf")) return target.originalUrl
     val id = extractDriveFileId(target.originalUrl) ?: return null
-    return "https://drive.google.com/uc?export=download&id=$id"
+    return "https://drive.usercontent.google.com/download?id=$id&export=download&confirm=t"
+}
+
+private fun extractDriveConfirmUrl(html: String, driveId: String): String? {
+    val actionMatch = Regex("<form[^>]*id=[\"']download-form[\"'][^>]*action=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).find(html)
+    val uuidMatch = Regex("name=[\"']uuid[\"'][^>]*value=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).find(html)
+        ?: Regex("value=[\"']([^\"']+)[\"'][^>]*name=[\"']uuid[\"']", RegexOption.IGNORE_CASE).find(html)
+    if (actionMatch != null && uuidMatch != null) {
+        val base = actionMatch.groupValues[1].replace("&amp;", "&")
+        val uuid = Uri.encode(uuidMatch.groupValues[1])
+        val sep = if (base.contains("?")) "&" else "?"
+        return "${base}${sep}id=${Uri.encode(driveId)}&export=download&confirm=t&uuid=$uuid"
+    }
+    if (uuidMatch != null) {
+        val uuid = Uri.encode(uuidMatch.groupValues[1])
+        return "https://drive.usercontent.google.com/download?id=${Uri.encode(driveId)}&export=download&confirm=t&uuid=$uuid"
+    }
+    val confirmMatch = Regex("name=[\"']confirm[\"'][^>]*value=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).find(html)
+        ?: Regex("(?:[?&]|&amp;)confirm=([a-zA-Z0-9_-]+)", RegexOption.IGNORE_CASE).find(html)
+    if (confirmMatch != null) {
+        val confirm = Uri.encode(confirmMatch.groupValues[1])
+        return "https://drive.google.com/uc?export=download&confirm=$confirm&id=${Uri.encode(driveId)}"
+    }
+    return null
+}
+
+private fun mergeCookies(existing: List<String>, setCookies: List<String>?): List<String> {
+    if (setCookies.isNullOrEmpty()) return existing
+    val map = LinkedHashMap<String, String>()
+    existing.forEach { c ->
+        val p = c.split("=", limit = 2)
+        if (p.size == 2) map[p[0].trim()] = p[1].trim()
+    }
+    setCookies.forEach { header ->
+        val first = header.substringBefore(";").trim()
+        val p = first.split("=", limit = 2)
+        if (p.size == 2) map[p[0].trim()] = p[1].trim()
+    }
+    return map.entries.map { "${it.key}=${it.value}" }
+}
+
+private fun downloadUrlWithDriveConfirm(
+    targetUrl: String,
+    temp: File,
+    driveId: String?,
+    onProgress: (Float) -> Unit,
+    depth: Int = 0,
+    cookies: List<String> = emptyList(),
+) {
+    if (depth > 5) throw IllegalStateException("Too many redirects while downloading PDF.")
+    val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 15000
+        readTimeout = 30000
+        instanceFollowRedirects = false
+        setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) BTEC-NOTEBOOK-Android")
+        if (cookies.isNotEmpty()) setRequestProperty("Cookie", cookies.joinToString("; "))
+    }
+    try {
+        val code = conn.responseCode
+        val nextCookies = mergeCookies(cookies, conn.headerFields["Set-Cookie"])
+        if (code in 300..399) {
+            val loc = conn.getHeaderField("Location")
+            if (!loc.isNullOrBlank()) {
+                val resolved = URL(URL(targetUrl), loc).toString()
+                conn.disconnect()
+                downloadUrlWithDriveConfirm(resolved, temp, driveId, onProgress, depth + 1, nextCookies)
+                return
+            }
+        }
+        if (code !in 200..299) {
+            throw IllegalStateException("Could not load PDF (HTTP $code).")
+        }
+        val contentType = conn.contentType.orEmpty().lowercase()
+        if (contentType.contains("text/html") && !driveId.isNullOrBlank() && depth < 4) {
+            val html = conn.inputStream.bufferedReader().use { it.readText().take(200_000) }
+            val nextUrl = extractDriveConfirmUrl(html, driveId)
+                ?: if (!targetUrl.contains("drive.google.com/uc")) "https://drive.google.com/uc?export=download&id=$driveId&confirm=t" else null
+            conn.disconnect()
+            if (nextUrl != null) {
+                downloadUrlWithDriveConfirm(nextUrl, temp, driveId, onProgress, depth + 1, nextCookies)
+                return
+            }
+            throw IllegalStateException("This file requires Google Drive to open (private, non-PDF, or large file).")
+        }
+        val total = conn.contentLengthLong
+        var downloaded = 0L
+        conn.inputStream.use { input ->
+            FileOutputStream(temp).use { output ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    output.write(buf, 0, read)
+                    downloaded += read
+                    if (total > 0) {
+                        onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f))
+                    }
+                }
+            }
+        }
+        if (!isPdfFile(temp) && !driveId.isNullOrBlank() && depth < 4 && temp.length() < 512_000L) {
+            val html = try { temp.readText() } catch (_: Exception) { "" }
+            temp.delete()
+            val nextUrl = extractDriveConfirmUrl(html, driveId)
+                ?: if (!targetUrl.contains("drive.google.com/uc")) "https://drive.google.com/uc?export=download&id=$driveId&confirm=t" else null
+            conn.disconnect()
+            if (nextUrl != null) {
+                downloadUrlWithDriveConfirm(nextUrl, temp, driveId, onProgress, depth + 1, nextCookies)
+                return
+            }
+        }
+    } finally {
+        try { conn.disconnect() } catch (_: Exception) {}
+    }
 }
 
 private const val MAX_CACHED_PDFS = 10
 
 private fun prunePdfCache(dir: File, keepFile: File? = null) {
     try {
-        // Delete stale temporary partial downloads
         dir.listFiles()?.forEach { f ->
             if (f.name.endsWith(".part") && f != keepFile) {
                 f.delete()
@@ -197,7 +322,6 @@ private fun prunePdfCache(dir: File, keepFile: File? = null) {
             }
         }
     } catch (_: Exception) {
-        // best-effort cleanup
     }
 }
 
@@ -217,46 +341,19 @@ private suspend fun downloadPdfToCache(
         return@withContext file
     }
 
-    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 15000
-        readTimeout = 30000
-        instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "BTEC-NOTEBOOK-Android")
+    val temp = File(dir, "$safeName.part")
+    val driveId = extractDriveFileId(url)
+    downloadUrlWithDriveConfirm(url, temp, driveId, onProgress)
+    if (!isPdfFile(temp)) {
+        temp.delete()
+        throw IllegalStateException("This file requires Google Drive to open (private, non-PDF, or large file).")
     }
-    try {
-        if (conn.responseCode !in 200..299) {
-            throw IllegalStateException("Could not load PDF (HTTP ${conn.responseCode}).")
-        }
-        val total = conn.contentLengthLong
-        var downloaded = 0L
-        val temp = File(dir, "$safeName.part")
-        conn.inputStream.use { input ->
-            FileOutputStream(temp).use { output ->
-                val buf = ByteArray(16 * 1024)
-                while (true) {
-                    val read = input.read(buf)
-                    if (read <= 0) break
-                    output.write(buf, 0, read)
-                    downloaded += read
-                    if (total > 0) {
-                        onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f))
-                    }
-                }
-            }
-        }
-        if (!isPdfFile(temp)) {
-            temp.delete()
-            throw IllegalStateException("This file requires Google Drive to open (private, non-PDF, or large file).")
-        }
-        if (file.exists()) file.delete()
-        temp.renameTo(file)
-        file.setLastModified(System.currentTimeMillis())
-        prunePdfCache(dir, keepFile = file)
-        onProgress(1f)
-        file
-    } finally {
-        conn.disconnect()
-    }
+    if (file.exists()) file.delete()
+    temp.renameTo(file)
+    file.setLastModified(System.currentTimeMillis())
+    prunePdfCache(dir, keepFile = file)
+    onProgress(1f)
+    file
 }
 
 private fun isPdfFile(file: File): Boolean {
@@ -529,11 +626,17 @@ fun PdfViewerScreen(
     var annotColorHex by remember { mutableLongStateOf(HIGHLIGHT_SWATCHES[0]) }
     var noteDialogOpen by remember { mutableStateOf(false) }
     var noteDraft by remember { mutableStateOf("") }
+    var textSheetOpen by remember { mutableStateOf(false) }
+    var textSheetPage by remember { mutableIntStateOf(1) }
+    var extractedTextLoading by remember { mutableStateOf(false) }
+    var extractedPageText by remember { mutableStateOf("") }
+    val extractedTextCache = remember(target) { mutableMapOf<Int, String>() }
 
     // Intercept system Back for internal sheets/menus/drawers before closing the PDF viewer itself
-    val hasInternalPdfOverlay = moreMenuExpanded || noteDialogOpen || goToPageDialogOpen || toolsSheetOpen || searchOpen || annotBarOpen || drawerOpen
+    val hasInternalPdfOverlay = textSheetOpen || moreMenuExpanded || noteDialogOpen || goToPageDialogOpen || toolsSheetOpen || searchOpen || annotBarOpen || drawerOpen
     BackHandler(enabled = hasInternalPdfOverlay) {
         when {
+            textSheetOpen -> textSheetOpen = false
             moreMenuExpanded -> moreMenuExpanded = false
             noteDialogOpen -> noteDialogOpen = false
             goToPageDialogOpen -> goToPageDialogOpen = false
@@ -553,6 +656,7 @@ fun PdfViewerScreen(
 
     var toastMsg by remember(target) { mutableStateOf<String?>(null) }
     val renderMutex = remember(target) { Mutex() }
+    val isClosed = remember(target) { AtomicBoolean(false) }
     val listState = rememberLazyListState()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { max(1, pageCount) })
 
@@ -724,14 +828,54 @@ fun PdfViewerScreen(
 
     DisposableEffect(target) {
         onDispose {
+            isClosed.set(true)
             if (hasRestoredProgress && pageCount > 0) {
                 val idx = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemIndex else pagerState.currentPage
                 val off = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemScrollOffset else 0
                 saveProgress(idx, off)
             }
-            try { renderer?.close() } catch (_: Exception) {}
-            try { pfd?.close() } catch (_: Exception) {}
+            val r = renderer
+            val d = pfd
+            CoroutineScope(Dispatchers.IO).launch {
+                renderMutex.withLock {
+                    try { r?.close() } catch (_: Exception) {}
+                    try { d?.close() } catch (_: Exception) {}
+                }
+            }
         }
+    }
+
+    // Extract real selectable text using offline pdfbox-android whenever Copy Text sheet opens or page changes
+    LaunchedEffect(textSheetOpen, textSheetPage, cachedFile) {
+        val file = cachedFile
+        if (!textSheetOpen || file == null) return@LaunchedEffect
+        val cached = extractedTextCache[textSheetPage]
+        if (cached != null) {
+            extractedPageText = cached
+            extractedTextLoading = false
+            return@LaunchedEffect
+        }
+        extractedTextLoading = true
+        extractedPageText = ""
+        val text = withContext(Dispatchers.IO) {
+            try {
+                PDFBoxResourceLoader.init(context.applicationContext)
+                PDDocument.load(file).use { doc ->
+                    val p = textSheetPage.coerceIn(1, doc.numberOfPages.coerceAtLeast(1))
+                    val stripper = PDFTextStripper().apply {
+                        startPage = p
+                        endPage = p
+                        sortByPosition = true
+                    }
+                    stripper.getText(doc).trim()
+                }
+            } catch (e: Exception) {
+                ""
+            }
+        }
+        extractedTextCache[textSheetPage] = text
+        extractedPageText = text
+        extractedTextLoading = false
     }
 
     val canvasBg = when (readingTheme) {
@@ -910,6 +1054,7 @@ fun PdfViewerScreen(
                                             renderer = activeRenderer,
                                             pageIndex = pageIndex,
                                             renderMutex = renderMutex,
+                                            isClosed = isClosed,
                                             rotation = rotation,
                                             colorFilter = colorFilter,
                                             fitPage = fitPage,
@@ -940,6 +1085,7 @@ fun PdfViewerScreen(
                                             renderer = activeRenderer,
                                             pageIndex = pageIndex,
                                             renderMutex = renderMutex,
+                                            isClosed = isClosed,
                                             rotation = rotation,
                                             colorFilter = colorFilter,
                                             fitPage = true,
@@ -1015,6 +1161,20 @@ fun PdfViewerScreen(
                         }
 
                         if (pageCount > 0) {
+                            IconButton(
+                                onClick = {
+                                    textSheetPage = currentPage.coerceIn(1, pageCount)
+                                    textSheetOpen = true
+                                },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.ContentCopy,
+                                    "Select & Copy Text",
+                                    tint = chromeContent,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
                             IconButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.size(36.dp)) {
                                 Icon(
                                     Icons.Outlined.Search,
@@ -1065,6 +1225,16 @@ fun PdfViewerScreen(
                                 expanded = moreMenuExpanded,
                                 onDismissRequest = { moreMenuExpanded = false },
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text("Select & Copy Text") },
+                                    leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                                    enabled = cachedFile != null && pageCount > 0,
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        textSheetPage = currentPage.coerceIn(1, pageCount)
+                                        textSheetOpen = true
+                                    },
+                                )
                                 DropdownMenuItem(
                                     text = { Text("Download Offline") },
                                     leadingIcon = { Icon(Icons.Outlined.Download, null) },
@@ -1519,6 +1689,7 @@ fun PdfViewerScreen(
                                     renderer = renderer!!,
                                     pageIndex = idx,
                                     renderMutex = renderMutex,
+                                    isClosed = isClosed,
                                     active = currentPage == pNum,
                                     bookmarked = bookmarks.contains(pNum),
                                     onClick = {
@@ -1643,6 +1814,102 @@ fun PdfViewerScreen(
         )
     }
 
+    // Select & Copy Text Dialog (native Android drag handles + Select All + Copy + Share)
+    if (textSheetOpen) {
+        AlertDialog(
+            onDismissRequest = { textSheetOpen = false },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Copy Text • Page $textSheetPage/$pageCount", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Row {
+                        IconButton(
+                            enabled = textSheetPage > 1,
+                            onClick = { textSheetPage = (textSheetPage - 1).coerceAtLeast(1) },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(Icons.Outlined.ChevronLeft, "Previous page")
+                        }
+                        IconButton(
+                            enabled = textSheetPage < pageCount,
+                            onClick = { textSheetPage = (textSheetPage + 1).coerceAtMost(pageCount) },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(Icons.Outlined.ChevronRight, "Next page")
+                        }
+                    }
+                }
+            },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 160.dp, max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    when {
+                        extractedTextLoading -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
+                                Text("Extracting text...", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        extractedPageText.isBlank() -> {
+                            Text(
+                                "No embedded selectable text found on page $textSheetPage. This page may be a scanned image or handwritten note.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        else -> {
+                            SelectionContainer {
+                                Text(
+                                    text = extractedPageText,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 20.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (extractedPageText.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                val send = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, extractedPageText)
+                                }
+                                context.startActivity(Intent.createChooser(send, "Share text"))
+                            },
+                        ) { Text("Share", fontSize = 12.sp) }
+                        Button(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("PDF Text", extractedPageText))
+                                toastMsg = "Copied page $textSheetPage text"
+                                Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+                            },
+                        ) { Text("Copy Page", fontSize = 12.sp) }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { textSheetOpen = false }) { Text("Close") }
+            },
+        )
+    }
+
     // Sticky Note Dialog
     if (noteDialogOpen) {
         AlertDialog(
@@ -1735,6 +2002,7 @@ private fun PdfThumbCard(
     renderer: PdfRenderer,
     pageIndex: Int,
     renderMutex: Mutex,
+    isClosed: AtomicBoolean,
     active: Boolean,
     bookmarked: Boolean,
     onClick: () -> Unit,
@@ -1744,6 +2012,7 @@ private fun PdfThumbCard(
     LaunchedEffect(renderer, pageIndex) {
         bmp = withContext(Dispatchers.IO) {
             renderMutex.withLock {
+                if (isClosed.get()) return@withLock null
                 try {
                     val page = renderer.openPage(pageIndex)
                     try {
@@ -1795,6 +2064,7 @@ private fun PdfPageItem(
     renderer: PdfRenderer,
     pageIndex: Int,
     renderMutex: Mutex,
+    isClosed: AtomicBoolean,
     rotation: Int,
     colorFilter: ColorFilter?,
     fitPage: Boolean,
@@ -1808,9 +2078,10 @@ private fun PdfPageItem(
     var draftEnd by remember { mutableStateOf<Offset?>(null) }
     val latestOnAddAnnotation by rememberUpdatedState(onAddAnnotation)
 
-    LaunchedEffect(renderer, pageIndex) {
+    LaunchedEffect(renderer, pageIndex, rotation) {
         val rendered = withContext(Dispatchers.IO) {
             renderMutex.withLock {
+                if (isClosed.get()) return@withLock null
                 try {
                     val page = renderer.openPage(pageIndex)
                     try {
@@ -1830,7 +2101,15 @@ private fun PdfPageItem(
                         }
                         bmp.eraseColor(AndroidColor.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        bmp
+                        val deg = ((rotation % 360) + 360) % 360
+                        if (deg != 0) {
+                            val mat = Matrix().apply { postRotate(deg.toFloat()) }
+                            val rot = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, mat, true)
+                            if (rot != bmp) bmp.recycle()
+                            rot
+                        } else {
+                            bmp
+                        }
                     } finally {
                         page.close()
                     }
@@ -1854,9 +2133,7 @@ private fun PdfPageItem(
         color = Color.White,
         shadowElevation = 2.dp,
         border = BorderStroke(1.dp, Color(0x22000000)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { rotationZ = rotation.toFloat() },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         val bmp = bitmap
         if (bmp != null) {

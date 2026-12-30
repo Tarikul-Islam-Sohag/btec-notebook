@@ -395,7 +395,7 @@ async function createWindow() {
       };
     }
 
-    shell.openExternal(url);
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
 
@@ -405,9 +405,10 @@ async function createWindow() {
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(baseUrl) && !isAuthPopupUrl(url) && !isInAppViewerUrl(url)) {
+    // Only keep loopback origin inside mainWindow so preload IPC is never exposed to external pages
+    if (!url.startsWith(baseUrl)) {
       event.preventDefault();
-      shell.openExternal(url);
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     }
   });
 
@@ -425,12 +426,23 @@ function compareVersions(a, b) {
   return 0;
 }
 
-function fetchJson(url) {
+function fetchJson(url, depth = 0) {
   return new Promise((resolve, reject) => {
+    if (depth > 5) { reject(new Error('Too many redirects')); return; }
     const req = https.get(
       url,
       { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'btec-notebook-desktop' }, timeout: 8000 },
       (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          try {
+            const next = new URL(res.headers.location, url).toString();
+            fetchJson(next, depth + 1).then(resolve, reject);
+          } catch (e) {
+            reject(e);
+          }
+          return;
+        }
         if (res.statusCode < 200 || res.statusCode >= 300) {
           res.resume();
           reject(new Error(`HTTP ${res.statusCode}`));
@@ -454,35 +466,38 @@ function fetchJson(url) {
 
 async function checkForDesktopUpdate() {
   const feeds = [
-    'https://btec-notebook.vercel.app/download/version.json',
     VERSION_FEED_URL,
+    'https://btec-notebook.vercel.app/download/version.json',
   ];
-  let info = null;
+  let best = null;
+  let bestVer = app.getVersion();
   for (const url of feeds) {
     try {
-      info = await fetchJson(url);
-      if (info) break;
+      const candidate = await fetchJson(url);
+      const v = String(candidate?.desktopVersion || candidate?.versionName || '');
+      if (v && compareVersions(v, bestVer) > 0) {
+        best = candidate;
+        bestVer = v;
+      }
     } catch {
       // try next feed
     }
   }
-  if (!info || !mainWindow || mainWindow.isDestroyed()) return;
+  if (!best || !mainWindow || mainWindow.isDestroyed()) return;
 
   const currentVer = app.getVersion();
-  const remoteVer = String(info.desktopVersion || info.versionName || '');
-  if (!remoteVer || compareVersions(remoteVer, currentVer) <= 0) return;
-
-  const rawUrl = typeof info.desktopUrl === 'string' ? info.desktopUrl : '';
+  const remoteVer = bestVer;
+  const rawUrl = typeof best.desktopUrl === 'string' ? best.desktopUrl : '';
   const downloadUrl =
     rawUrl.startsWith('https://btec-notebook.vercel.app/download/') ||
     rawUrl.startsWith('https://github.com/Tarikul-Islam-Sohag/btec-notebook/')
       ? rawUrl
-      : 'https://btec-notebook.vercel.app/download/BTEC-NOTEBOOK-Setup.exe';
+      : 'https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe';
 
   const payload = {
     currentVersion: currentVer,
     latestVersion: remoteVer,
-    changelog: String(info.changelog || 'Bug fixes and performance improvements.'),
+    changelog: String(best.desktopChangelog || best.changelog || 'Bug fixes and performance improvements.'),
     downloadUrl,
   };
 
@@ -569,6 +584,85 @@ function countPdfPagesFast(buf) {
   return maxCount > 0 ? maxCount : null;
 }
 
+function fetchRangeBytes(targetUrl, rangeHeader, maxBytes = 131072, depth = 0) {
+  return new Promise((resolve, reject) => {
+    if (depth > 6) { reject(new Error('Too many redirects')); return; }
+    let parsed;
+    try { parsed = new URL(targetUrl); } catch { reject(new Error('Invalid URL')); return; }
+    const transport = parsed.protocol === 'http:' ? http : https;
+    const req = transport.get(parsed, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0',
+        Range: rangeHeader,
+      },
+      timeout: 12000,
+    }, (res) => {
+      const status = res.statusCode || 0;
+      if (status >= 300 && status < 400 && res.headers.location) {
+        res.resume();
+        try {
+          fetchRangeBytes(new URL(res.headers.location, parsed).toString(), rangeHeader, maxBytes, depth + 1)
+            .then(resolve, reject);
+        } catch (e) { reject(e); }
+        return;
+      }
+      if (status !== 206 && status !== 200) {
+        res.resume();
+        reject(new Error(`HTTP ${status}`));
+        return;
+      }
+      const ct = String(res.headers['content-type'] || '').toLowerCase();
+      if (ct.includes('text/html')) {
+        res.resume();
+        reject(new Error('HTML response'));
+        return;
+      }
+      const chunks = [];
+      let total = 0;
+      res.on('data', (c) => {
+        if (total < maxBytes) {
+          chunks.push(c.subarray(0, maxBytes - total));
+          total += c.length;
+        }
+        if (total >= maxBytes) {
+          res.destroy();
+        }
+      });
+      res.on('end', () => resolve({ status, buf: Buffer.concat(chunks) }));
+      res.on('close', () => resolve({ status, buf: Buffer.concat(chunks) }));
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+  });
+}
+
+function parsePagesFromChunk(buf) {
+  const latin = buf.toString('latin1');
+  const lin = latin.match(/<<[^>]*?\/Linearized\b[^>]*?\/N\s+(\d+)/s);
+  if (lin) {
+    const n = parseInt(lin[1], 10);
+    if (n >= 1 && n <= 9999) return { count: n, exactRoot: true };
+  }
+  let maxRoot = 0;
+  let maxAny = 0;
+  const re = /<<(?:(?!<<|>>).){0,2500}>>/gs;
+  let m;
+  while ((m = re.exec(latin)) !== null) {
+    const d = m[0];
+    if (!/\/Type\s*\/Pages\b/.test(d)) continue;
+    const cm = d.match(/\/Count\s+(\d+)/);
+    if (!cm) continue;
+    const n = parseInt(cm[1], 10);
+    if (n < 1 || n > 9999) continue;
+    if (n > maxAny) maxAny = n;
+    if (!/\/Parent\b/.test(d) && n > maxRoot) maxRoot = n;
+  }
+  if (maxRoot > 0) return { count: maxRoot, exactRoot: true };
+  if (maxAny > 0) return { count: maxAny, exactRoot: false };
+  return { count: null, exactRoot: false };
+}
+
 ipcMain.handle('desktop-get-pdf-page-count', async (_event, payload) => {
   try {
     const rawUrl = typeof payload?.url === 'string' ? payload.url : '';
@@ -588,11 +682,30 @@ ipcMain.handle('desktop-get-pdf-page-count', async (_event, payload) => {
     if (!targetUrl.startsWith('https://') && !targetUrl.startsWith('http://')) {
       return { ok: false, error: 'Unsupported URL scheme' };
     }
-    const buf = await fetchPdfBuffer(targetUrl, driveId);
-    const pageCount = countPdfPagesFast(buf);
-    if (pageCount && pageCount > 0) {
-      pdfPageCountCache.set(cacheKey, pageCount);
-      return { ok: true, pageCount };
+    // Lightweight 64 KB head Range probe (never downloads 80 MB PDFs just for a card badge!)
+    const head = await fetchRangeBytes(targetUrl, 'bytes=0-65535', 131072);
+    if (!head.buf.subarray(0, 1024).toString('latin1').includes('%PDF-')) {
+      return { ok: false, error: 'Not a PDF document' };
+    }
+    const hRes = parsePagesFromChunk(head.buf);
+    if (hRes.count && (hRes.exactRoot || head.status === 200)) {
+      pdfPageCountCache.set(cacheKey, hRes.count);
+      return { ok: true, pageCount: hRes.count };
+    }
+    if (head.status === 206) {
+      const tail = await fetchRangeBytes(targetUrl, 'bytes=-131072', 131072).catch(() => null);
+      if (tail) {
+        const tRes = parsePagesFromChunk(tail.buf);
+        const best = Math.max(hRes.count || 0, tRes.count || 0);
+        if (best > 0) {
+          pdfPageCountCache.set(cacheKey, best);
+          return { ok: true, pageCount: best };
+        }
+      }
+    }
+    if (hRes.count) {
+      pdfPageCountCache.set(cacheKey, hRes.count);
+      return { ok: true, pageCount: hRes.count };
     }
     return { ok: false, error: 'Could not detect page count' };
   } catch (err) {
@@ -625,8 +738,9 @@ ipcMain.handle('desktop-fetch-pdf-bytes', async (_event, payload) => {
 
 ipcMain.handle('desktop-download-file', async (_event, payload) => {
   try {
-    const rawUrl = typeof payload?.url === 'string' ? payload.url : '';
-    if (!rawUrl.startsWith('https://') && !rawUrl.startsWith('http://')) {
+    const rawUrl = typeof payload?.url === 'string' ? payload.url.trim() : '';
+    const isLocalPath = rawUrl.startsWith('/download/');
+    if (!isLocalPath && !rawUrl.startsWith('https://') && !rawUrl.startsWith('http://')) {
       return { ok: false, error: 'Unsupported download URL' };
     }
     const fileNameRaw = typeof payload?.fileName === 'string' ? payload.fileName : 'document.pdf';
@@ -644,9 +758,20 @@ ipcMain.handle('desktop-download-file', async (_event, payload) => {
     }
 
     const destPath = saveRes.filePath;
+    if (isLocalPath) {
+      const localSrc = path.normalize(path.join(DIST_DIR, rawUrl));
+      if (!localSrc.startsWith(DIST_DIR) || !fs.existsSync(localSrc)) {
+        return { ok: false, error: 'Local syllabus file not found' };
+      }
+      await fs.promises.copyFile(localSrc, destPath);
+      return { ok: true, filePath: destPath, fileName: path.basename(destPath) };
+    }
+
     const driveMatch =
-      rawUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,})/) ||
-      rawUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+      rawUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/drive\.usercontent\.google\.com\/download\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/\/proxy-drive-pdf\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/);
     const driveId = driveMatch ? driveMatch[1] : '';
     const downloadUrl = driveId
       ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t`

@@ -5,6 +5,8 @@ import { resolveEmbedUrl } from '../lib/openViewer';
 import { formatPageBadge, resolvePageCount, subscribePageCountDetected } from '../lib/pdfPageCount';
 import { loadPinnedFiles, onPinnedUpdated, unpinFile, type PinnedFileItem } from '../lib/pinnedFiles';
 import { recordRecentViewed } from '../lib/recentViewed';
+import { formatCategoryLabel, type ResourceCategory } from '../types';
+import { openReportPdf } from '../lib/openReport';
 import { useBackHandler } from '../lib/backNav';
 
 interface SavedPageProps {
@@ -130,7 +132,9 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
                   {item.title}
                 </h3>
                 {item.category && (
-                  <p className="text-[11px] text-[#64748B] dark:text-[#A3A3A3]">{item.category}</p>
+                  <p className="text-[11px] text-[#64748B] dark:text-[#A3A3A3]">
+                    {formatCategoryLabel(item.category)}
+                  </p>
                 )}
               </button>
 
@@ -143,14 +147,32 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
                   <Icon name="picture_as_pdf" className="text-[16px]" />
                   <span>Open</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => unpinFile(item.url)}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#64748B] hover:text-rose-500 transition-colors"
-                >
-                  <Icon name="push_pin" filled className="text-[15px]" />
-                  <span>Unpin</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    title="Report PDF"
+                    aria-label="Report PDF"
+                    onClick={() =>
+                      openReportPdf({
+                        title: item.title,
+                        url: item.url,
+                        subjectCode: item.subjectCode || 'UNKNOWN',
+                        category: (item.category as ResourceCategory) || 'Class Notes',
+                      })
+                    }
+                    className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[#64748B] hover:bg-black/10 dark:hover:bg-white/15"
+                  >
+                    <Icon name="flag" className="text-[15px]" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => unpinFile(item.url)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#64748B] hover:text-rose-500 transition-colors"
+                  >
+                    <Icon name="push_pin" filled className="text-[15px]" />
+                    <span>Unpin</span>
+                  </button>
+                </div>
               </div>
             </div>
           ))}

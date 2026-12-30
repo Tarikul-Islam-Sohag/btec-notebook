@@ -1,9 +1,10 @@
 {
-  "versionCode": 30,
-  "versionName": "2.22.0",
-  "desktopVersion": "2.26.0",
+  "versionCode": 31,
+  "versionName": "2.23.0",
+  "desktopVersion": "2.27.0",
+  "desktopChangelog": "Desktop v2.27.0: Native Windows-style copy & right-click context menu in Stitch PDF Reader (zero lag), StrictMode-safe Undo/Redo, fixed Escape with Report modal, deletable text & signatures, safer Electron navigation & updater.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.22.0: Preserves exact scroll position & filters when pressing Back from a PDF or Subject view (and across tab switches) by keeping lists mounted beneath full-screen overlays.",
+  "changelog": "Android v2.23.0: Added real PDF Text Selection & Copy sheet (offline PDFBox extraction with native drag-handles, Select All, Copy & Share), fixed large Drive PDF virus-scan downloads, PdfRenderer exit crash race, page rotation clipping, screen rotation reset, APK integrity check & 64KB Range page-count parsing.",
   "mandatory": false
 }

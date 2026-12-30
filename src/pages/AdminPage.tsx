@@ -465,7 +465,7 @@ export function AdminPage({
                     <header className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span className="font-mono text-xs font-semibold text-primary dark:text-[#B4C5FF]">
-                          {item.subjectCode} • {item.category}
+                          {item.subjectCode} • {formatCategoryLabel(item.category)}
                         </span>
                         <h3 className="font-headline font-semibold text-base text-[#0F172A] dark:text-[#FFFFFF] mt-1 leading-snug">
                           {item.title}
@@ -709,7 +709,7 @@ export function AdminPage({
                       {item.title}
                     </h3>
                     <span className="text-xs text-[#475569] dark:text-[#A3A3A3]">
-                      {item.category} • {formatDisplayDate(item.uploadDate)}
+                      {formatCategoryLabel(item.category)} • {formatDisplayDate(item.uploadDate)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#CBD5E1]/70 dark:border-[#262626]">

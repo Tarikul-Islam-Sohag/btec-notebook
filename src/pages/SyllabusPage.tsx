@@ -22,7 +22,7 @@ const DEPT_FULL_NAME: Record<DepartmentCode, string> = {
   FE: 'Fabric Engineering',
 };
 
-export function SyllabusPage({ syllabus, loading }: SyllabusPageProps) {
+export function SyllabusPage({ syllabus, searchQuery, loading }: SyllabusPageProps) {
   const [selectedDept, setSelectedDept] = useState<DepartmentCode>(() => {
     const saved = typeof window !== 'undefined' ? window.localStorage.getItem('btec_last_dept') : null;
     return saved && (DEPT_ORDER as readonly string[]).includes(saved) ? (saved as DepartmentCode) : 'YE';
@@ -40,10 +40,17 @@ export function SyllabusPage({ syllabus, loading }: SyllabusPageProps) {
     }
   }
 
-  const deptItems = useMemo(
-    () => syllabus.filter((s) => s.department === selectedDept),
-    [syllabus, selectedDept]
-  );
+  const deptItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return syllabus.filter(
+      (s) =>
+        s.department === selectedDept &&
+        (!q ||
+          `${s.title} ${s.subjectCode} ${s.subjectName} level ${s.level} term ${s.term}`
+            .toLowerCase()
+            .includes(q))
+    );
+  }, [syllabus, selectedDept, searchQuery]);
 
   return (
     <div className="flex flex-col gap-5">

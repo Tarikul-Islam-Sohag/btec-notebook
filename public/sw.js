@@ -1,5 +1,5 @@
-const CACHE_NAME = 'btec-notebook-shell-v4';
-const SHELL_ASSETS = ['/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
+const CACHE_NAME = 'btec-notebook-shell-v5';
+const SHELL_ASSETS = ['/', '/index.html', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -15,7 +15,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first strategy so updated JS/CSS bundles never stall behind stale cache
+// Network-first strategy that also caches JS/CSS/SPA navigations for real offline PWA loads
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
@@ -29,15 +29,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isNav = event.request.mode === 'navigate';
+  const isStatic =
+    url.pathname === '/' ||
+    url.pathname.startsWith('/assets/') ||
+    /\.(js|mjs|css|png|svg|webp|woff2?)$/i.test(url.pathname);
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.ok && (url.pathname === '/' || url.pathname.endsWith('.png') || url.pathname.endsWith('.svg'))) {
+        if (response && response.ok && (isNav || isStatic)) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+        if (isNav) {
+          return (await caches.match('/')) || (await caches.match('/index.html'));
+        }
+        return Response.error();
+      })
   );
 });

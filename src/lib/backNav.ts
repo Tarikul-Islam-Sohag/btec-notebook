@@ -50,6 +50,15 @@ export function pushTabHistoryEntry(tab: string): void {
   }
 }
 
+export function resetToHomeHistory(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.history.replaceState({ __btecTab: 'home' }, '');
+  } catch {
+    // ignore
+  }
+}
+
 function pushOverlayEntry(onBack: () => void): BackEntry {
   ensureListener();
   const entry: BackEntry = { id: nextId++, onBack };
@@ -67,10 +76,12 @@ function removeOverlayEntry(entry: BackEntry) {
   if (idx === -1) return;
   const isTop = idx === overlayStack.length - 1;
   overlayStack.splice(idx, 1);
+  // Only pop if our own history entry is literally on top (prevents async back() races on nested unmounts)
   if (isTop && typeof window !== 'undefined' && window.history.state?.__btecBackId === entry.id) {
     suppressNextPop++;
     try {
-      window.history.back();
+      window.history.replaceState({ ...(window.history.state || {}), __btecBackId: undefined }, '');
+      suppressNextPop = Math.max(0, suppressNextPop - 1);
     } catch {
       suppressNextPop = Math.max(0, suppressNextPop - 1);
     }
