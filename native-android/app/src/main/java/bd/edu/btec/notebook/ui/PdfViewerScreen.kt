@@ -53,6 +53,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1350,7 +1351,7 @@ fun PdfViewerScreen(
             }
         }
 
-        // Modern Floating Top Bar
+        // Clean Modern Top App Bar (edge-to-edge translucent bar with full readable title + Rotate, Save, More)
         AnimatedVisibility(
             visible = showChrome,
             enter = fadeIn(tween(BtecMotion.MEDIUM, easing = BtecMotion.Emphasized)) +
@@ -1360,213 +1361,203 @@ fun PdfViewerScreen(
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
                     color = chromeBg,
-                    border = BorderStroke(1.dp, chromeBorder),
-                    modifier = Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(22.dp), clip = false),
+                    tonalElevation = 2.dp,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            .statusBarsPadding(),
                     ) {
-                        val backInteraction = rememberBtecInteraction()
-                        IconButton(
-                            onClick = {
-                                if (hasRestoredProgress && pageCount > 0) {
-                                    val idx = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemIndex else pagerState.currentPage
-                                    val off = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemScrollOffset else 0
-                                    saveProgress(idx, off)
-                                }
-                                onBack()
-                            },
-                            interactionSource = backInteraction,
-                            modifier = Modifier.size(40.dp).pressScale(backInteraction, 0.92f),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = chromeContent, modifier = Modifier.size(20.dp))
-                        }
-
-                        Column(Modifier.weight(1f).padding(horizontal = 2.dp)) {
-                            Text(
-                                text = target.title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = chromeContent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = if (pageCount > 0) "Page $currentPage of $pageCount" else "PDF Reader",
-                                fontSize = 11.sp,
-                                color = chromeContent.copy(alpha = 0.65f),
-                            )
-                        }
-
-                        if (pageCount > 0) {
-                            val rotateInteraction = rememberBtecInteraction()
+                            val backInteraction = rememberBtecInteraction()
                             IconButton(
                                 onClick = {
-                                    val next = (rotation + 90) % 360
-                                    rotation = next
-                                    toastMsg = if (next == 0) "Rotation reset (0°)" else "Rotated ${next}°"
+                                    if (hasRestoredProgress && pageCount > 0) {
+                                        val idx = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemIndex else pagerState.currentPage
+                                        val off = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemScrollOffset else 0
+                                        saveProgress(idx, off)
+                                    }
+                                    onBack()
                                 },
-                                interactionSource = rotateInteraction,
-                                modifier = Modifier.size(38.dp).pressScale(rotateInteraction, 0.92f),
+                                interactionSource = backInteraction,
+                                modifier = Modifier.size(42.dp).pressScale(backInteraction, 0.92f),
                             ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.RotateRight,
-                                    "Rotate PDF",
-                                    tint = if (rotation != 0) MaterialTheme.colorScheme.primary else chromeContent,
-                                    modifier = Modifier.size(20.dp),
-                                )
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = chromeContent, modifier = Modifier.size(22.dp))
                             }
-                            if (cachedFile != null) {
-                                val saveInteraction = rememberBtecInteraction()
-                                IconButton(
-                                    onClick = {
-                                        cachedFile?.let { savePdfForOffline(context, it, target.title) }
-                                    },
-                                    interactionSource = saveInteraction,
-                                    modifier = Modifier.size(38.dp).pressScale(saveInteraction, 0.92f),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Download,
-                                        "Save PDF to device",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            }
-                            val searchInteraction = rememberBtecInteraction()
-                            IconButton(
-                                onClick = { searchOpen = !searchOpen },
-                                interactionSource = searchInteraction,
-                                modifier = Modifier.size(38.dp).pressScale(searchInteraction, 0.92f),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Search,
-                                    "Search",
-                                    tint = if (searchOpen) MaterialTheme.colorScheme.primary else chromeContent,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                            if (onTogglePin != null) {
-                                val pinInteraction = rememberBtecInteraction()
-                                IconButton(
-                                    onClick = {
-                                        onTogglePin()
-                                        toastMsg = if (isPinned) "Removed from Saved" else "Pinned to Saved"
-                                    },
-                                    interactionSource = pinInteraction,
-                                    modifier = Modifier.size(38.dp).pressScale(pinInteraction, 0.92f),
-                                ) {
-                                    Icon(
-                                        if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                                        if (isPinned) "Unpin PDF" else "Pin PDF",
-                                        tint = if (isPinned) MaterialTheme.colorScheme.primary else chromeContent,
-                                        modifier = Modifier.size(19.dp),
-                                    )
-                                }
-                            }
-                            val bookmarkInteraction = rememberBtecInteraction()
-                            IconButton(
-                                onClick = {
-                                    val next = if (isBookmarked) bookmarks - currentPage else (bookmarks + currentPage).sorted()
-                                    bookmarks = next
-                                    saveBookmarks(progressPrefs, progressKey, next)
-                                    toastMsg = if (isBookmarked) "Bookmark removed" else "Bookmarked page $currentPage"
-                                },
-                                interactionSource = bookmarkInteraction,
-                                modifier = Modifier.size(38.dp).pressScale(bookmarkInteraction, 0.92f),
-                            ) {
-                                Icon(
-                                    if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                                    if (isBookmarked) "Remove bookmark" else "Bookmark page",
-                                    tint = if (isBookmarked) Color(0xFFF59E0B) else chromeContent,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
 
-                        Box {
-                            val moreInteraction = rememberBtecInteraction()
-                            IconButton(
-                                onClick = { moreMenuExpanded = true },
-                                interactionSource = moreInteraction,
-                                modifier = Modifier.size(40.dp).pressScale(moreInteraction, 0.92f),
-                            ) {
-                                Icon(Icons.Outlined.MoreVert, "More options", tint = chromeContent, modifier = Modifier.size(20.dp))
+                            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                                Text(
+                                    text = target.title,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = chromeContent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(if (pageCount > 0) "Page $currentPage of $pageCount" else "PDF Reader")
+                                        if (rotation != 0) append(" • ${rotation}°")
+                                    },
+                                    fontSize = 11.5.sp,
+                                    color = chromeContent.copy(alpha = 0.65f),
+                                    maxLines = 1,
+                                )
                             }
-                            DropdownMenu(
-                                expanded = moreMenuExpanded,
-                                onDismissRequest = { moreMenuExpanded = false },
-                            ) {
-                                if (pageCount > 0 && cachedFile != null) {
+
+                            if (pageCount > 0) {
+                                val rotateInteraction = rememberBtecInteraction()
+                                IconButton(
+                                    onClick = {
+                                        val next = (rotation + 90) % 360
+                                        rotation = next
+                                        toastMsg = if (next == 0) "Rotation reset (0°)" else "Rotated ${next}°"
+                                    },
+                                    interactionSource = rotateInteraction,
+                                    modifier = Modifier.size(40.dp).pressScale(rotateInteraction, 0.92f),
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Outlined.RotateRight,
+                                        "Rotate PDF",
+                                        tint = if (rotation != 0) MaterialTheme.colorScheme.primary else chromeContent,
+                                        modifier = Modifier.size(21.dp),
+                                    )
+                                }
+                                if (cachedFile != null) {
+                                    val saveInteraction = rememberBtecInteraction()
+                                    Surface(
+                                        onClick = {
+                                            cachedFile?.let { savePdfForOffline(context, it, target.title) }
+                                        },
+                                        interactionSource = saveInteraction,
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        modifier = Modifier.size(38.dp).pressScale(saveInteraction, 0.92f),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Outlined.Download,
+                                                "Save PDF to device",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Box {
+                                val moreInteraction = rememberBtecInteraction()
+                                IconButton(
+                                    onClick = { moreMenuExpanded = true },
+                                    interactionSource = moreInteraction,
+                                    modifier = Modifier.size(40.dp).pressScale(moreInteraction, 0.92f),
+                                ) {
+                                    Icon(Icons.Outlined.MoreVert, "More options", tint = chromeContent, modifier = Modifier.size(21.dp))
+                                }
+                                DropdownMenu(
+                                    expanded = moreMenuExpanded,
+                                    onDismissRequest = { moreMenuExpanded = false },
+                                ) {
+                                    if (pageCount > 0) {
+                                        DropdownMenuItem(
+                                            text = { Text("Search & Jump to Page") },
+                                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                                            onClick = {
+                                                moreMenuExpanded = false
+                                                searchOpen = !searchOpen
+                                            },
+                                        )
+                                        if (onTogglePin != null) {
+                                            DropdownMenuItem(
+                                                text = { Text(if (isPinned) "Unpin from Saved" else "Pin to Saved") },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                                        null,
+                                                        tint = if (isPinned) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                                    )
+                                                },
+                                                onClick = {
+                                                    moreMenuExpanded = false
+                                                    onTogglePin()
+                                                    toastMsg = if (isPinned) "Removed from Saved" else "Pinned to Saved"
+                                                },
+                                            )
+                                        }
+                                        if (cachedFile != null) {
+                                            DropdownMenuItem(
+                                                text = { Text("Copy Page Text") },
+                                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                                                onClick = {
+                                                    moreMenuExpanded = false
+                                                    textSheetPage = currentPage.coerceAtLeast(1)
+                                                    textSheetOpen = true
+                                                },
+                                            )
+                                        }
+                                    }
                                     DropdownMenuItem(
-                                        text = { Text("Copy Page Text") },
-                                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
+                                        text = { Text("Save to Device") },
+                                        leadingIcon = { Icon(Icons.Outlined.Download, null) },
+                                        enabled = cachedFile != null,
                                         onClick = {
                                             moreMenuExpanded = false
-                                            textSheetPage = currentPage.coerceAtLeast(1)
-                                            textSheetOpen = true
+                                            cachedFile?.let { savePdfForOffline(context, it, target.title) }
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Print PDF") },
+                                        leadingIcon = { Icon(Icons.Outlined.Print, null) },
+                                        enabled = cachedFile != null,
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            cachedFile?.let { printPdfFile(context, it, target.title) }
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Share PDF / Link") },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            sharePdf(context, target, cachedFile)
+                                        },
+                                    )
+                                    HorizontalDivider()
+                                    if (onReport != null) {
+                                        DropdownMenuItem(
+                                            text = { Text("Report PDF / Request Edit") },
+                                            leadingIcon = { Icon(Icons.Outlined.Flag, null, tint = Color(0xFFD97706)) },
+                                            onClick = {
+                                                moreMenuExpanded = false
+                                                onReport()
+                                            },
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text("Open in Google Drive") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            onOpenExternal(target.originalUrl)
                                         },
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text("Download Offline") },
-                                    leadingIcon = { Icon(Icons.Outlined.Download, null) },
-                                    enabled = cachedFile != null,
-                                    onClick = {
-                                        moreMenuExpanded = false
-                                        cachedFile?.let { savePdfForOffline(context, it, target.title) }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Print PDF") },
-                                    leadingIcon = { Icon(Icons.Outlined.Print, null) },
-                                    enabled = cachedFile != null,
-                                    onClick = {
-                                        moreMenuExpanded = false
-                                        cachedFile?.let { printPdfFile(context, it, target.title) }
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Share PDF / Link") },
-                                    leadingIcon = { Icon(Icons.Outlined.Share, null) },
-                                    onClick = {
-                                        moreMenuExpanded = false
-                                        sharePdf(context, target, cachedFile)
-                                    },
-                                )
-                                HorizontalDivider()
-                                if (onReport != null) {
-                                    DropdownMenuItem(
-                                        text = { Text("Report PDF / Request Edit") },
-                                        leadingIcon = { Icon(Icons.Outlined.Flag, null, tint = Color(0xFFD97706)) },
-                                        onClick = {
-                                            moreMenuExpanded = false
-                                            onReport()
-                                        },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text("Open in Google Drive") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
-                                    onClick = {
-                                        moreMenuExpanded = false
-                                        onOpenExternal(target.originalUrl)
-                                    },
-                                )
                             }
                         }
+                        HorizontalDivider(color = chromeBorder.copy(alpha = 0.65f), thickness = 0.5.dp)
                     }
                 }
 
@@ -1581,7 +1572,10 @@ fun PdfViewerScreen(
                         shape = RoundedCornerShape(18.dp),
                         color = chromeBg,
                         border = BorderStroke(1.dp, chromeBorder),
-                        modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(18.dp), clip = false),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .shadow(6.dp, RoundedCornerShape(18.dp), clip = false),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -1725,7 +1719,7 @@ fun PdfViewerScreen(
             }
         }
 
-        // Modern Floating Bottom Dock
+        // Clean Compact Floating Bottom Dock
         AnimatedVisibility(
             visible = showChrome && pageCount > 0,
             enter = fadeIn(tween(BtecMotion.MEDIUM, easing = BtecMotion.Emphasized)) +
@@ -1737,124 +1731,122 @@ fun PdfViewerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Contextual Annotation Strip (only visible when Annotate is active)
+                // Contextual Annotation Strip (2 clean rows so tools & color swatches never clip off-screen)
                 AnimatedVisibility(
                     visible = annotBarOpen,
                     enter = BtecMotion.popEnter,
                     exit = BtecMotion.popExit,
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = chromeBg,
                         border = BorderStroke(1.dp, chromeBorder),
-                        modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(18.dp), clip = false),
+                        modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(20.dp), clip = false),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 PdfAnnotTool.entries.forEach { tool ->
                                     FilterChip(
                                         selected = annotTool == tool,
                                         onClick = { annotTool = tool },
-                                        label = { Text(tool.label, fontSize = 10.5.sp) },
+                                        label = { Text(tool.label, fontSize = 11.sp) },
                                     )
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                HIGHLIGHT_SWATCHES.forEach { (hex, colorName) ->
-                                    val swatchInteraction = rememberBtecInteraction()
-                                    Surface(
-                                        onClick = { annotColorHex = hex },
-                                        interactionSource = swatchInteraction,
-                                        shape = CircleShape,
-                                        color = Color(hex),
-                                        border = if (annotColorHex == hex) {
-                                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                                        } else {
-                                            BorderStroke(1.dp, Color(0x33000000))
-                                        },
-                                        modifier = Modifier
-                                            .size(26.dp)
-                                            .pressScale(swatchInteraction, 0.9f)
-                                            .semantics {
-                                                role = Role.RadioButton
-                                                contentDescription = "$colorName highlight color"
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Color",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = chromeContent.copy(alpha = 0.65f),
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    HIGHLIGHT_SWATCHES.forEach { (hex, colorName) ->
+                                        val swatchInteraction = rememberBtecInteraction()
+                                        Surface(
+                                            onClick = { annotColorHex = hex },
+                                            interactionSource = swatchInteraction,
+                                            shape = CircleShape,
+                                            color = Color(hex),
+                                            border = if (annotColorHex == hex) {
+                                                BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary)
+                                            } else {
+                                                BorderStroke(1.dp, Color(0x44000000))
                                             },
-                                    ) {}
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .pressScale(swatchInteraction, 0.9f)
+                                                .semantics {
+                                                    role = Role.RadioButton
+                                                    contentDescription = "$colorName highlight color"
+                                                },
+                                        ) {}
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Sleek Unified Dock: Scrubber + 5 Modern Quick Actions
+                // Sleek Compact Capsule Dock: Slim Page Scrubber + 5 Clean Quick Actions
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(26.dp),
                     color = chromeBg,
                     border = BorderStroke(1.dp, chromeBorder),
-                    modifier = Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(24.dp), clip = false),
+                    modifier = Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(26.dp), clip = false),
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        // Compact Go-to-Page Stepper Pill (no bulky slider)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                        if (pageCount > 1) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                Slider(
+                                    value = currentPage.toFloat().coerceIn(1f, pageCount.toFloat()),
+                                    onValueChange = { v -> jumpToPage(v.toInt()) },
+                                    valueRange = 1f..pageCount.toFloat(),
+                                    modifier = Modifier.weight(1f).height(26.dp),
+                                )
+                                val pageJumpInteraction = rememberBtecInteraction()
+                                Surface(
+                                    onClick = {
+                                        goToPageInput = currentPage.toString()
+                                        goToPageDialogOpen = true
+                                    },
+                                    interactionSource = pageJumpInteraction,
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    modifier = Modifier.pressScale(pageJumpInteraction, 0.95f),
                                 ) {
-                                    val prevInteraction = rememberBtecInteraction()
-                                    IconButton(
-                                        onClick = { jumpToPage(currentPage - 1) },
-                                        enabled = currentPage > 1,
-                                        interactionSource = prevInteraction,
-                                        modifier = Modifier.size(34.dp).pressScale(prevInteraction, 0.9f),
-                                    ) {
-                                        Icon(Icons.Outlined.ChevronLeft, "Previous page", modifier = Modifier.size(18.dp))
-                                    }
-                                    val pageJumpInteraction = rememberBtecInteraction()
                                     Text(
                                         text = "$currentPage / $pageCount",
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .pressScale(pageJumpInteraction, 0.95f)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable(
-                                                interactionSource = pageJumpInteraction,
-                                                indication = null,
-                                            ) {
-                                                goToPageInput = currentPage.toString()
-                                                goToPageDialogOpen = true
-                                            }
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     )
-                                    val nextInteraction = rememberBtecInteraction()
-                                    IconButton(
-                                        onClick = { jumpToPage(currentPage + 1) },
-                                        enabled = currentPage < pageCount,
-                                        interactionSource = nextInteraction,
-                                        modifier = Modifier.size(34.dp).pressScale(nextInteraction, 0.9f),
-                                    ) {
-                                        Icon(Icons.Outlined.ChevronRight, "Next page", modifier = Modifier.size(18.dp))
-                                    }
                                 }
                             }
                         }
@@ -1862,7 +1854,7 @@ fun PdfViewerScreen(
                         // 5 Clean Quick Actions
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.SpaceAround,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             DockActionItem(
@@ -1873,14 +1865,15 @@ fun PdfViewerScreen(
                                 onClick = { drawerOpen = true },
                             )
                             DockActionItem(
-                                icon = if (readingTheme == ReadingTheme.NIGHT) Icons.Outlined.DarkMode else if (readingTheme == ReadingTheme.SEPIA) Icons.Outlined.WbSunny else Icons.Outlined.LightMode,
-                                label = readingTheme.label,
-                                active = readingTheme != ReadingTheme.LIGHT,
-                                contentColor = chromeContent,
+                                icon = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                                label = if (isBookmarked) "Saved" else "Bookmark",
+                                active = isBookmarked,
+                                contentColor = if (isBookmarked) Color(0xFFF59E0B) else chromeContent,
                                 onClick = {
-                                    val values = ReadingTheme.entries
-                                    readingTheme = values[(readingTheme.ordinal + 1) % values.size]
-                                    toastMsg = "${readingTheme.label} mode"
+                                    val next = if (isBookmarked) bookmarks - currentPage else (bookmarks + currentPage).sorted()
+                                    bookmarks = next
+                                    saveBookmarks(progressPrefs, progressKey, next)
+                                    toastMsg = if (isBookmarked) "Bookmark removed" else "Bookmarked page $currentPage"
                                 },
                             )
                             DockActionItem(
@@ -1894,11 +1887,15 @@ fun PdfViewerScreen(
                                 },
                             )
                             DockActionItem(
-                                icon = Icons.AutoMirrored.Outlined.StickyNote2,
-                                label = if (pageNotesCount > 0) "Note ($pageNotesCount)" else "Note",
-                                active = pageNotesCount > 0,
+                                icon = if (readingTheme == ReadingTheme.NIGHT) Icons.Outlined.DarkMode else if (readingTheme == ReadingTheme.SEPIA) Icons.Outlined.WbSunny else Icons.Outlined.LightMode,
+                                label = readingTheme.label,
+                                active = readingTheme != ReadingTheme.LIGHT,
                                 contentColor = chromeContent,
-                                onClick = { noteDialogOpen = true },
+                                onClick = {
+                                    val values = ReadingTheme.entries
+                                    readingTheme = values[(readingTheme.ordinal + 1) % values.size]
+                                    toastMsg = "${readingTheme.label} mode"
+                                },
                             )
                             DockActionItem(
                                 icon = Icons.Outlined.Tune,
