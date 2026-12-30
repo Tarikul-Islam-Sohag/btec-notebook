@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('btecDesktop', {
   openExternalLogin: () => ipcRenderer.invoke('desktop-open-login'),
   openExternalUrl: (url) => ipcRenderer.invoke('desktop-open-external', url),
   downloadFile: (payload) => ipcRenderer.invoke('desktop-download-file', payload),
+  fetchPdfBytes: (payload) => ipcRenderer.invoke('desktop-fetch-pdf-bytes', payload),
   onAuthToken: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('desktop-auth-token', listener);

@@ -15,21 +15,33 @@ export function extractDriveFileId(raw: string): string | null {
   if (fileMatch) return fileMatch[1];
   const idMatch = trimmed.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/);
   if (idMatch) return idMatch[1];
+  const contentMatch = trimmed.match(/drive\.usercontent\.google\.com\/download\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/);
+  if (contentMatch) return contentMatch[1];
+  const proxyMatch = trimmed.match(/\/proxy-drive-pdf\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/);
+  if (proxyMatch) return proxyMatch[1];
   return null;
 }
 
-export function resolveEmbedUrl(url: string, customEmbedUrl?: string): string | null {
-  if (customEmbedUrl) return customEmbedUrl;
-  const driveId = extractDriveFileId(url);
-  if (
-    driveId &&
+export function isDesktopApp(): boolean {
+  return (
     typeof window !== 'undefined' &&
-    (window.btecDesktop?.isDesktop ||
-      (typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent)))
-  ) {
-    // Route Google Drive PDFs through Electron's local CORS-free proxy so pdfjs-dist renders them natively
+    Boolean(
+      window.btecDesktop?.isDesktop ||
+        (typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent))
+    )
+  );
+}
+
+export function resolveEmbedUrl(url: string, customEmbedUrl?: string): string | null {
+  const driveId = extractDriveFileId(url) || (customEmbedUrl ? extractDriveFileId(customEmbedUrl) : null);
+
+  // Inside the Windows Electron desktop app, ALWAYS route Drive PDFs through local CORS-free proxy
+  // (even if an older Saved/Recent item stored a stale drive.google.com/preview customEmbedUrl).
+  if (driveId && isDesktopApp()) {
     return `${window.location.origin}/proxy-drive-pdf?id=${encodeURIComponent(driveId)}`;
   }
+
+  if (customEmbedUrl) return customEmbedUrl;
   return toDrivePreviewUrl(url);
 }
 

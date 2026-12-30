@@ -25,6 +25,11 @@ declare global {
         fileName?: string;
         error?: string;
       }>;
+      fetchPdfBytes?: (payload: { url: string }) => Promise<{
+        ok: boolean;
+        bytes?: Uint8Array;
+        error?: string;
+      }>;
       onAuthToken: (
         callback: (payload: { idToken?: string; accessToken?: string }) => void
       ) => () => void;

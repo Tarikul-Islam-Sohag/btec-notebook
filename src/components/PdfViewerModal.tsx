@@ -201,8 +201,17 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     setUseIframeFallback(false);
     pageTextCache.current.clear();
 
-    // Google Drive preview links block direct CORS fetch in pdfjs — render instantly in embedded iframe
-    if (/^https:\/\/(drive|docs)\.google\.com\//i.test(embedUrl)) {
+    // Extract Google Drive ID from either embedUrl or externalUrl
+    const driveMatch =
+      embedUrl.match(/\/proxy-drive-pdf\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
+      (externalUrl || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+      (externalUrl || '').match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
+      embedUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
+    const driveId = driveMatch ? driveMatch[1] : null;
+    const hasDesktopPdfIpc = typeof window !== 'undefined' && typeof window.btecDesktop?.fetchPdfBytes === 'function';
+
+    // On Web (no desktop IPC / proxy), Google Drive preview links block direct CORS fetch in pdfjs
+    if (/^https:\/\/(drive|docs)\.google\.com\//i.test(embedUrl) && !hasDesktopPdfIpc) {
       setPdfDoc(null);
       setNumPages(0);
       setUseIframeFallback(true);
@@ -214,8 +223,34 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     const abortCtrl = new AbortController();
 
     const loadPdf = async (): Promise<PDFDocumentProxy> => {
-      if (embedUrl.includes('/proxy-drive-pdf')) {
-        const res = await fetch(embedUrl, { signal: abortCtrl.signal });
+      // 1. Best path on Windows Desktop: fetch raw PDF bytes in Electron main process (zero CORS, handles Drive virus-scan forms)
+      if (hasDesktopPdfIpc && (driveId || /^https?:\/\//i.test(embedUrl) || /^https?:\/\//i.test(externalUrl))) {
+        if (!cancelled) setLoadProgress(20);
+        const ipcTarget = driveId
+          ? `https://drive.google.com/file/d/${driveId}/view`
+          : embedUrl;
+        try {
+          const ipcRes = await window.btecDesktop!.fetchPdfBytes!({ url: ipcTarget });
+          if (ipcRes?.ok && ipcRes.bytes && ipcRes.bytes.byteLength > 0) {
+            if (!cancelled) setLoadProgress(100);
+            const data = ipcRes.bytes instanceof Uint8Array ? ipcRes.bytes : new Uint8Array(ipcRes.bytes);
+            activeTask = pdfjsLib.getDocument({ data });
+            return activeTask.promise;
+          }
+          console.warn('Desktop IPC fetchPdfBytes failed, trying proxy fetch:', ipcRes?.error);
+        } catch (ipcErr) {
+          console.warn('Desktop IPC fetchPdfBytes threw, trying proxy fetch:', ipcErr);
+        }
+      }
+
+      // 2. Local CORS-free proxy stream (even if embedUrl was a stale drive.google.com/.../preview link)
+      const proxyFetchUrl = embedUrl.includes('/proxy-drive-pdf')
+        ? embedUrl
+        : driveId && hasDesktopPdfIpc
+          ? `${window.location.origin}/proxy-drive-pdf?id=${encodeURIComponent(driveId)}`
+          : null;
+      if (proxyFetchUrl) {
+        const res = await fetch(proxyFetchUrl, { signal: abortCtrl.signal });
         if (!res.ok) {
           throw new Error(`Proxy HTTP ${res.status}`);
         }
@@ -333,7 +368,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       abortCtrl.abort();
       activeTask?.destroy().catch(() => undefined);
     };
-  }, [embedUrl, pageKey]);
+  }, [embedUrl, externalUrl, pageKey]);
 
   // Persist state only after loading completes so page 1 never overwrites saved page
   useEffect(() => {
@@ -649,14 +684,12 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className={`fixed inset-0 z-50 flex flex-col ${
-        immersive ? 'p-0' : 'p-0 sm:p-3'
-      } bg-black/80 backdrop-blur-sm`}
+      className="fixed inset-0 z-50 w-screen h-screen flex flex-col p-0 m-0 bg-black"
     >
       <div
-        className={`flex-1 flex flex-col overflow-hidden ${
-          immersive ? 'rounded-none border-0' : 'sm:rounded-2xl border border-[#CBD5E1] dark:border-[#262626]'
-        } ${isDarkSurface ? 'bg-[#0A0A0A] text-white' : readingTheme === 'sepia' ? 'bg-[#F8F1E7] text-[#3B2F2F]' : 'bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-white'}`}
+        className={`flex-1 w-full h-full flex flex-col overflow-hidden rounded-none border-0 ${
+          isDarkSurface ? 'bg-[#0A0A0A] text-white' : readingTheme === 'sepia' ? 'bg-[#F8F1E7] text-[#3B2F2F]' : 'bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-white'
+        }`}
       >
         {/* Top Bar (Clean) */}
         {showToolbars && (
@@ -1086,7 +1119,17 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         {/* Main Workspace: Collapsible Sidebar + PDF Canvas */}
         <div className="flex-1 flex min-h-0 relative">
           {useIframeFallback ? (
-            <iframe src={embedUrl} title={title} className="w-full h-full bg-white" />
+            <iframe
+              src={(() => {
+                if (embedUrl.includes('/proxy-drive-pdf')) {
+                  const m = embedUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+                  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
+                }
+                return embedUrl;
+              })()}
+              title={title}
+              className="w-full h-full bg-white border-0"
+            />
           ) : (
             <>
               {/* Collapsible Drawer/Sidebar */}

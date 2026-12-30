@@ -48,105 +48,173 @@ function mergeCookies(existing, setCookieHeaders) {
   return Array.from(map.values());
 }
 
-function streamDrivePdf(targetUrl, res, depth = 0, cookies = [], driveId = '') {
-  if (depth > 6) {
-    if (!res.headersSent) {
-      res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-      res.end(JSON.stringify({ error: 'Too many redirects' }));
+function extractDriveConfirmUrl(html, driveId, baseUrl) {
+  // Prefer Google Drive virus-scan warning form (<form id="download-form" action="...">)
+  const formMatch =
+    html.match(/<form[^>]*id=["']download-form["'][^>]*action=["']([^"']+)["'][^>]*>([\s\S]*?)<\/form>/i) ||
+    html.match(/<form[^>]*action=["']([^"']+)["'][^>]*id=["']download-form["'][^>]*>([\s\S]*?)<\/form>/i) ||
+    html.match(/<form[^>]*action=["']([^"']*(?:download|uc)[^"']*)["'][^>]*>([\s\S]*?)<\/form>/i);
+  if (formMatch) {
+    const rawAction = formMatch[1].replace(/&amp;/g, '&');
+    try {
+      const actionUrl = new URL(rawAction, baseUrl || 'https://drive.usercontent.google.com');
+      const inputTags = formMatch[2].match(/<input\b[^>]*>/gi) || [];
+      let added = false;
+      for (const tag of inputTags) {
+        const nameM = tag.match(/\bname=(?:"([^"]+)"|'([^']+)')/i);
+        const valM = tag.match(/\bvalue=(?:"([^"]*)"|'([^']*)')/i);
+        if (nameM && valM) {
+          actionUrl.searchParams.set(nameM[1] || nameM[2], (valM[1] ?? valM[2]).replace(/&amp;/g, '&'));
+          added = true;
+        }
+      }
+      if (added) return actionUrl.toString();
+    } catch {
+      // fall through
     }
-    return;
   }
-
-  let parsed;
-  try {
-    parsed = new URL(targetUrl);
-  } catch {
-    res.writeHead(400, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-    res.end(JSON.stringify({ error: 'Invalid URL' }));
-    return;
+  const uuidMatch =
+    html.match(/name=(?:"uuid"|'uuid')[^>]*value=(?:"([^"]+)"|'([^']+)')/i) ||
+    html.match(/value=(?:"([^"]+)"|'([^']+)')[^>]*name=(?:"uuid"|'uuid')/i);
+  if (uuidMatch) {
+    const uuid = uuidMatch[1] || uuidMatch[2];
+    return `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t&uuid=${encodeURIComponent(uuid)}`;
   }
-
-  const headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-    Accept: 'application/pdf,application/octet-stream,*/*',
-  };
-  if (cookies.length > 0) {
-    headers.Cookie = cookies.join('; ');
+  const confirmMatch =
+    html.match(/name=(?:"confirm"|'confirm')[^>]*value=(?:"([^"]+)"|'([^']+)')/i) ||
+    html.match(/value=(?:"([^"]+)"|'([^']+)')[^>]*name=(?:"confirm"|'confirm')/i) ||
+    html.match(/(?:[?&]|&amp;)confirm=([a-zA-Z0-9_-]+)/i);
+  if (confirmMatch) {
+    const confirm = confirmMatch[1] || confirmMatch[2];
+    return `https://drive.google.com/uc?export=download&confirm=${encodeURIComponent(confirm)}&id=${encodeURIComponent(driveId)}`;
   }
+  return null;
+}
 
-  const req = https.get(parsed, { headers, timeout: 25000 }, (upstream) => {
-    const nextCookies = mergeCookies(cookies, upstream.headers['set-cookie']);
-    const status = upstream.statusCode || 0;
+function fetchPdfBuffer(targetUrl, driveId = '', depth = 0, cookies = []) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const doneResolve = (val) => { if (!settled) { settled = true; resolve(val); } };
+    const doneReject = (err) => { if (!settled) { settled = true; reject(err); } };
 
-    if (status >= 300 && status < 400 && upstream.headers.location) {
-      upstream.resume();
-      const nextUrl = new URL(upstream.headers.location, parsed).toString();
-      streamDrivePdf(nextUrl, res, depth + 1, nextCookies, driveId);
+    if (depth > 8) {
+      doneReject(new Error('Too many redirects'));
+      return;
+    }
+    let parsed;
+    try {
+      parsed = new URL(targetUrl);
+    } catch {
+      doneReject(new Error('Invalid PDF URL'));
+      return;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      doneReject(new Error(`Unsupported protocol: ${parsed.protocol}`));
       return;
     }
 
-    if (status < 200 || status >= 300) {
-      upstream.resume();
+    const headers = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      Accept: 'application/pdf,application/octet-stream,*/*',
+    };
+    if (cookies.length > 0) headers.Cookie = cookies.join('; ');
+
+    const transport = parsed.protocol === 'http:' ? http : https;
+    const req = transport.get(parsed, { headers, timeout: 30000 }, (upstream) => {
+      const nextCookies = mergeCookies(cookies, upstream.headers['set-cookie']);
+      const status = upstream.statusCode || 0;
+
+      if (status >= 300 && status < 400 && upstream.headers.location) {
+        upstream.resume();
+        let nextUrl;
+        try {
+          nextUrl = new URL(upstream.headers.location, parsed).toString();
+        } catch {
+          doneReject(new Error('Invalid redirect Location header'));
+          return;
+        }
+        fetchPdfBuffer(nextUrl, driveId, depth + 1, nextCookies).then(doneResolve, doneReject);
+        return;
+      }
+
+      if (status < 200 || status >= 300) {
+        upstream.resume();
+        doneReject(new Error(`Upstream HTTP ${status}`));
+        return;
+      }
+
+      const chunks = [];
+      let total = 0;
+      const MAX_BYTES = 80 * 1024 * 1024; // 80 MB safety cap
+      upstream.on('data', (chunk) => {
+        if (settled) return;
+        total += chunk.length;
+        if (total > MAX_BYTES) {
+          upstream.destroy();
+          req.destroy();
+          doneReject(new Error('PDF too large (>80 MB)'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      upstream.on('aborted', () => doneReject(new Error('Upstream connection aborted')));
+      upstream.on('error', doneReject);
+      upstream.on('end', () => {
+        if (settled) return;
+        const buf = Buffer.concat(chunks);
+        const headText = buf.subarray(0, Math.min(1024, buf.length)).toString('latin1');
+        if (headText.includes('%PDF-')) {
+          const pdfStart = headText.indexOf('%PDF-');
+          doneResolve(pdfStart > 0 ? buf.subarray(pdfStart) : buf);
+          return;
+        }
+
+        const ct = String(upstream.headers['content-type'] || '').toLowerCase();
+        if ((ct.includes('text/html') || headText.trimStart().startsWith('<')) && driveId && depth < 5) {
+          const html = buf.toString('utf8');
+          const retryUrl = extractDriveConfirmUrl(html, driveId, parsed.toString());
+          if (retryUrl) {
+            fetchPdfBuffer(retryUrl, driveId, depth + 1, nextCookies).then(doneResolve, doneReject);
+            return;
+          }
+          if (depth < 2 && !targetUrl.includes('drive.google.com/uc')) {
+            const altUrl = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}&confirm=t`;
+            fetchPdfBuffer(altUrl, driveId, depth + 1, nextCookies).then(doneResolve, doneReject);
+            return;
+          }
+        }
+        doneReject(new Error('Upstream did not return a valid PDF document'));
+      });
+    });
+
+    req.on('error', doneReject);
+    req.on('timeout', () => {
+      req.destroy();
+      doneReject(new Error('Upstream timeout'));
+    });
+  });
+}
+
+function streamDrivePdf(targetUrl, res, depth = 0, cookies = [], driveId = '') {
+  fetchPdfBuffer(targetUrl, driveId, depth, cookies)
+    .then((buf) => {
+      if (!res.headersSent) {
+        res.writeHead(200, {
+          'Content-Type': 'application/pdf',
+          'Content-Length': buf.length,
+          'Access-Control-Allow-Origin': '*',
+          'Accept-Ranges': 'none',
+          'Cache-Control': 'private, max-age=600',
+        });
+        res.end(buf);
+      }
+    })
+    .catch((err) => {
       if (!res.headersSent) {
         res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-        res.end(JSON.stringify({ error: `Upstream HTTP ${status}` }));
+        res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'PDF fetch failed' }));
       }
-      return;
-    }
-
-    const ct = String(upstream.headers['content-type'] || '').toLowerCase();
-    if (ct.includes('text/html') && driveId && depth < 4) {
-      let html = '';
-      upstream.setEncoding('utf8');
-      upstream.on('data', (chunk) => {
-        if (html.length < 100000) html += chunk;
-      });
-      upstream.on('end', () => {
-        // Handle Google Drive large-file virus-scan warning page
-        const uuidMatch = html.match(/name=["']uuid["'][^>]*value=["']([^"']+)["']/i);
-        const confirmMatch =
-          html.match(/name=["']confirm["'][^>]*value=["']([^"']+)["']/i) ||
-          html.match(/[?&]confirm=([a-zA-Z0-9_-]+)/i);
-        if (uuidMatch) {
-          const retryUrl = `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t&uuid=${encodeURIComponent(uuidMatch[1])}`;
-          streamDrivePdf(retryUrl, res, depth + 1, nextCookies, driveId);
-          return;
-        }
-        if (confirmMatch) {
-          const retryUrl = `https://drive.google.com/uc?export=download&confirm=${encodeURIComponent(confirmMatch[1])}&id=${encodeURIComponent(driveId)}`;
-          streamDrivePdf(retryUrl, res, depth + 1, nextCookies, driveId);
-          return;
-        }
-        if (!res.headersSent) {
-          res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-          res.end(JSON.stringify({ error: 'Drive returned HTML instead of PDF' }));
-        }
-      });
-      return;
-    }
-
-    const outHeaders = {
-      'Content-Type': 'application/pdf',
-      'Access-Control-Allow-Origin': '*',
-      'Accept-Ranges': 'none',
-      'Cache-Control': 'private, max-age=600',
-    };
-    if (upstream.headers['content-length']) {
-      outHeaders['Content-Length'] = upstream.headers['content-length'];
-    }
-    res.writeHead(200, outHeaders);
-    upstream.pipe(res);
-  });
-
-  req.on('error', (err) => {
-    if (!res.headersSent) {
-      res.writeHead(502, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
-      res.end(JSON.stringify({ error: err.message }));
-    }
-  });
-  req.on('timeout', () => {
-    req.destroy(new Error('Upstream timeout'));
-  });
+    });
 }
 
 function startStaticServer() {
@@ -172,7 +240,15 @@ function startStaticServer() {
         return;
       }
 
-      const safePath = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, '');
+      let decodedPath;
+      try {
+        decodedPath = decodeURIComponent(urlPath);
+      } catch {
+        res.writeHead(400);
+        res.end('Bad Request');
+        return;
+      }
+      const safePath = path.normalize(decodedPath).replace(/^(\.\.[/\\])+/, '');
       let filePath = path.join(DIST_DIR, safePath);
 
       if (!filePath.startsWith(DIST_DIR)) {
@@ -471,9 +547,35 @@ ipcMain.handle('desktop-open-external', async (_event, url) => {
   return false;
 });
 
+ipcMain.handle('desktop-fetch-pdf-bytes', async (_event, payload) => {
+  try {
+    const rawUrl = typeof payload?.url === 'string' ? payload.url : '';
+    const driveMatch =
+      rawUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/drive\.usercontent\.google\.com\/download\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/\/proxy-drive-pdf\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/);
+    const driveId = driveMatch ? driveMatch[1] : '';
+    const targetUrl = driveId
+      ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t`
+      : rawUrl;
+    if (!targetUrl.startsWith('https://') && !targetUrl.startsWith('http://')) {
+      return { ok: false, error: 'Unsupported URL scheme' };
+    }
+    const buf = await fetchPdfBuffer(targetUrl, driveId);
+    // Copy into standalone ArrayBuffer so Electron IPC transfers cleanly as Uint8Array
+    return { ok: true, bytes: new Uint8Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)) };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'PDF fetch failed' };
+  }
+});
+
 ipcMain.handle('desktop-download-file', async (_event, payload) => {
   try {
     const rawUrl = typeof payload?.url === 'string' ? payload.url : '';
+    if (!rawUrl.startsWith('https://') && !rawUrl.startsWith('http://')) {
+      return { ok: false, error: 'Unsupported download URL' };
+    }
     const fileNameRaw = typeof payload?.fileName === 'string' ? payload.fileName : 'document.pdf';
     const safeName = fileNameRaw.replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_').trim() || 'document.pdf';
     const finalName = safeName.toLowerCase().endsWith('.pdf') ? safeName : `${safeName}.pdf`;
@@ -492,56 +594,13 @@ ipcMain.handle('desktop-download-file', async (_event, payload) => {
     const driveMatch =
       rawUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,})/) ||
       rawUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
-    const downloadUrl = driveMatch
-      ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveMatch[1])}&export=download&confirm=t`
+    const driveId = driveMatch ? driveMatch[1] : '';
+    const downloadUrl = driveId
+      ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t`
       : rawUrl;
 
-    await new Promise((resolve, reject) => {
-      const fileStream = fs.createWriteStream(destPath);
-      const handleRes = (upstream, depth = 0, cookies = []) => {
-        if (depth > 6) {
-          reject(new Error('Too many redirects'));
-          return;
-        }
-        const nextCookies = mergeCookies(cookies, upstream.headers['set-cookie']);
-        const status = upstream.statusCode || 0;
-        if (status >= 300 && status < 400 && upstream.headers.location) {
-          upstream.resume();
-          const nextUrl = new URL(upstream.headers.location, upstream.responseUrl || downloadUrl).toString();
-          const h = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          };
-          if (nextCookies.length > 0) h.Cookie = nextCookies.join('; ');
-          https.get(nextUrl, { headers: h, timeout: 30000 }, (r) => {
-            r.responseUrl = nextUrl;
-            handleRes(r, depth + 1, nextCookies);
-          }).on('error', reject);
-          return;
-        }
-        if (status < 200 || status >= 300) {
-          upstream.resume();
-          reject(new Error(`Download failed (HTTP ${status})`));
-          return;
-        }
-        upstream.pipe(fileStream);
-        fileStream.on('finish', () => {
-          fileStream.close(() => resolve());
-        });
-        fileStream.on('error', reject);
-      };
-
-      const parsed = new URL(downloadUrl);
-      const transport = parsed.protocol === 'http:' ? http : https;
-      transport.get(parsed, { headers: { 'User-Agent': 'Mozilla/5.0' }, timeout: 30000 }, (r) => {
-        r.responseUrl = downloadUrl;
-        handleRes(r, 0, []);
-      }).on('error', (err) => {
-        fileStream.close();
-        fs.unlink(destPath, () => {});
-        reject(err);
-      });
-    });
-
+    const buf = await fetchPdfBuffer(downloadUrl, driveId);
+    await fs.promises.writeFile(destPath, buf);
     return { ok: true, filePath: destPath, fileName: path.basename(destPath) };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Download failed' };
@@ -578,15 +637,23 @@ if (!gotTheLock) {
   }
 
   app.whenReady().then(async () => {
-    await createWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.on('did-finish-load', () => {
-        if (pendingAuthPayload) {
-          const payload = pendingAuthPayload;
-          pendingAuthPayload = null;
+    try {
+      await createWindow();
+      if (mainWindow && !mainWindow.isDestroyed() && pendingAuthPayload) {
+        const payload = pendingAuthPayload;
+        pendingAuthPayload = null;
+        if (mainWindow.webContents.isLoading()) {
+          mainWindow.webContents.once('did-finish-load', () => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('desktop-auth-token', payload);
+            }
+          });
+        } else {
           mainWindow.webContents.send('desktop-auth-token', payload);
         }
-      });
+      }
+    } catch (err) {
+      console.error('Failed to create main window:', err);
     }
   });
 }

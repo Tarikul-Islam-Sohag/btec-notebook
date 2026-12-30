@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icons';
 import { PdfViewerModal } from '../components/PdfViewerModal';
 import { resolveEmbedUrl } from '../lib/openViewer';
-import { formatPageBadge, resolvePageCount } from '../lib/pdfPageCount';
+import { formatPageBadge, resolvePageCount, subscribePageCountDetected } from '../lib/pdfPageCount';
 import { loadPinnedFiles, onPinnedUpdated, unpinFile, type PinnedFileItem } from '../lib/pinnedFiles';
 import { recordRecentViewed } from '../lib/recentViewed';
 
@@ -16,7 +16,16 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
   const [viewer, setViewer] = useState<PinnedFileItem | null>(null);
 
   useEffect(() => {
-    return onPinnedUpdated(() => setItems(loadPinnedFiles()));
+    const unsubPin = onPinnedUpdated(() => setItems(loadPinnedFiles()));
+    const unsubPages = subscribePageCountDetected(({ url, pageCount }) => {
+      setItems((prev) =>
+        prev.map((item) => (item.url === url ? { ...item, pageCount } : item))
+      );
+    });
+    return () => {
+      unsubPin();
+      unsubPages();
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -38,10 +47,8 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
       url: item.url,
       category: item.category,
     });
-    if (item.embedUrl) {
-      setViewer(item);
-    } else if (/drive\.google\.com/i.test(item.url)) {
-      const resolved = resolveEmbedUrl(item.url);
+    if (item.embedUrl || /drive\.google\.com/i.test(item.url)) {
+      const resolved = resolveEmbedUrl(item.url, item.embedUrl);
       if (resolved) {
         setViewer({ ...item, embedUrl: resolved });
       } else {

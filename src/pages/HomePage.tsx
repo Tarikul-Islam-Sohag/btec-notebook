@@ -11,7 +11,7 @@ import { DEPT_PASTEL } from '../lib/pastels';
 import { clearRecentViewed, loadRecentViewed, type RecentViewedItem } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
 import { isRunningAsApp } from '../lib/appEnv';
-import { formatPageBadge, resolvePageCount } from '../lib/pdfPageCount';
+import { formatPageBadge, resolvePageCount, subscribePageCountDetected } from '../lib/pdfPageCount';
 import { Icon } from '../components/Icons';
 import { ResourceCard } from '../components/ResourceCard';
 
@@ -41,9 +41,11 @@ export function HomePage({
     const sync = () => setRecentViewed(loadRecentViewed());
     window.addEventListener('btec-recent-updated', sync);
     window.addEventListener('storage', sync);
+    const unsubPages = subscribePageCountDetected(() => sync());
     return () => {
       window.removeEventListener('btec-recent-updated', sync);
       window.removeEventListener('storage', sync);
+      unsubPages();
     };
   }, []);
 

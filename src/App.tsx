@@ -51,6 +51,7 @@ import { PdfViewerModal } from './components/PdfViewerModal';
 import { subscribeOpenInAppPdf, type InAppPdfPayload } from './lib/openViewer';
 import { isRunningAsApp } from './lib/appEnv';
 import { subscribePageCountDetected } from './lib/pdfPageCount';
+import { readPublicCache, writePublicCache } from './lib/firestoreCache';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
@@ -161,9 +162,22 @@ export default function App() {
     normalizeLocalhostIfNeeded();
   }, []);
 
-  const loadPublicData = useCallback(async () => {
-    setLoadingPublic(true);
+  const loadPublicData = useCallback(async (forceRefresh = false) => {
     setLoadError(null);
+    if (!forceRefresh) {
+      const cached = readPublicCache();
+      if (cached) {
+        setDepartments(cached.departments);
+        setSubjects(cached.subjects);
+        setResources(cached.resources);
+        setLabReports(cached.labReports);
+        setSyllabus(cached.syllabus);
+        setBloodDonors(cached.bloodDonors);
+        setLoadingPublic(false);
+        return;
+      }
+    }
+    setLoadingPublic(true);
     try {
       const [deptSnap, subjSnap, resSnap, labSnap, sylSnap, donorSnap] = await Promise.all([
         getDocs(collection(db, 'departments')).catch((e) =>
@@ -186,28 +200,44 @@ export default function App() {
         ),
       ]);
 
-      setDepartments(
-        deptSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Department, 'id'>) }))
-          .sort((a, b) => a.order - b.order)
-      );
-      setSubjects(
-        subjSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Subject, 'id'>) }))
-      );
-      setResources(
-        resSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ResourceItem, 'id'>) }))
-      );
-      setLabReports(
-        labSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LabReportItem, 'id'>) }))
-      );
-      setSyllabus(
-        sylSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<SyllabusItem, 'id'>) }))
-      );
-      setBloodDonors(
-        donorSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<BloodDonor, 'id'>) }))
-          .sort((a, b) => Number(b.available) - Number(a.available))
-      );
+      const nextDepartments = deptSnap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<Department, 'id'>) }))
+        .sort((a, b) => a.order - b.order);
+      const nextSubjects = subjSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<Subject, 'id'>),
+      }));
+      const nextResources = resSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<ResourceItem, 'id'>),
+      }));
+      const nextLabReports = labSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<LabReportItem, 'id'>),
+      }));
+      const nextSyllabus = sylSnap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<SyllabusItem, 'id'>),
+      }));
+      const nextBloodDonors = donorSnap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<BloodDonor, 'id'>) }))
+        .sort((a, b) => Number(b.available) - Number(a.available));
+
+      setDepartments(nextDepartments);
+      setSubjects(nextSubjects);
+      setResources(nextResources);
+      setLabReports(nextLabReports);
+      setSyllabus(nextSyllabus);
+      setBloodDonors(nextBloodDonors);
+
+      writePublicCache({
+        departments: nextDepartments,
+        subjects: nextSubjects,
+        resources: nextResources,
+        labReports: nextLabReports,
+        syllabus: nextSyllabus,
+        bloodDonors: nextBloodDonors,
+      });
     } catch {
       setLoadError('Could not load academic resources right now. Please check your connection and retry.');
     } finally {
@@ -507,7 +537,7 @@ export default function App() {
     try {
       await updateDoc(doc(db, 'resources', id), { status: 'approved' });
       showToast('success', 'Resource approved and published.');
-      await loadPublicData();
+      await loadPublicData(true);
     } catch (err) {
       console.error('Approve resource failed:', err);
       showToast('error', err instanceof Error ? err.message : 'Failed to approve resource.');
@@ -554,7 +584,7 @@ export default function App() {
     try {
       await moveToTrash('resources', id);
       showToast('success', 'Moved to Trash (recoverable for 30 days).');
-      await loadPublicData();
+      await loadPublicData(true);
     } catch (err) {
       console.error('Delete resource failed:', err);
       showToast('error', err instanceof Error ? err.message : 'Failed to delete resource.');
@@ -565,7 +595,7 @@ export default function App() {
     try {
       await updateDoc(doc(db, 'labReports', id), { status: 'approved' });
       showToast('success', 'Lab report approved and published.');
-      await loadPublicData();
+      await loadPublicData(true);
     } catch (err) {
       console.error('Approve lab failed:', err);
       showToast('error', err instanceof Error ? err.message : 'Failed to approve lab report.');
@@ -576,7 +606,7 @@ export default function App() {
     try {
       await moveToTrash('labReports', id);
       showToast('success', 'Lab report moved to Trash (30 days).');
-      await loadPublicData();
+      await loadPublicData(true);
     } catch (err) {
       console.error('Delete lab failed:', err);
       showToast('error', err instanceof Error ? err.message : 'Failed to delete lab report.');
@@ -611,7 +641,7 @@ export default function App() {
     const ref = await addDoc(collection(db, 'resources'), newDoc);
     await updateDoc(doc(db, 'resources', ref.id), { status: 'approved' });
     showToast('success', 'Resource published successfully.');
-    await loadPublicData();
+    await loadPublicData(true);
   }
 
   async function handleUpdateResourceAdmin(
@@ -641,7 +671,7 @@ export default function App() {
       status: payload.status,
     });
     showToast('success', 'Resource updated.');
-    await loadPublicData();
+    await loadPublicData(true);
   }
 
   async function handleCreateSyllabusAdmin(
@@ -653,7 +683,7 @@ export default function App() {
       updatedDate: new Date().toISOString(),
     });
     showToast('success', 'Syllabus PDF added.');
-    await loadPublicData();
+    await loadPublicData(true);
   }
 
   async function handleUpdateSyllabusAdmin(
@@ -666,14 +696,14 @@ export default function App() {
       updatedDate: new Date().toISOString(),
     });
     showToast('success', 'Syllabus PDF updated.');
-    await loadPublicData();
+    await loadPublicData(true);
   }
 
   async function handleDeleteSyllabusAdmin(id: string) {
     try {
       await moveToTrash('syllabus', id);
       showToast('success', 'Syllabus PDF moved to Trash (30 days).');
-      await loadPublicData();
+      await loadPublicData(true);
     } catch (err) {
       console.error('Delete syllabus failed:', err);
       showToast('error', err instanceof Error ? err.message : 'Failed to delete syllabus.');
@@ -683,20 +713,20 @@ export default function App() {
   async function handleCreateSubjectAdmin(payload: Omit<Subject, 'id'>) {
     await addDoc(collection(db, 'subjects'), payload);
     showToast('success', 'Subject added.');
-    await loadPublicData();
+    await loadPublicData(true);
   }
 
   async function handleUpdateSubjectAdmin(id: string, payload: Omit<Subject, 'id'>) {
     await updateDoc(doc(db, 'subjects', id), payload);
     showToast('success', 'Subject updated.');
-    await loadPublicData();
+    await loadPublicData(true);
   }
 
   async function handleDeleteSubjectAdmin(id: string) {
     try {
       await moveToTrash('subjects', id);
       showToast('success', 'Subject moved to Trash (30 days).');
-      await loadPublicData();
+      await loadPublicData(true);
     } catch (err) {
       console.error('Delete subject failed:', err);
       showToast('error', err instanceof Error ? err.message : 'Failed to delete subject.');
@@ -706,20 +736,20 @@ export default function App() {
   async function handleCreateDonorAdmin(payload: Omit<BloodDonor, 'id'>) {
     await addDoc(collection(db, 'bloodDonors'), payload);
     showToast('success', 'Blood donor added.');
-    await loadPublicData();
+    await loadPublicData(true);
   }
 
   async function handleUpdateDonorAdmin(id: string, payload: Omit<BloodDonor, 'id'>) {
     await updateDoc(doc(db, 'bloodDonors', id), payload);
     showToast('success', 'Blood donor updated.');
-    await loadPublicData();
+    await loadPublicData(true);
   }
 
   async function handleDeleteDonorAdmin(id: string) {
     try {
       await moveToTrash('bloodDonors', id);
       showToast('success', 'Blood donor moved to Trash (30 days).');
-      await loadPublicData();
+      await loadPublicData(true);
     } catch (err) {
       console.error('Delete donor failed:', err);
       showToast('error', err instanceof Error ? err.message : 'Failed to delete donor.');
@@ -731,7 +761,7 @@ export default function App() {
       await setDoc(doc(db, item.originalCollection, item.originalId), item.data);
       await deleteDoc(doc(db, 'trash', item.id));
       showToast('success', `Restored "${item.title}".`);
-      await loadPublicData();
+      await loadPublicData(true);
     } catch (err) {
       console.error('Restore trash failed:', err);
       showToast('error', err instanceof Error ? err.message : 'Failed to restore item.');
@@ -882,7 +912,7 @@ export default function App() {
               <span>{loadError}</span>
               <button
                 type="button"
-                onClick={loadPublicData}
+                onClick={() => void loadPublicData(true)}
                 className="px-3.5 py-1 rounded-full bg-error text-white text-xs font-semibold"
               >
                 Retry

@@ -1,9 +1,9 @@
 {
   "versionCode": 25,
   "versionName": "2.17.1",
-  "desktopVersion": "2.18.3",
+  "desktopVersion": "2.19.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Desktop app v2.18.3: streams Drive PDFs directly into pdfjs-dist ArrayBuffer so the built-in PDF reader (zoom, themes, annotations, search, remember page) renders 100% natively without falling back to the Chromium PDF iframe.",
+  "changelog": "Desktop v2.19.0: rock-solid Electron IPC PDF loader (native pdfjs-dist rendering with zoom, themes, annotations, search, remember page), true 100% edge-to-edge full-frame PDF viewer, 6-hour Firestore localStorage caching (~100x fewer reads), and live PDF page counts across all lists.",
   "mandatory": false
 }
