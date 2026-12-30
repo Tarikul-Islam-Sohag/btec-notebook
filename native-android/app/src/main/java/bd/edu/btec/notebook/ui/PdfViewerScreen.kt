@@ -25,6 +25,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -59,7 +60,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -1243,8 +1246,8 @@ fun PdfViewerScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(0.dp))
-                            // Double-tap zooms directly into the tapped point; long-press opens native text select & copy sheet!
-                            .pointerInput(target, annotTool, currentPage, cachedFile) {
+                            // Double-tap zooms directly into the tapped point; long-press passes through to on-page SelectionContainer!
+                            .pointerInput(target, annotTool) {
                                 detectTapGestures(
                                     onTap = {
                                         if (annotTool == PdfAnnotTool.NONE) {
@@ -1258,13 +1261,6 @@ fun PdfViewerScreen(
                                     onDoubleTap = { tapOffset ->
                                         if (zoom > 1.2f) resetZoom()
                                         else applyZoomAt(2.2f, tapOffset)
-                                    },
-                                    onLongPress = {
-                                        if (annotTool == PdfAnnotTool.NONE && cachedFile != null && pageCount > 0) {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            textSheetPage = currentPage.coerceAtLeast(1)
-                                            textSheetOpen = true
-                                        }
                                     },
                                 )
                             }
@@ -1599,17 +1595,6 @@ fun PdfViewerScreen(
                                                 },
                                             )
                                         }
-                                        if (cachedFile != null) {
-                                            DropdownMenuItem(
-                                                text = { Text("Copy Page Text") },
-                                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
-                                                onClick = {
-                                                    moreMenuExpanded = false
-                                                    textSheetPage = currentPage.coerceAtLeast(1)
-                                                    textSheetOpen = true
-                                                },
-                                            )
-                                        }
                                     }
                                     DropdownMenuItem(
                                         text = { Text("Save to Device") },
@@ -1762,7 +1747,12 @@ fun PdfViewerScreen(
             }
         }
 
-        // Whisper-light Corner Glass Pagination Pill (< 35 / 70 >) — matches Mobile PDF Viewer spec
+        // Whisper-light Corner Glass Pagination Pill (< 35 / 70 >) — sits cleanly ABOVE bottom dock when chrome is visible
+        val paginationBottomPadding by animateDpAsState(
+            targetValue = if (showChrome) 96.dp else 16.dp,
+            animationSpec = BtecMotion.medium(),
+            label = "paginationBottom",
+        )
         AnimatedVisibility(
             visible = pageCount > 1,
             enter = BtecMotion.popEnter,
@@ -1770,7 +1760,7 @@ fun PdfViewerScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 14.dp, bottom = if (showChrome) 74.dp else 14.dp),
+                .padding(end = 14.dp, bottom = paginationBottomPadding),
         ) {
             Surface(
                 shape = CircleShape,
@@ -2120,42 +2110,7 @@ fun PdfViewerScreen(
                                 }
                             }
 
-                            // 3. Copy / Select Text shortcut
-                            if (cachedFile != null) {
-                                val textItemInt = rememberBtecInteraction()
-                                Surface(
-                                    onClick = {
-                                        toolsSheetOpen = false
-                                        textSheetPage = currentPage.coerceAtLeast(1)
-                                        textSheetOpen = true
-                                    },
-                                    interactionSource = textItemInt,
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color.Transparent,
-                                    modifier = Modifier.fillMaxWidth().pressScale(textItemInt, 0.97f),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Outlined.ContentCopy,
-                                            null,
-                                            tint = chromeContent.copy(alpha = 0.78f),
-                                            modifier = Modifier.size(17.dp),
-                                        )
-                                        Text(
-                                            "Select & Copy Text",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = chromeContent,
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 4. Compact Zoom controls
+                            // 3. Compact Zoom controls
                             HorizontalDivider(
                                 color = chromeBorder.copy(alpha = 0.5f),
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -3220,27 +3175,37 @@ private fun PdfPageItem(
                     modifier = Modifier.fillMaxSize(),
                 )
 
-                // Native direct on-page text selection (long-press any word on the PDF to copy/share directly)
+                // Native direct on-page text selection (long-press & drag directly over any PDF text for Android's built-in Copy menu!)
                 if (annotTool == PdfAnnotTool.NONE && deg == 0 && textLines.isNotEmpty()) {
                     val density = LocalDensity.current
-                    SelectionContainer(modifier = Modifier.matchParentSize()) {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val pageW = maxWidth
-                            val pageH = maxHeight
-                            textLines.forEach { line ->
-                                val fontSp = with(density) { (pageH * line.hNorm * 0.85f).toSp() }
-                                Text(
-                                    text = line.text,
-                                    color = Color.Transparent,
-                                    fontSize = fontSp,
-                                    lineHeight = fontSp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier
-                                        .offset(x = pageW * line.xNorm, y = pageH * line.yNorm)
-                                        .width(pageW * line.wNorm)
-                                        .height(pageH * line.hNorm),
-                                )
+                    val selectionColors = remember {
+                        TextSelectionColors(
+                            handleColor = Color(0xFF2563EB),
+                            backgroundColor = Color(0x4D2563EB),
+                        )
+                    }
+                    CompositionLocalProvider(LocalTextSelectionColors provides selectionColors) {
+                        SelectionContainer(modifier = Modifier.matchParentSize()) {
+                            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                val pageW = maxWidth
+                                val pageH = maxHeight
+                                textLines.forEach { line ->
+                                    val lineH = (pageH * line.hNorm).coerceAtLeast(14.dp)
+                                    val fontSp = with(density) { (pageH * line.hNorm * 0.85f).coerceAtLeast(9.dp).toSp() }
+                                    Text(
+                                        text = line.text,
+                                        color = Color.Transparent,
+                                        fontSize = fontSp,
+                                        lineHeight = fontSp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Visible,
+                                        modifier = Modifier
+                                            .offset(x = pageW * line.xNorm, y = pageH * line.yNorm)
+                                            .widthIn(min = pageW * line.wNorm)
+                                            .heightIn(min = lineH),
+                                    )
+                                }
                             }
                         }
                     }
