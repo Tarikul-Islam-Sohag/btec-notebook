@@ -11,6 +11,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Icon } from './Icons';
+import { DownloadIconAnim, type DownloadAnimState } from './DownloadIconAnim';
 import { isFilePinned, togglePinnedFile } from '../lib/pinnedFiles';
 import { saveCachedPageCount } from '../lib/pdfPageCount';
 import { openReportPdf } from '../lib/openReport';
@@ -215,6 +216,11 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const [pageAspect, setPageAspect] = useState(1.414);
   const [loading, setLoading] = useState(true);
   const [loadProgress, setLoadProgress] = useState(0);
+  const [loadedBytes, setLoadedBytes] = useState(0);
+  const [totalBytes, setTotalBytes] = useState(0);
+  const [saveAnimState, setSaveAnimState] = useState<DownloadAnimState>('idle');
+  const downloadedBytesRef = useRef<Uint8Array | null>(null);
+  const saveAnimTimersRef = useRef<number[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [useIframeFallback, setUseIframeFallback] = useState(false);
 
@@ -419,6 +425,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     setLoading(true);
     setLoadError(null);
     setLoadProgress(0);
+    setLoadedBytes(0);
+    setTotalBytes(0);
+    downloadedBytesRef.current = null;
     setUseIframeFallback(false);
     setPdfDoc(null);
     setNumPages(0);
@@ -457,20 +466,30 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         hasDesktopPdfIpc &&
         (driveId || /^https?:\/\//i.test(embedUrl) || /^https?:\/\//i.test(externalUrl))
       ) {
-        if (!cancelled) setLoadProgress(20);
+        if (!cancelled) setLoadProgress(15);
         const ipcTarget = driveId ? `https://drive.google.com/file/d/${driveId}/view` : embedUrl;
+        const ipcCreep = window.setInterval(() => {
+          if (!cancelled) {
+            setLoadProgress((p) => (p < 85 ? Math.min(85, p + Math.max(2, Math.round((88 - p) * 0.14))) : p));
+          }
+        }, 280);
         try {
           const ipcRes = await window.btecDesktop!.fetchPdfBytes!({ url: ipcTarget });
+          window.clearInterval(ipcCreep);
           if (cancelled) throw new Error('Cancelled');
           if (ipcRes?.ok && ipcRes.bytes && ipcRes.bytes.byteLength > 0) {
-            setLoadProgress(100);
             const data =
               ipcRes.bytes instanceof Uint8Array ? ipcRes.bytes : new Uint8Array(ipcRes.bytes);
+            downloadedBytesRef.current = data.slice();
+            setLoadedBytes(data.byteLength);
+            setTotalBytes(data.byteLength);
+            setLoadProgress(100);
             activeTask = pdfjsLib.getDocument({ data });
             return activeTask.promise;
           }
           console.warn('Desktop IPC fetchPdfBytes failed, trying proxy fetch:', ipcRes?.error);
         } catch (ipcErr) {
+          window.clearInterval(ipcCreep);
           if (cancelled) throw ipcErr;
           console.warn('Desktop IPC fetchPdfBytes threw, trying proxy fetch:', ipcErr);
         }
@@ -485,6 +504,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         const res = await fetch(proxyFetchUrl, { signal: abortCtrl.signal });
         if (!res.ok) throw new Error(`Proxy HTTP ${res.status}`);
         const total = Number(res.headers.get('content-length') || 0);
+        if (!cancelled && total > 0) setTotalBytes(total);
         const reader = res.body?.getReader();
         let bytes: Uint8Array;
         if (reader) {
@@ -496,8 +516,11 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
             if (value) {
               chunks.push(value);
               received += value.byteLength;
-              if (total > 0 && !cancelled) {
-                setLoadProgress(Math.min(99, Math.round((received / total) * 100)));
+              if (!cancelled) {
+                setLoadedBytes(received);
+                if (total > 0) {
+                  setLoadProgress(Math.min(99, Math.round((received / total) * 100)));
+                }
               }
             }
           }
@@ -509,7 +532,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           }
         } else {
           bytes = new Uint8Array(await res.arrayBuffer());
+          if (!cancelled) setLoadedBytes(bytes.byteLength);
         }
+        downloadedBytesRef.current = bytes.slice();
         if (!cancelled) setLoadProgress(100);
         activeTask = pdfjsLib.getDocument({ data: bytes });
       } else {
@@ -520,7 +545,10 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           disableStream: true,
         });
         activeTask.onProgress = (progress: { loaded: number; total?: number }) => {
-          if (progress.total && progress.total > 0 && !cancelled) {
+          if (cancelled) return;
+          setLoadedBytes(progress.loaded);
+          if (progress.total && progress.total > 0) {
+            setTotalBytes(progress.total);
             setLoadProgress(Math.min(100, Math.round((progress.loaded / progress.total) * 100)));
           }
         };
@@ -1070,20 +1098,63 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     }
   };
 
+  useEffect(() => {
+    return () => {
+      saveAnimTimersRef.current.forEach((id) => window.clearTimeout(id));
+      saveAnimTimersRef.current = [];
+    };
+  }, []);
+
+  const triggerSaveFeedback = () => {
+    saveAnimTimersRef.current.forEach((id) => window.clearTimeout(id));
+    setSaveAnimState('downloading');
+    const t1 = window.setTimeout(() => setSaveAnimState('done'), 700);
+    const t2 = window.setTimeout(() => setSaveAnimState('idle'), 2800);
+    saveAnimTimersRef.current = [t1, t2];
+  };
+
   const handleDownload = async () => {
     setActiveMenu(null);
     const fileName = `${title.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'document'}.pdf`;
     const isLocalBundledPdf = embedUrl.startsWith('/download/');
     if (typeof window !== 'undefined' && window.btecDesktop?.downloadFile) {
+      setSaveAnimState('downloading');
       showToast('Choose where to save PDF...');
       const res = await window.btecDesktop.downloadFile({
         url: isLocalBundledPdf ? embedUrl : docId,
         fileName,
       });
-      if (res.ok) showToast(`Saved ${res.fileName || fileName}`);
-      else if (!res.canceled) showToast(res.error || 'Download failed.');
+      if (res.ok) {
+        triggerSaveFeedback();
+        showToast(`Saved ${res.fileName || fileName}`);
+      } else {
+        setSaveAnimState('idle');
+        if (!res.canceled) showToast(res.error || 'Download failed.');
+      }
       return;
     }
+
+    // If PDF bytes are already downloaded in memory, save directly to device without re-downloading!
+    const cachedBytes = downloadedBytesRef.current;
+    if (cachedBytes && cachedBytes.byteLength > 0) {
+      try {
+        const blob = new Blob([cachedBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
+        triggerSaveFeedback();
+        showToast(`Saved ${fileName} to device`);
+        return;
+      } catch {
+        // fall through to URL download
+      }
+    }
+
     const driveMatch =
       !isLocalBundledPdf &&
       (docId.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) || docId.match(/[?&]id=([a-zA-Z0-9_-]{10,})/));
@@ -1097,7 +1168,8 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast('Downloading PDF for offline reading...');
+    triggerSaveFeedback();
+    showToast('Saving PDF to device...');
   };
 
   const handlePrint = () => {
@@ -1452,8 +1524,42 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
             </form>
           </div>
 
-          {/* Right: Pin, Bookmark, Settings/Theme Popover, Close */}
+          {/* Right: Rotate, Save to Device, Pin, Bookmark, Settings/Theme Popover, Close */}
           <div className="flex items-center gap-1 shrink-0 relative">
+            {!useIframeFallback && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = (rotation + 90) % 360;
+                  setRotation(next);
+                  showToast(next === 0 ? 'Rotation reset (0°)' : `Rotated ${next}°`);
+                }}
+                title={`Rotate PDF 90° (${rotation}°)`}
+                aria-label="Rotate PDF 90 degrees"
+                className={`inline-flex items-center justify-center gap-1 h-8 px-2 rounded-full transition-colors duration-100 btec-press ${
+                  rotation !== 0 ? activeTint : `${mutedText} ${subtleHover}`
+                }`}
+              >
+                <Icon name="rotate_right" className="text-[18px]" />
+                {rotation !== 0 && (
+                  <span className="font-mono text-[10.5px] font-bold">{rotation}°</span>
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDownload}
+              title="Save PDF to device"
+              aria-label="Save PDF to device"
+              className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 sm:px-3 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12px] font-semibold shadow-sm transition-colors duration-150 btec-press"
+            >
+              <DownloadIconAnim state={saveAnimState} size={15} />
+              <span className="hidden sm:inline">
+                {saveAnimState === 'done' ? 'Saved' : saveAnimState === 'downloading' ? 'Saving...' : 'Save'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -2146,17 +2252,53 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
               className="flex-1 overflow-y-scroll overflow-x-auto relative px-4 sm:px-6 pt-5 pb-20 pdf-scrollbar"
             >
               {loading && (
-                <div className="max-w-2xl mx-auto space-y-4 py-10">
-                  <div className="h-1.5 rounded-full bg-[#E2E5E9] dark:bg-[#2A2933] overflow-hidden">
-                    <div
-                      className="h-full bg-[#2563EB] transition-all duration-200"
-                      style={{ width: `${Math.max(12, loadProgress)}%` }}
-                    />
+                <div className="max-w-lg mx-auto py-12 px-2 btec-fade-up">
+                  <div className={`rounded-2xl border p-6 shadow-sm space-y-4 ${
+                    readingTheme === 'night'
+                      ? 'bg-[#1B1A24] border-[#35343E]'
+                      : readingTheme === 'sepia'
+                        ? 'bg-[#FAF3E6] border-[#DFD2BA]'
+                        : 'bg-white border-[#E2E8F0]'
+                  }`}>
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-2xl bg-[#2563EB]/12 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+                        <DownloadIconAnim state="downloading" size={22} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-headline font-bold text-sm truncate">
+                          {loadProgress >= 99 ? 'Preparing PDF pages...' : 'Downloading PDF from Drive...'}
+                        </p>
+                        <p className={`text-[11.5px] font-mono mt-0.5 ${mutedText}`}>
+                          {loadProgress > 0
+                            ? `${loadProgress}%${
+                                totalBytes > 0
+                                  ? ` • ${(loadedBytes / (1024 * 1024)).toFixed(1)} / ${(totalBytes / (1024 * 1024)).toFixed(1)} MB`
+                                  : ''
+                              }`
+                            : loadedBytes > 0
+                              ? `${(loadedBytes / (1024 * 1024)).toFixed(1)} MB downloaded...`
+                              : 'Connecting to Google Drive...'}
+                        </p>
+                      </div>
+                      {loadProgress > 0 && (
+                        <span className="px-2.5 py-1 rounded-full bg-[#2563EB]/12 text-[#2563EB] dark:text-[#60A5FA] font-mono text-xs font-bold tabular-nums shrink-0">
+                          {loadProgress}%
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="h-2 rounded-full bg-[#E2E8F0] dark:bg-[#2A2933] overflow-hidden relative">
+                      {loadProgress > 0 ? (
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#3B82F6] transition-[width] duration-200 ease-out"
+                          style={{ width: `${Math.max(8, loadProgress)}%` }}
+                        />
+                      ) : (
+                        <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-[#2563EB] to-[#60A5FA] btec-progress-indeterminate" />
+                      )}
+                    </div>
                   </div>
-                  <p className={`text-center text-[12px] font-mono ${mutedText}`}>
-                    Loading PDF{loadProgress > 0 ? ` (${loadProgress}%)` : '...'}
-                  </p>
-                  <div className="aspect-[3/4] w-full rounded bg-white/70 dark:bg-[#1B1B24] btec-skeleton border border-[#E5E7EB] dark:border-[#35343E]" />
+                  <div className="mt-5 aspect-[3/4] w-full rounded-xl bg-white/70 dark:bg-[#1B1B24] btec-skeleton border border-[#E5E7EB] dark:border-[#35343E]" />
                 </div>
               )}
 

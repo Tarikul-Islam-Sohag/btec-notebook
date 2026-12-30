@@ -26,6 +26,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -1049,8 +1050,23 @@ fun PdfViewerScreen(
         // Full-bleed PDF Viewport with EXACT focal-point pinch-to-zoom & smooth panning
         when {
             loading -> {
+                val smoothProgress by animateFloatAsState(
+                    targetValue = downloadProgress.coerceIn(0f, 1f),
+                    animationSpec = tween(durationMillis = 180),
+                    label = "pdfDownloadProgress",
+                )
+                val dlTransition = rememberInfiniteTransition(label = "pdfDlBounce")
+                val dlOffsetY by dlTransition.animateFloat(
+                    initialValue = -2f,
+                    targetValue = 3f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 650),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "dlIconY",
+                )
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                    modifier = Modifier.fillMaxSize().padding(28.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -1058,21 +1074,70 @@ fun PdfViewerScreen(
                         shape = RoundedCornerShape(24.dp),
                         color = chromeBg,
                         border = BorderStroke(1.dp, chromeBorder),
-                        modifier = Modifier.fillMaxWidth(0.85f),
+                        modifier = Modifier.fillMaxWidth(0.9f),
                     ) {
                         Column(
                             modifier = Modifier.padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Icon(Icons.Outlined.PictureAsPdf, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
-                            Text("Opening document...", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = chromeContent)
-                            LinearProgressIndicator(
-                                progress = { if (downloadProgress > 0f) downloadProgress else 0.15f },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                modifier = Modifier.size(52.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.Download,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .graphicsLayer { translationY = dlOffsetY },
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (downloadProgress >= 0.99f) "Opening PDF..." else "Downloading from Drive...",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = chromeContent,
+                            )
+                            Text(
+                                text = target.title,
+                                fontSize = 12.sp,
+                                color = chromeContent.copy(alpha = 0.65f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             if (downloadProgress > 0f) {
-                                Text("${(downloadProgress * 100).toInt()}%", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = chromeContent.copy(alpha = 0.65f))
+                                LinearProgressIndicator(
+                                    progress = { smoothProgress },
+                                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                ) {
+                                    Text(
+                                        text = "${(smoothProgress * 100).toInt()}%",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                    )
+                                }
+                            } else {
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                                )
+                                Text(
+                                    text = "Connecting...",
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = chromeContent.copy(alpha = 0.6f),
+                                )
                             }
                         }
                     }
@@ -1346,11 +1411,45 @@ fun PdfViewerScreen(
                         }
 
                         if (pageCount > 0) {
+                            val rotateInteraction = rememberBtecInteraction()
+                            IconButton(
+                                onClick = {
+                                    val next = (rotation + 90) % 360
+                                    rotation = next
+                                    toastMsg = if (next == 0) "Rotation reset (0°)" else "Rotated ${next}°"
+                                },
+                                interactionSource = rotateInteraction,
+                                modifier = Modifier.size(38.dp).pressScale(rotateInteraction, 0.92f),
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.RotateRight,
+                                    "Rotate PDF",
+                                    tint = if (rotation != 0) MaterialTheme.colorScheme.primary else chromeContent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            if (cachedFile != null) {
+                                val saveInteraction = rememberBtecInteraction()
+                                IconButton(
+                                    onClick = {
+                                        cachedFile?.let { savePdfForOffline(context, it, target.title) }
+                                    },
+                                    interactionSource = saveInteraction,
+                                    modifier = Modifier.size(38.dp).pressScale(saveInteraction, 0.92f),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Download,
+                                        "Save PDF to device",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
                             val searchInteraction = rememberBtecInteraction()
                             IconButton(
                                 onClick = { searchOpen = !searchOpen },
                                 interactionSource = searchInteraction,
-                                modifier = Modifier.size(40.dp).pressScale(searchInteraction, 0.92f),
+                                modifier = Modifier.size(38.dp).pressScale(searchInteraction, 0.92f),
                             ) {
                                 Icon(
                                     Icons.Outlined.Search,
@@ -1367,7 +1466,7 @@ fun PdfViewerScreen(
                                         toastMsg = if (isPinned) "Removed from Saved" else "Pinned to Saved"
                                     },
                                     interactionSource = pinInteraction,
-                                    modifier = Modifier.size(40.dp).pressScale(pinInteraction, 0.92f),
+                                    modifier = Modifier.size(38.dp).pressScale(pinInteraction, 0.92f),
                                 ) {
                                     Icon(
                                         if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
@@ -1386,7 +1485,7 @@ fun PdfViewerScreen(
                                     toastMsg = if (isBookmarked) "Bookmark removed" else "Bookmarked page $currentPage"
                                 },
                                 interactionSource = bookmarkInteraction,
-                                modifier = Modifier.size(40.dp).pressScale(bookmarkInteraction, 0.92f),
+                                modifier = Modifier.size(38.dp).pressScale(bookmarkInteraction, 0.92f),
                             ) {
                                 Icon(
                                     if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
