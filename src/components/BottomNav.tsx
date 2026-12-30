@@ -30,13 +30,13 @@ export function BottomNav({ activeTab, onNavigate }: BottomNavProps) {
               aria-current={active ? 'page' : undefined}
               className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 active
-                  ? 'text-brand-purple dark:text-[#C6BFFF]'
+                  ? 'text-brand-purple dark:text-[#60A5FA]'
                   : 'text-[#474556] dark:text-[#9CA3AF]'
               }`}
             >
               <span
                 className={`px-4 py-1 rounded-full flex items-center justify-center transition-colors ${
-                  active ? 'bg-card-lavender dark:bg-brand-purple/25' : ''
+                  active ? 'bg-card-lavender dark:bg-[#1E3A8A]/45' : ''
                 }`}
               >
                 <Icon name={item.icon} className="text-[21px]" filled={active} />

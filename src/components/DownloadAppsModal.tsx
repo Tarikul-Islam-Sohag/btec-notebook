@@ -74,7 +74,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-br from-brand-purple to-brand-blue text-white">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <Icon name="install_mobile" className="text-[22px]" />
@@ -108,7 +108,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-headline font-bold text-sm sm:text-base text-[#1C1A24] dark:text-white">
+                  <h3 className="font-headline font-bold text-sm sm:text-base text-[#0F172A] dark:text-white">
                     Android App (APK)
                   </h3>
                   <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold">
@@ -138,7 +138,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-headline font-bold text-sm sm:text-base text-[#1C1A24] dark:text-white">
+                  <h3 className="font-headline font-bold text-sm sm:text-base text-[#0F172A] dark:text-white">
                     Windows App (PC)
                   </h3>
                   <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 font-mono text-[10px] font-semibold">
@@ -169,9 +169,9 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
 
           <p className="text-[11px] leading-relaxed text-[#64748B] dark:text-[#9CA3AF] px-1">
             Tip: On Android, allow &ldquo;Install unknown apps&rdquo; if prompted. On Windows, click{' '}
-            <strong className="text-[#1C1A24] dark:text-white">EXE</strong> to download the installer
+            <strong className="text-[#0F172A] dark:text-white">EXE</strong> to download the installer
             directly (if Windows SmartScreen warns for an unsigned app, click{' '}
-            <strong className="text-[#1C1A24] dark:text-white">More info → Run anyway</strong>).
+            <strong className="text-[#0F172A] dark:text-white">More info → Run anyway</strong>).
           </p>
         </div>
       </div>

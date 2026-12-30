@@ -42,7 +42,7 @@ export function CanvasHeader({
   }
 
   return (
-    <header className="flex flex-col gap-3 p-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-brand-purple to-brand-blue text-white shadow-sm">
+    <header className="flex flex-col gap-3 p-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white shadow-sm">
       {/* Row 1: Title + Right Controls */}
       <div className="flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -71,7 +71,7 @@ export function CanvasHeader({
         <form
           role="search"
           onSubmit={handleSubmit}
-          className="hidden md:flex flex-1 max-w-md items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#111111] text-[#1C1A24] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-all"
+          className="hidden md:flex flex-1 max-w-md items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-[#111111] text-[#0F172A] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-all"
         >
           <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#9CA3AF] shrink-0" />
           <input
@@ -80,14 +80,14 @@ export function CanvasHeader({
             placeholder={searchPlaceholder}
             value={searchValue}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full bg-transparent border-0 p-0 text-sm text-[#1C1A24] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-0"
+            className="w-full bg-transparent border-0 p-0 text-sm text-[#0F172A] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-0"
           />
           {searchValue && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Clear search"
-              className="text-[#64748B] hover:text-[#1C1A24] dark:hover:text-white"
+              className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white"
             >
               <Icon name="close" className="text-[16px]" />
             </button>
@@ -105,7 +105,7 @@ export function CanvasHeader({
             >
               <Icon name="verified_user" className="text-[17px] sm:text-[18px]" filled />
               {pendingCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-400 text-[#1C1A24] text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-400 text-[#0F172A] text-[10px] font-bold flex items-center justify-center tabular-nums">
                   {pendingCount}
                 </span>
               )}
@@ -173,7 +173,7 @@ export function CanvasHeader({
               type="button"
               onClick={onSignIn}
               disabled={signingIn}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 h-8 sm:h-9 rounded-full bg-white text-[#1C1A24] font-label text-[11px] sm:text-xs font-semibold shadow-sm hover:bg-white/95 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 h-8 sm:h-9 rounded-full bg-white text-[#0F172A] font-label text-[11px] sm:text-xs font-semibold shadow-sm hover:bg-white/95 transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               <GoogleLogo className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span className="hidden sm:inline">
@@ -189,7 +189,7 @@ export function CanvasHeader({
       <form
         role="search"
         onSubmit={handleSubmit}
-        className="flex md:hidden items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#111111] text-[#1C1A24] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-all"
+        className="flex md:hidden items-center gap-2 px-3.5 py-2 rounded-full bg-white dark:bg-[#111111] text-[#0F172A] dark:text-white shadow-sm focus-within:ring-2 focus-within:ring-white/60 transition-all"
       >
         <Icon name="search" className="text-[18px] text-[#64748B] dark:text-[#9CA3AF] shrink-0" />
         <input
@@ -198,14 +198,14 @@ export function CanvasHeader({
           placeholder={searchPlaceholder}
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
-          className="w-full bg-transparent border-0 p-0 text-sm text-[#1C1A24] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-0"
+          className="w-full bg-transparent border-0 p-0 text-sm text-[#0F172A] dark:text-white placeholder:text-[#64748B] dark:placeholder:text-[#9CA3AF] focus:outline-none focus:ring-0"
         />
         {searchValue && (
           <button
             type="button"
             onClick={() => onSearchChange('')}
             aria-label="Clear search"
-            className="text-[#64748B] hover:text-[#1C1A24] dark:hover:text-white"
+            className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white"
           >
             <Icon name="close" className="text-[16px]" />
           </button>

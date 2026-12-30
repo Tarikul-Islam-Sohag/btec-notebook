@@ -7,16 +7,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 object BtecColors {
-    val BrandPurple = Color(0xFF5B42F3)
-    val BrandBlue = Color(0xFF4361EE)
-    val RoyalBlue = Color(0xFF5B42F3)
-    val RoyalBlueBright = Color(0xFF818CF8)
-    val RoyalBlueContainer = Color(0xFFEDE9FE)
-    val OnRoyalBlueContainer = Color(0xFF3B1E9C)
+    val BrandPurple = Color(0xFF2563EB)
+    val BrandBlue = Color(0xFF1D4ED8)
+    val RoyalBlue = Color(0xFF2563EB)
+    val RoyalBlueDeep = Color(0xFF1E3A8A)
+    val RoyalBlueBright = Color(0xFF60A5FA)
+    val RoyalBlueContainer = Color(0xFFDBEAFE)
+    val OnRoyalBlueContainer = Color(0xFF1E3A8A)
 
-    // Stitch v2 Quick Access pastel cards
-    val CardLavender = Color(0xFFF3EEFF)
-    val IconPurple = Color(0xFF6D28D9)
+    // Quick Access pastel cards (unified blue palette)
+    val CardLavender = Color(0xFFEFF6FF)
+    val IconPurple = Color(0xFF2563EB)
     val CardSky = Color(0xFFEAF4FF)
     val IconBlue = Color(0xFF2563EB)
     val CardCream = Color(0xFFFFFCE8)

@@ -151,9 +151,9 @@ fun HomeScreen(
                             title = "Notes",
                             subtitle = "Lecture notes & lab reports",
                             icon = Icons.Outlined.Description,
-                            bg = if (darkMode) Color(0xFF14111F) else BtecColors.CardLavender,
+                            bg = if (darkMode) Color(0xFF0B162B) else BtecColors.CardLavender,
                             iconBg = BtecColors.IconPurple,
-                            border = if (darkMode) Color(0xFF2E244F) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF1E3A5F) else Color.Transparent,
                             onClick = { onNavigateTab(AppTab.NOTES) },
                         )
                         StitchQuickCard(
@@ -201,9 +201,9 @@ fun HomeScreen(
                             title = "Submit PDF",
                             subtitle = "Share notes & reports",
                             icon = Icons.Outlined.UploadFile,
-                            bg = if (darkMode) Color(0xFF131426) else Color(0xFFEEF2FF),
-                            iconBg = Color(0xFF4F46E5),
-                            border = if (darkMode) Color(0xFF2A2D5C) else Color.Transparent,
+                            bg = if (darkMode) Color(0xFF0B162B) else Color(0xFFEFF6FF),
+                            iconBg = Color(0xFF2563EB),
+                            border = if (darkMode) Color(0xFF1E3A5F) else Color.Transparent,
                             onClick = onQuickAdd,
                         )
                         StitchQuickCard(

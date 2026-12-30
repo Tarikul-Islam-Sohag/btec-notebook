@@ -37,11 +37,11 @@ export function Sidebar({
           onClick={() => onNavigate('home')}
           className="flex items-center gap-2.5 px-2 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-purple to-brand-blue text-white flex items-center justify-center shrink-0 shadow-sm">
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white flex items-center justify-center shrink-0 shadow-sm">
             <Icon name="menu_book" className="text-[20px]" filled />
           </span>
           <span className="flex flex-col min-w-0">
-            <span className="font-headline font-extrabold text-[15px] text-[#1C1A24] dark:text-[#FFFFFF] tracking-tight leading-tight">
+            <span className="font-headline font-extrabold text-[15px] text-[#0F172A] dark:text-[#FFFFFF] tracking-tight leading-tight">
               BTEC NOTEBOOK
             </span>
             <span className="font-mono text-[11px] font-medium text-[#64748B] dark:text-[#9CA3AF]">
@@ -54,10 +54,10 @@ export function Sidebar({
         <button
           type="button"
           onClick={onQuickAdd}
-          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-card bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#1C1A24] dark:text-[#FFFFFF] hover:border-brand-purple dark:hover:border-[#C6BFFF] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-card bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] hover:border-brand-purple dark:hover:border-[#60A5FA] transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span className="flex items-center gap-2">
-            <Icon name="add_circle" className="text-[19px] text-brand-purple dark:text-[#C6BFFF]" />
+            <Icon name="add_circle" className="text-[19px] text-brand-purple dark:text-[#60A5FA]" />
             <span className="font-label text-sm font-semibold">Add File</span>
           </span>
           <span className="flex items-center gap-1" aria-hidden="true">
@@ -80,8 +80,8 @@ export function Sidebar({
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-label text-sm font-semibold transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   active
-                    ? 'bg-gradient-to-r from-brand-purple to-brand-blue text-white shadow-sm'
-                    : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-card-lavender/70 dark:hover:bg-[#1C1A24]'
+                    ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white shadow-sm'
+                    : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-card-lavender/70 dark:hover:bg-[#0F172A]'
                 }`}
               >
                 <Icon name={item.icon} className="text-[20px]" filled={active} />
@@ -124,11 +124,11 @@ export function Sidebar({
             className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-card-lavender/70 dark:bg-[#18181B] border border-brand-purple/20 dark:border-[#27272A] hover:border-brand-purple/50 transition-colors text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-purple to-brand-blue text-white flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white flex items-center justify-center shrink-0">
                 <Icon name="download" className="text-[18px]" />
               </span>
               <span className="flex flex-col min-w-0">
-                <span className="font-label text-xs font-bold text-[#1C1A24] dark:text-white leading-tight">
+                <span className="font-label text-xs font-bold text-[#0F172A] dark:text-white leading-tight">
                   Download Apps
                 </span>
                 <span className="font-mono text-[10px] text-[#64748B] dark:text-[#9CA3AF] truncate">

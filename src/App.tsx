@@ -971,7 +971,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#F1F5F9] dark:bg-[#000000] text-[#0F172A] dark:text-[#FFFFFF] flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-xl overflow-hidden">
-          <div className="px-6 py-5 bg-gradient-to-br from-brand-purple to-brand-blue text-white">
+          <div className="px-6 py-5 bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white">
             <h1 className="font-headline font-extrabold text-xl tracking-tight">
               BTEC NOTEBOOK Desktop
             </h1>
@@ -1019,7 +1019,7 @@ export default function App() {
                       window.location.href = res.callbackUrl;
                     }
                   }}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-brand-purple to-brand-blue text-white font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity disabled:opacity-60"
                 >
                   <Icon name="login" className="text-[18px]" />
                   <span>{desktopAuthBusy ? 'Signing in...' : 'Continue with Google'}</span>
@@ -1242,7 +1242,7 @@ export default function App() {
           aria-labelledby="desktop-update-title"
         >
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 bg-gradient-to-br from-brand-purple to-brand-blue text-white flex items-center gap-3">
+            <div className="px-5 py-4 bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white flex items-center gap-3">
               <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
                 <Icon name="system_update" className="text-[22px]" />
               </span>

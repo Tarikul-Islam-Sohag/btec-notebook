@@ -55,7 +55,7 @@ export function QuestionbankPage({
                 onClick={() => setDeptFilter(d)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors ${
                   active
-                    ? 'bg-gradient-to-r from-brand-purple to-brand-blue text-white shadow-sm'
+                    ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white shadow-sm'
                     : 'bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#474556] dark:text-[#A3A3A3]'
                 }`}
               >
@@ -93,7 +93,7 @@ export function QuestionbankPage({
                 onClick={() => setCategoryFilter(cat)}
                 className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-colors ${
                   active
-                    ? 'bg-card-lavender text-brand-purple dark:bg-brand-purple/25 dark:text-[#C6BFFF]'
+                    ? 'bg-card-lavender text-brand-purple dark:bg-[#1E3A8A]/45 dark:text-[#60A5FA]'
                     : 'bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#64748B] dark:text-[#9CA3AF]'
                 }`}
               >
@@ -116,7 +116,7 @@ export function QuestionbankPage({
           <div className="w-12 h-12 rounded-2xl bg-[#E7F8EE] dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-300 mx-auto flex items-center justify-center">
             <Icon name="quiz" className="text-[26px]" />
           </div>
-          <h3 className="font-headline font-bold text-base text-[#1C1A24] dark:text-white">
+          <h3 className="font-headline font-bold text-base text-[#0F172A] dark:text-white">
             No question papers found
           </h3>
           <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] max-w-sm mx-auto">
@@ -125,7 +125,7 @@ export function QuestionbankPage({
           <button
             type="button"
             onClick={onAddFile}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-brand-purple to-brand-blue text-white text-xs font-semibold shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white text-xs font-semibold shadow-sm"
           >
             <Icon name="upload_file" className="text-[17px]" />
             <span>Submit PDF</span>
@@ -158,7 +158,7 @@ export function QuestionbankPage({
                 <span className="opacity-80">L{item.level}-T{item.term}</span>
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="font-title font-bold text-sm text-[#1C1A24] dark:text-white truncate">
+                <h3 className="font-title font-bold text-sm text-[#0F172A] dark:text-white truncate">
                   {item.title}
                 </h3>
                 <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">

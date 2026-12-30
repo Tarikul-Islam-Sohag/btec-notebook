@@ -84,7 +84,7 @@ export function HomePage({
           <section aria-labelledby="quick-access-heading" className="flex flex-col gap-2.5 sm:gap-3">
             <h2
               id="quick-access-heading"
-              className="font-headline font-bold text-base sm:text-lg text-[#1C1A24] dark:text-[#FFFFFF]"
+              className="font-headline font-bold text-base sm:text-lg text-[#0F172A] dark:text-[#FFFFFF]"
             >
               Quick Access
             </h2>
@@ -93,7 +93,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('notes')}
-                className="h-full bg-card-lavender dark:bg-[#14111F] border border-transparent dark:border-[#2E244F] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-card-lavender dark:bg-[#0B162B] border border-transparent dark:border-[#1E3A5F] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
                   <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-purple text-white flex items-center justify-center shrink-0">
@@ -102,7 +102,7 @@ export function HomePage({
                   <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Notes</h3>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#0F172A] dark:text-white leading-snug">Notes</h3>
                   <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Lecture notes &amp; lab reports</p>
                 </div>
               </button>
@@ -120,7 +120,7 @@ export function HomePage({
                   <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Syllabus</h3>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#0F172A] dark:text-white leading-snug">Syllabus</h3>
                   <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Level 1–4, Term I–II</p>
                 </div>
               </button>
@@ -138,7 +138,7 @@ export function HomePage({
                   <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Pinned</h3>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#0F172A] dark:text-white leading-snug">Pinned</h3>
                   <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Saved &amp; bookmarked files</p>
                 </div>
               </button>
@@ -156,7 +156,7 @@ export function HomePage({
                   <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Questionbank</h3>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#0F172A] dark:text-white leading-snug">Questionbank</h3>
                   <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Past exams &amp; solutions</p>
                 </div>
               </button>
@@ -165,16 +165,16 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onQuickAdd}
-                className="h-full bg-[#EEF2FF] dark:bg-[#131426] border border-transparent dark:border-[#2A2D5C] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-[#EFF6FF] dark:bg-[#0B162B] border border-transparent dark:border-[#1E3A5F] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#2563EB] dark:bg-[#1E3A8A] text-white flex items-center justify-center shrink-0">
                     <Icon name="upload_file" className="text-[20px] sm:text-[22px]" />
                   </span>
                   <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Submit PDF</h3>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#0F172A] dark:text-white leading-snug">Submit PDF</h3>
                   <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Share notes &amp; reports</p>
                 </div>
               </button>
@@ -192,7 +192,7 @@ export function HomePage({
                   <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
                 </div>
                 <div>
-                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#1C1A24] dark:text-white leading-snug">Blood</h3>
+                  <h3 className="font-title font-bold text-[14px] sm:text-[15px] text-[#0F172A] dark:text-white leading-snug">Blood</h3>
                   <p className="text-[11px] sm:text-xs text-[#474556] dark:text-[#A3A3A3] leading-snug mt-0.5">Donor directory &amp; contacts</p>
                 </div>
               </button>
@@ -233,7 +233,7 @@ export function HomePage({
             <div className="flex items-center justify-between gap-3">
               <h2
                 id="recent-heading"
-                className="font-headline font-bold text-lg text-[#1C1A24] dark:text-[#FFFFFF]"
+                className="font-headline font-bold text-lg text-[#0F172A] dark:text-[#FFFFFF]"
               >
                 Recently Viewed
               </h2>
@@ -253,7 +253,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('notes')}
-                  className="text-xs font-bold text-brand-purple dark:text-[#C6BFFF] hover:underline"
+                  className="text-xs font-bold text-brand-purple dark:text-[#60A5FA] hover:underline"
                 >
                   View All
                 </button>
@@ -263,7 +263,7 @@ export function HomePage({
             {recentViewed.length === 0 ? (
               <div className="rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] p-6 text-center flex flex-col items-center gap-2">
                 <Icon name="history" className="text-[28px] text-[#64748B] dark:text-[#A3A3A3]" />
-                <p className="font-headline font-semibold text-sm text-[#1C1A24] dark:text-white">
+                <p className="font-headline font-semibold text-sm text-[#0F172A] dark:text-white">
                   No recently viewed files yet
                 </p>
                 <p className="text-xs text-[#64748B] dark:text-[#A3A3A3]">
@@ -285,11 +285,11 @@ export function HomePage({
                     }}
                     className="flex items-center gap-3.5 p-3 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-brand-purple/50 transition-colors shadow-sm"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-card-lavender dark:bg-brand-purple/20 text-brand-purple dark:text-[#C6BFFF] flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight text-center px-1">
+                    <div className="w-12 h-12 rounded-xl bg-card-lavender dark:bg-[#1E3A8A]/35 text-brand-purple dark:text-[#60A5FA] flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight text-center px-1">
                       <span className="truncate max-w-full">{item.subjectCode || 'DOC'}</span>
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-title font-bold text-sm text-[#1C1A24] dark:text-white truncate">
+                      <h3 className="font-title font-bold text-sm text-[#0F172A] dark:text-white truncate">
                         {item.title}
                       </h3>
                       <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">
