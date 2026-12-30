@@ -435,6 +435,40 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [immersive, moreMenuOpen, noteModalOpen, numPages, onClose, searchOpen, viewMode]);
 
+  // PC Ctrl + Mouse Wheel (and trackpad pinch) zoom in/out with cursor-centered scroll
+  useEffect(() => {
+    const el = scrollAreaRef.current;
+    if (!el || useIframeFallback || loading) return;
+
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      // Normalize deltaY for both mouse wheel ticks and smooth trackpad pinch
+      const delta = -Math.sign(e.deltaY) * Math.min(0.2, Math.max(0.08, Math.abs(e.deltaY) * 0.002));
+      if (delta === 0) return;
+
+      const rect = el.getBoundingClientRect();
+      const cursorX = e.clientX - rect.left + el.scrollLeft;
+      const cursorY = e.clientY - rect.top + el.scrollTop;
+
+      setZoom((prevZoom) => {
+        const nextZoom = Math.max(0.6, Math.min(3.5, Number((prevZoom + delta).toFixed(2))));
+        if (nextZoom === prevZoom) return prevZoom;
+        const scale = nextZoom / prevZoom;
+        window.requestAnimationFrame(() => {
+          el.scrollLeft = cursorX * scale - (e.clientX - rect.left);
+          el.scrollTop = cursorY * scale - (e.clientY - rect.top);
+        });
+        return nextZoom;
+      });
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [useIframeFallback, loading]);
+
   // Track native text selection for Copy & quick Search
   useEffect(() => {
     const onSelectionChange = () => {

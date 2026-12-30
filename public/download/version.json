@@ -1,9 +1,9 @@
 {
   "versionCode": 27,
   "versionName": "2.19.0",
-  "desktopVersion": "2.24.0",
+  "desktopVersion": "2.25.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "v2.19.0 (Android) / v2.24.0 (PC): Fixed hardware/swipe Back button exiting the app or website directly! Now Back steps cleanly through PDF reader overlays -> PDF reader -> Report/Add/Download modals -> Subject detail -> previous tab -> Home on both Android and Web/PWA.",
+  "changelog": "Desktop v2.25.0: Added Ctrl + Mouse Wheel (and trackpad pinch) cursor-centered zoom in/out inside the built-in PDF viewer (60%–350%).",
   "mandatory": false
 }
