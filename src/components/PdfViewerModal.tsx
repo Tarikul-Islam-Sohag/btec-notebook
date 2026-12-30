@@ -2808,27 +2808,27 @@ function PdfPageCanvas({
         if (!cancelled && textLayerRef.current) {
           const textLayer = textLayerRef.current;
           textLayer.innerHTML = '';
+          textLayer.style.setProperty('--scale-factor', String(viewport.scale));
           const textContent = await page.getTextContent();
+          if (cancelled) return;
+
+          const tl = new pdfjsLib.TextLayer({
+            textContentSource: textContent,
+            container: textLayer,
+            viewport,
+          });
+          await tl.render();
+          if (cancelled) return;
+
           const q = searchQuery.trim().toLowerCase();
-          for (const item of textContent.items) {
-            if (!('str' in item) || !item.str) continue;
-            const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
-            const span = document.createElement('span');
-            span.textContent = item.str;
-            const fontHeight = Math.hypot(tx[2], tx[3]);
-            span.style.position = 'absolute';
-            span.style.left = `${tx[4]}px`;
-            span.style.top = `${tx[5] - fontHeight}px`;
-            span.style.fontSize = `${Math.max(6, fontHeight)}px`;
-            span.style.lineHeight = '1';
-            span.style.whiteSpace = 'pre';
-            span.style.color = 'transparent';
-            span.style.cursor = tool === 'select' ? 'text' : 'inherit';
-            if (q && item.str.toLowerCase().includes(q)) {
-              span.style.backgroundColor = 'rgba(255, 255, 0, 0.5)';
-              span.style.borderRadius = '2px';
-            }
-            textLayer.appendChild(span);
+          if (q) {
+            const spans = textLayer.querySelectorAll('span');
+            spans.forEach((span) => {
+              if (span.textContent && span.textContent.toLowerCase().includes(q)) {
+                span.style.backgroundColor = 'rgba(255, 235, 59, 0.55)';
+                span.style.borderRadius = '2px';
+              }
+            });
           }
         }
       })
@@ -2838,7 +2838,7 @@ function PdfPageCanvas({
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [pdfDoc, pageNumber, zoom, fitMode, rotation, viewportWidth, viewportHeight, searchQuery, tool, inView]);
+  }, [pdfDoc, pageNumber, zoom, fitMode, rotation, viewportWidth, viewportHeight, searchQuery, inView]);
 
   const toNorm = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

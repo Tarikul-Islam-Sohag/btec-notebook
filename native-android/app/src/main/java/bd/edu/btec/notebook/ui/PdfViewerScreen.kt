@@ -92,6 +92,8 @@ import bd.edu.btec.notebook.data.DrivePdfPageCounts
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.text.TextPosition
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1061,6 +1063,9 @@ fun PdfViewerScreen(
                                             annotTool = annotTool,
                                             annotColorHex = annotColorHex,
                                             annotations = annotations.filter { it.page == pNum },
+                                            pdfFile = cachedFile,
+                                            textMutex = textMutex,
+                                            textLineCache = textLineCache,
                                             onAddAnnotation = { newAnn ->
                                                 val next = annotations + newAnn
                                                 annotations = next
@@ -1092,6 +1097,9 @@ fun PdfViewerScreen(
                                             annotTool = annotTool,
                                             annotColorHex = annotColorHex,
                                             annotations = annotations.filter { it.page == pNum },
+                                            pdfFile = cachedFile,
+                                            textMutex = textMutex,
+                                            textLineCache = textLineCache,
                                             onAddAnnotation = { newAnn ->
                                                 val next = annotations + newAnn
                                                 annotations = next
@@ -1225,16 +1233,6 @@ fun PdfViewerScreen(
                                 expanded = moreMenuExpanded,
                                 onDismissRequest = { moreMenuExpanded = false },
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text("Select & Copy Text") },
-                                    leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) },
-                                    enabled = cachedFile != null && pageCount > 0,
-                                    onClick = {
-                                        moreMenuExpanded = false
-                                        textSheetPage = currentPage.coerceIn(1, pageCount)
-                                        textSheetOpen = true
-                                    },
-                                )
                                 DropdownMenuItem(
                                     text = { Text("Download Offline") },
                                     leadingIcon = { Icon(Icons.Outlined.Download, null) },
@@ -2059,6 +2057,64 @@ private fun PdfThumbCard(
     }
 }
 
+private data class PdfTextLine(
+    val text: String,
+    val xNorm: Float,
+    val yNorm: Float,
+    val wNorm: Float,
+    val hNorm: Float,
+)
+
+private fun extractPositionedTextLines(file: File, pageNumber: Int): List<PdfTextLine> {
+    val lines = mutableListOf<PdfTextLine>()
+    val doc = PDDocument.load(file)
+    try {
+        if (pageNumber < 1 || pageNumber > doc.numberOfPages) return emptyList()
+        val page = doc.getPage(pageNumber - 1)
+        val mediaBox = page.mediaBox ?: return emptyList()
+        val pw = mediaBox.width.coerceAtLeast(1f)
+        val ph = mediaBox.height.coerceAtLeast(1f)
+
+        val stripper = object : PDFTextStripper() {
+            override fun writeString(text: String, textPositions: MutableList<TextPosition>) {
+                val cleaned = text.trimEnd('\r', '\n')
+                if (cleaned.isBlank() || textPositions.isEmpty()) return
+                var minX = Float.MAX_VALUE
+                var minY = Float.MAX_VALUE
+                var maxX = Float.MIN_VALUE
+                var maxY = Float.MIN_VALUE
+                for (tp in textPositions) {
+                    val x = tp.xDirAdj
+                    val y = tp.yDirAdj
+                    val w = tp.widthDirAdj
+                    val h = tp.heightDir.coerceAtLeast(4f)
+                    if (x < minX) minX = x
+                    if (y - h < minY) minY = y - h
+                    if (x + w > maxX) maxX = x + w
+                    if (y > maxY) maxY = y
+                }
+                if (maxX <= minX || maxY <= minY) return
+                lines.add(
+                    PdfTextLine(
+                        text = cleaned,
+                        xNorm = (minX / pw).coerceIn(0f, 1f),
+                        yNorm = (minY / ph).coerceIn(0f, 1f),
+                        wNorm = ((maxX - minX) / pw).coerceIn(0.01f, 1f),
+                        hNorm = ((maxY - minY) / ph).coerceIn(0.008f, 0.2f),
+                    )
+                )
+            }
+        }
+        stripper.sortByPosition = true
+        stripper.startPage = pageNumber
+        stripper.endPage = pageNumber
+        stripper.getText(doc)
+    } finally {
+        doc.close()
+    }
+    return lines
+}
+
 @Composable
 private fun PdfPageItem(
     renderer: PdfRenderer,
@@ -2071,12 +2127,38 @@ private fun PdfPageItem(
     annotTool: PdfAnnotTool,
     annotColorHex: Long,
     annotations: List<PdfStrokeAnnotation>,
+    pdfFile: File?,
+    textMutex: Mutex,
+    textLineCache: MutableMap<Int, List<PdfTextLine>>,
     onAddAnnotation: (PdfStrokeAnnotation) -> Unit,
 ) {
     var bitmap by remember(renderer, pageIndex) { mutableStateOf<Bitmap?>(null) }
+    var textLines by remember(pdfFile, pageIndex) { mutableStateOf(textLineCache[pageIndex + 1] ?: emptyList()) }
     var draftStart by remember { mutableStateOf<Offset?>(null) }
     var draftEnd by remember { mutableStateOf<Offset?>(null) }
     val latestOnAddAnnotation by rememberUpdatedState(onAddAnnotation)
+
+    LaunchedEffect(pdfFile, pageIndex) {
+        val file = pdfFile ?: return@LaunchedEffect
+        val pageNum = pageIndex + 1
+        textLineCache[pageNum]?.let {
+            textLines = it
+            return@LaunchedEffect
+        }
+        val extracted = withContext(Dispatchers.IO) {
+            textMutex.withLock {
+                textLineCache[pageNum]?.let { return@withLock it }
+                try {
+                    extractPositionedTextLines(file, pageNum).also {
+                        textLineCache[pageNum] = it
+                    }
+                } catch (_: Throwable) {
+                    emptyList()
+                }
+            }
+        }
+        textLines = extracted
+    }
 
     LaunchedEffect(renderer, pageIndex, rotation) {
         val rendered = withContext(Dispatchers.IO) {
@@ -2145,6 +2227,32 @@ private fun PdfPageItem(
                     colorFilter = colorFilter,
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                // Native direct on-page text selection (long-press any word on the PDF to copy/share directly)
+                if (annotTool == PdfAnnotTool.NONE && ((rotation % 360) + 360) % 360 == 0 && textLines.isNotEmpty()) {
+                    val density = LocalDensity.current
+                    SelectionContainer(modifier = Modifier.matchParentSize()) {
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val pageW = maxWidth
+                            val pageH = maxHeight
+                            textLines.forEach { line ->
+                                val fontSp = with(density) { (pageH * line.hNorm * 0.85f).toSp() }
+                                Text(
+                                    text = line.text,
+                                    color = Color.Transparent,
+                                    fontSize = fontSp,
+                                    lineHeight = fontSp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier
+                                        .offset(x = pageW * line.xNorm, y = pageH * line.yNorm)
+                                        .widthIn(min = pageW * line.wNorm)
+                                        .height(pageH * line.hNorm),
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Canvas(
                     modifier = Modifier

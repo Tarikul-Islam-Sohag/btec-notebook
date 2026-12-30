@@ -61,3 +61,81 @@ input[type='search']::-webkit-search-decoration {
   appearance: none;
   display: none;
 }
+
+/* Standard PC-style visible vertical scrollbar for PDF reader */
+.pdf-scrollbar {
+  scrollbar-width: auto;
+  scrollbar-color: #94a3b8 transparent;
+}
+.dark .pdf-scrollbar {
+  scrollbar-color: #4b5563 transparent;
+}
+.pdf-scrollbar::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+.pdf-scrollbar::-webkit-scrollbar-track {
+  background: rgba(148, 163, 184, 0.12);
+}
+.dark .pdf-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+}
+.pdf-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #94a3b8;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.pdf-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #64748b;
+}
+.dark .pdf-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #4b5563;
+}
+.dark .pdf-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #6b7280;
+}
+
+/* Official PDF.js TextLayer styling for accurate, smooth PC text selection */
+.pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  text-align: initial;
+  overflow: hidden;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 2;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pdf-text-layer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  line-height: 1;
+}
+.pdf-text-layer span::selection,
+.pdf-text-layer ::selection {
+  background: rgba(37, 99, 235, 0.30);
+  color: transparent;
+}
+.pdf-text-layer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: -1;
+  cursor: default;
+  user-select: none;
+}
+.pdf-text-layer.selecting .endOfContent {
+  top: 0;
+}
+
