@@ -1,10 +1,10 @@
 {
-  "versionCode": 43,
-  "versionName": "2.35.0",
+  "versionCode": 44,
+  "versionName": "2.36.0",
   "desktopVersion": "2.34.0",
   "desktopChangelog": "Desktop v2.34.0: Added 4-level Highlight brush thickness selector (Thin / Medium / Thick / Extra Thick) with live color dot preview inside the Highlight pill drawer, saved per stroke.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.35.0: Direct native on-page PDF text selection & copy (long-press and drag directly over text on any PDF page for Android's built-in Copy menu — removed separate popup sheet), and raised the corner pagination pill cleanly above the bottom dock.",
+  "changelog": "Android v2.36.0: Upgraded PDF reader with native mobile-style word-level text selection — ~400ms long-press with haptic feedback, translucent accent highlights locked across zoom & rotation, 44dp teardrop drag handles with gesture isolation, edge auto-scroll, and a floating Copy | Highlight | Select All toolbar with smart flip & safe-area clamping.",
   "mandatory": false
 }
