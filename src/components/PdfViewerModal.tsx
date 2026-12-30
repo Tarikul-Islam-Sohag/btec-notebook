@@ -51,6 +51,7 @@ type PdfAnnotation =
       y1: number;
       x2: number;
       y2: number;
+      points?: { x: number; y: number }[];
     }
   | {
       id: string;
@@ -98,14 +99,51 @@ interface SearchMatch {
   indexInPage: number;
 }
 
-// Exact 5 highlight swatches from Stitch design (uploads/image-1a491d.png)
+// Exact 5 highlight & 5 draw swatches matching the Glassmorphic Annotation Toolbar
 const HIGHLIGHT_SWATCHES = [
-  { id: 'red', label: 'Red', hex: '#FF0000' },
-  { id: 'yellow', label: 'Yellow', hex: '#FFFF00' },
-  { id: 'crimson', label: 'Crimson', hex: '#A31616' },
-  { id: 'green', label: 'Green', hex: '#00FF00' },
-  { id: 'cyan', label: 'Cyan', hex: '#00FFFF' },
+  { id: 'red', label: 'Red', hex: '#EF4444' },
+  { id: 'yellow', label: 'Yellow', hex: '#FACC15' },
+  { id: 'crimson', label: 'Dark Red', hex: '#991B1B' },
+  { id: 'green', label: 'Green', hex: '#22C55E' },
+  { id: 'cyan', label: 'Cyan', hex: '#06B6D4' },
 ] as const;
+
+const DRAW_SWATCHES = [
+  { id: 'black', label: 'Black', hex: '#0F172A' },
+  { id: 'blue', label: 'Blue', hex: '#2563EB' },
+  { id: 'red', label: 'Red', hex: '#EF4444' },
+  { id: 'green', label: 'Green', hex: '#16A34A' },
+  { id: 'purple', label: 'Purple', hex: '#9333EA' },
+] as const;
+
+/** Build a smooth quadratic-Bezier SVG path from normalized points (Photoshop-like smooth brush). */
+function buildSmoothSvgPath(points: readonly { x: number; y: number }[]): string {
+  if (points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const midX = (points[i].x + points[i + 1].x) * 0.5;
+    const midY = (points[i].y + points[i + 1].y) * 0.5;
+    d += ` Q ${points[i].x} ${points[i].y} ${midX} ${midY}`;
+  }
+  const last = points[points.length - 1];
+  d += ` L ${last.x} ${last.y}`;
+  return d;
+}
+
+/** 65% Photoshop-style brush stabilizer with gentle horizontal line assist for straight text highlighting. */
+function stabilizeBrushPoint(
+  prev: { x: number; y: number },
+  raw: { x: number; y: number },
+  isHighlight: boolean,
+): { x: number; y: number } {
+  const dx = raw.x - prev.x;
+  const dy = raw.y - prev.y;
+  const smoothX = prev.x * 0.65 + raw.x * 0.35;
+  const yFactor = isHighlight && Math.abs(dx) > Math.abs(dy) * 1.5 ? 0.82 : 0.65;
+  const smoothY = prev.y * yFactor + raw.y * (1 - yFactor);
+  return { x: smoothX, y: smoothY };
+}
 
 const ZOOM_PRESETS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.5];
 
@@ -245,7 +283,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   // Active tool & swatch
   const [tool, setTool] = useState<ToolMode>('hand');
-  const [activeColor, setActiveColor] = useState<string>('#FFFF00');
+  const [activeColor, setActiveColor] = useState<string>('#FACC15');
+  const [drawColor, setDrawColor] = useState<string>('#0F172A');
+  const [openColorDrawer, setOpenColorDrawer] = useState<'highlight' | 'draw' | null>(null);
 
   // Search state
   const [searchOpen, setSearchOpen] = useState(false);
@@ -1660,175 +1700,338 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         </header>
       )}
 
-      {/* 2. Primary Toolbar (Single streamlined row matching Stitch) */}
+      {/* 2. Glassmorphic Annotation Toolbar (matching user spec) */}
       {showToolbars && !useIframeFallback && (
-        <div
-          role="toolbar"
-          aria-label="PDF tools"
-          className={`flex items-center justify-between gap-2 px-3 py-1 border-b overflow-x-auto no-scrollbar shrink-0 relative z-30 ${barTone}`}
-        >
-          {/* Left Group: Navigation + Annotation tools + 5 Stitch swatches */}
-          <div className="flex items-center gap-1 shrink-0">
-            <ToolPill active={tool === 'hand'} icon="pan_tool" label="Hand" onClick={() => setTool('hand')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
-            <ToolPill active={tool === 'select'} icon="text_select_start" label="Select Text" onClick={() => setTool('select')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
-            <ToolPill active={tool === 'snapshot'} icon="screenshot_region" label="Snapshot" onClick={() => setTool('snapshot')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
-
-            <div className={`h-5 w-px mx-1 ${dividerBg}`} aria-hidden="true" />
-
-            {/* Highlight pill with exact 5 Stitch swatches */}
+        <div className={`px-2.5 py-1.5 border-b shrink-0 relative z-30 ${
+          isNight ? 'bg-[#0B0B10] border-[#26262E]' : isSepia ? 'bg-[#EFE5D5] border-[#DFD2BE]' : 'bg-[#F1F5F9]/85 border-[#E2E8F0]'
+        }`}>
+          <div
+            role="toolbar"
+            aria-label="Document annotation toolbar"
+            className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-2xl border backdrop-blur-md overflow-x-auto no-scrollbar select-none ${
+              isNight
+                ? 'bg-[#15151E]/90 border-[#2D2D3A] shadow-[0_8px_24px_-4px_rgba(0,0,0,0.45)]'
+                : isSepia
+                  ? 'bg-[#FBF6EC]/90 border-[#DFD2BE] shadow-[0_6px_18px_-4px_rgba(59,47,47,0.08)]'
+                  : 'bg-white/90 border-[#E2E8F0] shadow-[0_8px_24px_-4px_rgba(15,23,42,0.08),0_2px_6px_rgba(15,23,42,0.04)]'
+            }`}
+          >
+            {/* Left selection tray: Hand, Select Text, Snapshot */}
             <div
-              className={`inline-flex items-center gap-1 pr-2 rounded-full border ${
-                isNight ? 'bg-[#1B1B24] border-[#35343E]' : isSepia ? 'bg-[#FAF4E8] border-[#DFD2BE]' : 'bg-[#F8F9FA] border-[#E5E7EB]'
+              className={`inline-flex items-center gap-1 p-[3px] rounded-[11px] border shrink-0 ${
+                isNight ? 'bg-[#1D1D28] border-[#2D2D3A]' : isSepia ? 'bg-[#F3E9D8] border-[#E5D8C5]' : 'bg-[#F8FAFC] border-[#F1F5F9]'
               }`}
             >
-              <button
-                type="button"
-                onClick={() => setTool('highlight')}
-                aria-pressed={tool === 'highlight'}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors duration-100 ${
-                  tool === 'highlight' ? activeTint : `${mutedText} ${subtleHover}`
+              {(
+                [
+                  { id: 'hand', icon: 'pan_tool', label: 'Hand' },
+                  { id: 'select', icon: 'text_select_start', label: 'Select Text' },
+                  { id: 'snapshot', icon: 'screenshot_region', label: 'Snapshot' },
+                ] as const
+              ).map((item) => {
+                const active = tool === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setTool(item.id);
+                      setOpenColorDrawer(null);
+                    }}
+                    className={`inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12.5px] leading-none tracking-[-0.01em] whitespace-nowrap btec-press transition-colors duration-150 ${
+                      active
+                        ? 'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white font-semibold shadow-[0_2px_8px_-1px_rgba(37,99,235,0.35)]'
+                        : `${mutedText} font-medium ${subtleHover}`
+                    }`}
+                  >
+                    <Icon name={item.icon} className="text-[15px]" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className={`w-px h-[22px] shrink-0 ${dividerBg}`} aria-hidden="true" />
+
+            {/* Middle annotation tools with expandable Highlight & Draw color pills */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Compound Highlight Color Pill */}
+              <div
+                className={`inline-flex items-center h-[36px] p-[3px] rounded-[11px] border transition-[padding,border-color] duration-200 ${
+                  openColorDrawer === 'highlight' ? 'pr-2.5' : ''
+                } ${
+                  isNight ? 'bg-[#1D1D28] border-[#2D2D3A]' : isSepia ? 'bg-[#F3E9D8] border-[#DFD2BE]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
                 }`}
               >
-                <Icon name="ink_highlighter" className="text-[14px]" />
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-[#D1D5DB] shrink-0"
-                  style={{ backgroundColor: activeColor }}
-                />
-                <span>Highlight</span>
-              </button>
-              <div className={`h-3.5 w-px ${dividerBg}`} aria-hidden="true" />
-              <div className="flex items-center gap-1" role="group" aria-label="Highlight colors">
-                {HIGHLIGHT_SWATCHES.map((sw) => {
-                  const selected = activeColor === sw.hex;
-                  return (
-                    <button
-                      key={sw.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveColor(sw.hex);
-                        if (tool !== 'highlight' && tool !== 'draw' && tool !== 'text') {
-                          setTool('highlight');
-                        }
-                      }}
-                      title={`${sw.label} (${sw.hex})`}
-                      aria-label={`${sw.label} highlight`}
-                      aria-pressed={selected}
-                      className={`w-3.5 h-3.5 rounded-full border border-black/20 transition-transform duration-100 hover:scale-110 ${
-                        selected ? 'ring-2 ring-[#2563EB] ring-offset-1 scale-110' : ''
-                      }`}
-                      style={{ backgroundColor: sw.hex }}
-                    />
-                  );
-                })}
+                <button
+                  type="button"
+                  aria-pressed={tool === 'highlight'}
+                  aria-expanded={openColorDrawer === 'highlight'}
+                  onClick={() => {
+                    if (tool === 'highlight') {
+                      setOpenColorDrawer((d) => (d === 'highlight' ? null : 'highlight'));
+                    } else {
+                      setTool('highlight');
+                      setOpenColorDrawer('highlight');
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-[8px] text-[12.5px] leading-none whitespace-nowrap btec-press transition-colors duration-150 ${
+                    tool === 'highlight'
+                      ? 'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white font-semibold shadow-[0_2px_8px_-1px_rgba(37,99,235,0.35)]'
+                      : `${mutedText} font-medium ${subtleHover}`
+                  }`}
+                >
+                  <Icon name="ink_highlighter" className="text-[15px]" />
+                  <span
+                    className="w-[11px] h-[11px] rounded-full border border-black/20 shrink-0"
+                    style={{ backgroundColor: activeColor }}
+                  />
+                  <span>Highlight</span>
+                </button>
+                <div
+                  className={`inline-flex items-center gap-1.5 overflow-hidden transition-[max-width,margin,opacity] duration-200 ${
+                    openColorDrawer === 'highlight' ? 'max-w-[150px] ml-1.5 opacity-100' : 'max-w-0 ml-0 opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <span className={`w-px h-4 shrink-0 ${dividerBg}`} aria-hidden="true" />
+                  <div className="inline-flex items-center gap-1.5 px-0.5" role="radiogroup" aria-label="Highlight color">
+                    {HIGHLIGHT_SWATCHES.map((sw) => {
+                      const selected = activeColor === sw.hex;
+                      return (
+                        <button
+                          key={sw.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveColor(sw.hex);
+                            setTool('highlight');
+                          }}
+                          title={sw.label}
+                          aria-label={`${sw.label} highlight`}
+                          aria-checked={selected}
+                          role="radio"
+                          className={`w-[15px] h-[15px] rounded-full border border-black/15 transition-transform duration-150 hover:scale-115 ${
+                            selected ? 'ring-2 ring-[#2563EB] ring-offset-1 scale-110' : ''
+                          }`}
+                          style={{ backgroundColor: sw.hex }}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <ToolPill active={tool === 'text'} icon="title" label="Add Text" onClick={() => setTool('text')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
-            <ToolPill active={false} icon="comment" label="Comment" onClick={() => setNoteModalOpen(true)} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
-            <ToolPill active={tool === 'draw'} icon="draw" label="Draw" onClick={() => setTool('draw')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
-            <ToolPill active={false} icon="signature" label="Fill & Sign" onClick={() => setSignModalOpen(true)} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
-          </div>
-
-          {/* Right Group: Undo/Redo, Zoom dropdown, Page Fit, Rotate, Find, Print */}
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={undoStack.length === 0}
-              title="Undo (Ctrl+Z)"
-              aria-label="Undo"
-              className={`w-8 h-8 rounded-full inline-flex items-center justify-center disabled:opacity-35 transition-colors duration-100 ${mutedText} ${subtleHover}`}
-            >
-              <Icon name="undo" className="text-[17px]" />
-            </button>
-            <button
-              type="button"
-              onClick={handleRedo}
-              disabled={redoStack.length === 0}
-              title="Redo (Ctrl+Y)"
-              aria-label="Redo"
-              className={`w-8 h-8 rounded-full inline-flex items-center justify-center disabled:opacity-35 transition-colors duration-100 ${mutedText} ${subtleHover}`}
-            >
-              <Icon name="redo" className="text-[17px]" />
-            </button>
-
-            <div className={`h-4 w-px mx-1 ${dividerBg}`} aria-hidden="true" />
-
-            <div className="relative">
               <button
                 type="button"
-                onClick={() => setActiveMenu((m) => (m === 'zoom' ? null : 'zoom'))}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[12px] font-mono font-medium tabular-nums transition-colors duration-100 ${
-                  isNight ? 'bg-[#1B1B24] border-[#35343E]' : 'bg-[#F8F9FA] border-[#E5E7EB]'
-                } ${subtleHover}`}
+                aria-pressed={tool === 'text'}
+                onClick={() => {
+                  setTool('text');
+                  setOpenColorDrawer(null);
+                }}
+                className={`inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12.5px] leading-none whitespace-nowrap btec-press transition-colors duration-150 ${
+                  tool === 'text'
+                    ? 'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white font-semibold shadow-[0_2px_8px_-1px_rgba(37,99,235,0.35)]'
+                    : `${mutedText} font-medium ${subtleHover}`
+                }`}
               >
-                <span>{zoomPercent}%</span>
-                <Icon name="expand_more" className="text-[14px] opacity-60" />
+                <Icon name="title" className="text-[15.5px]" />
+                <span>Add Text</span>
               </button>
-              {activeMenu === 'zoom' && (
-                <div className={`absolute right-0 top-9 z-50 w-28 rounded-lg border shadow-xl py-1 text-[12px] font-mono ${menuPanelTone}`}>
-                  {ZOOM_PRESETS.map((z) => (
-                    <button
-                      key={z}
-                      type="button"
-                      onClick={() => {
-                        setZoom(z);
-                        setActiveMenu(null);
-                      }}
-                      className={`w-full px-3 py-1.5 text-left tabular-nums ${
-                        Math.round(z * 100) === zoomPercent ? activeTint : subtleHover
-                      }`}
-                    >
-                      {Math.round(z * 100)}%
-                    </button>
-                  ))}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenColorDrawer(null);
+                  setNoteModalOpen(true);
+                }}
+                className={`inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12.5px] leading-none whitespace-nowrap btec-press transition-colors duration-150 ${mutedText} font-medium ${subtleHover}`}
+              >
+                <Icon name="comment" className="text-[15px]" />
+                <span>Comment</span>
+              </button>
+
+              {/* Compound Draw Color Pill */}
+              <div
+                className={`inline-flex items-center h-[36px] p-[3px] rounded-[11px] border transition-[padding,border-color] duration-200 ${
+                  openColorDrawer === 'draw' ? 'pr-2.5' : ''
+                } ${
+                  isNight ? 'bg-[#1D1D28] border-[#2D2D3A]' : isSepia ? 'bg-[#F3E9D8] border-[#DFD2BE]' : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-pressed={tool === 'draw'}
+                  aria-expanded={openColorDrawer === 'draw'}
+                  onClick={() => {
+                    if (tool === 'draw') {
+                      setOpenColorDrawer((d) => (d === 'draw' ? null : 'draw'));
+                    } else {
+                      setTool('draw');
+                      setOpenColorDrawer('draw');
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-[8px] text-[12.5px] leading-none whitespace-nowrap btec-press transition-colors duration-150 ${
+                    tool === 'draw'
+                      ? 'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white font-semibold shadow-[0_2px_8px_-1px_rgba(37,99,235,0.35)]'
+                      : `${mutedText} font-medium ${subtleHover}`
+                  }`}
+                >
+                  <Icon name="draw" className="text-[15px]" />
+                  <span
+                    className="w-[11px] h-[11px] rounded-full border border-black/20 shrink-0"
+                    style={{ backgroundColor: drawColor }}
+                  />
+                  <span>Draw</span>
+                </button>
+                <div
+                  className={`inline-flex items-center gap-1.5 overflow-hidden transition-[max-width,margin,opacity] duration-200 ${
+                    openColorDrawer === 'draw' ? 'max-w-[150px] ml-1.5 opacity-100' : 'max-w-0 ml-0 opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <span className={`w-px h-4 shrink-0 ${dividerBg}`} aria-hidden="true" />
+                  <div className="inline-flex items-center gap-1.5 px-0.5" role="radiogroup" aria-label="Draw color">
+                    {DRAW_SWATCHES.map((sw) => {
+                      const selected = drawColor === sw.hex;
+                      return (
+                        <button
+                          key={sw.id}
+                          type="button"
+                          onClick={() => {
+                            setDrawColor(sw.hex);
+                            setTool('draw');
+                          }}
+                          title={sw.label}
+                          aria-label={`${sw.label} pen`}
+                          aria-checked={selected}
+                          role="radio"
+                          className={`w-[15px] h-[15px] rounded-full border border-black/15 transition-transform duration-150 hover:scale-115 ${
+                            selected ? 'ring-2 ring-[#2563EB] ring-offset-1 scale-110' : ''
+                          }`}
+                          style={{ backgroundColor: sw.hex }}
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
-              )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenColorDrawer(null);
+                  setSignModalOpen(true);
+                }}
+                className={`inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[8px] text-[12.5px] leading-none whitespace-nowrap btec-press transition-colors duration-150 ${mutedText} font-medium ${subtleHover}`}
+              >
+                <Icon name="signature" className="text-[15px]" />
+                <span>Fill &amp; Sign</span>
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                const next: FitMode = fitMode === 'width' ? 'page' : 'width';
-                setFitMode(next);
-                setZoom(next === 'width' ? 1.0 : 0.92);
-                showToast(next === 'width' ? 'Fit to Width' : 'Fit to Page');
-              }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors duration-100 ${mutedText} ${subtleHover}`}
-            >
-              <Icon name={fitMode === 'width' ? 'fit_screen' : 'aspect_ratio'} className="text-[15px]" />
-              <span className="hidden lg:inline">{fitMode === 'width' ? 'Page Fit' : 'Fit Width'}</span>
-            </button>
+            <div className={`w-px h-[22px] shrink-0 ${dividerBg}`} aria-hidden="true" />
 
-            <button
-              type="button"
-              onClick={() => setRotation((r) => (r + 90) % 360)}
-              title="Rotate 90°"
-              aria-label="Rotate page"
-              className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition-colors duration-100 ${mutedText} ${subtleHover}`}
-            >
-              <Icon name="rotate_right" className="text-[17px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchOpen((v) => !v)}
-              title="Find in document (Ctrl+F)"
-              aria-label="Find in page"
-              className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition-colors duration-100 ${
-                searchOpen ? activeTint : `${mutedText} ${subtleHover}`
-              }`}
-            >
-              <Icon name="find_in_page" className="text-[17px]" />
-            </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              title="Print document"
-              aria-label="Print"
-              className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition-colors duration-100 ${mutedText} ${subtleHover}`}
-            >
-              <Icon name="print" className="text-[17px]" />
-            </button>
+            {/* Right Group: Undo/Redo, Zoom pill, Page Fit, Rotate, Search, Print */}
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0}
+                title="Undo (Ctrl+Z)"
+                aria-label="Undo"
+                className={`w-[30px] h-[30px] rounded-[8px] inline-flex items-center justify-center disabled:opacity-35 transition-colors duration-150 btec-press ${mutedText} ${subtleHover}`}
+              >
+                <Icon name="undo" className="text-[16px]" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0}
+                title="Redo (Ctrl+Y)"
+                aria-label="Redo"
+                className={`w-[30px] h-[30px] rounded-[8px] inline-flex items-center justify-center disabled:opacity-35 transition-colors duration-150 btec-press ${mutedText} ${subtleHover}`}
+              >
+                <Icon name="redo" className="text-[16px]" />
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setActiveMenu((m) => (m === 'zoom' ? null : 'zoom'))}
+                  className={`inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[8px] border text-[12.5px] font-semibold tabular-nums transition-colors duration-150 btec-press ${
+                    isNight ? 'bg-[#1D1D28] border-[#2D2D3A] text-white' : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#0F172A]'
+                  } ${subtleHover}`}
+                >
+                  <span>{zoomPercent}%</span>
+                  <Icon name="expand_more" className="text-[14px] opacity-60" />
+                </button>
+                {activeMenu === 'zoom' && (
+                  <div className={`absolute right-0 top-9 z-50 w-28 rounded-xl border shadow-xl py-1 text-[12px] font-mono btec-scale-in ${menuPanelTone}`}>
+                    {ZOOM_PRESETS.map((z) => (
+                      <button
+                        key={z}
+                        type="button"
+                        onClick={() => {
+                          setZoom(z);
+                          setActiveMenu(null);
+                        }}
+                        className={`w-full px-3 py-1.5 text-left tabular-nums ${
+                          Math.round(z * 100) === zoomPercent ? activeTint : subtleHover
+                        }`}
+                      >
+                        {Math.round(z * 100)}%
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next: FitMode = fitMode === 'width' ? 'page' : 'width';
+                  setFitMode(next);
+                  setZoom(next === 'width' ? 1.0 : 0.92);
+                  showToast(next === 'width' ? 'Fit to Width' : 'Fit to Page');
+                }}
+                title={fitMode === 'width' ? 'Fit to Page' : 'Fit to Width'}
+                aria-label="Fit to page"
+                className={`w-[30px] h-[30px] rounded-[8px] inline-flex items-center justify-center transition-colors duration-150 btec-press ${mutedText} ${subtleHover}`}
+              >
+                <Icon name={fitMode === 'width' ? 'fit_screen' : 'aspect_ratio'} className="text-[16px]" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setRotation((r) => (r + 90) % 360)}
+                title="Rotate 90°"
+                aria-label="Rotate page"
+                className={`w-[30px] h-[30px] rounded-[8px] inline-flex items-center justify-center transition-colors duration-150 btec-press ${
+                  rotation !== 0 ? activeTint : `${mutedText} ${subtleHover}`
+                }`}
+              >
+                <Icon name="rotate_right" className="text-[16px]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchOpen((v) => !v)}
+                title="Search in document (Ctrl+F)"
+                aria-label="Search in document"
+                className={`w-[30px] h-[30px] rounded-[8px] inline-flex items-center justify-center transition-colors duration-150 btec-press ${
+                  searchOpen ? activeTint : `${mutedText} ${subtleHover}`
+                }`}
+              >
+                <Icon name="find_in_page" className="text-[16px]" />
+              </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                title="Print document"
+                aria-label="Print"
+                className={`w-[30px] h-[30px] rounded-[8px] inline-flex items-center justify-center transition-colors duration-150 btec-press ${mutedText} ${subtleHover}`}
+              >
+                <Icon name="print" className="text-[16px]" />
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -2326,7 +2529,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         readingTheme={readingTheme}
                         searchQuery={searchOpen ? searchQuery : ''}
                         tool={tool}
-                        activeColor={activeColor}
+                        activeColor={tool === 'draw' ? drawColor : activeColor}
                         annotations={annotations.filter((a) => a.page === p)}
                         onAddAnnotation={commitAnnotation}
                         onDeleteAnnotation={deleteAnnotation}
@@ -2380,7 +2583,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         readingTheme={readingTheme}
                         searchQuery={searchOpen ? searchQuery : ''}
                         tool={tool}
-                        activeColor={activeColor}
+                        activeColor={tool === 'draw' ? drawColor : activeColor}
                         annotations={annotations.filter((a) => a.page === p)}
                         onAddAnnotation={commitAnnotation}
                         onDeleteAnnotation={deleteAnnotation}
@@ -2708,38 +2911,6 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         </div>
       )}
     </div>
-  );
-}
-
-function ToolPill({
-  active,
-  icon,
-  label,
-  onClick,
-  activeTint,
-  muted,
-  hover,
-}: {
-  active: boolean;
-  icon: string;
-  label: string;
-  onClick: () => void;
-  activeTint: string;
-  muted: string;
-  hover: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors duration-100 ${
-        active ? activeTint : `${muted} ${hover}`
-      }`}
-    >
-      <Icon name={icon} className="text-[14px]" />
-      <span>{label}</span>
-    </button>
   );
 }
 
@@ -3292,6 +3463,21 @@ function PdfPageCanvas({
       <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1 1" preserveAspectRatio="none">
         {annotations.map((ann) => {
           if (ann.kind === 'highlight') {
+            if (ann.points && ann.points.length > 1) {
+              return (
+                <path
+                  key={ann.id}
+                  d={buildSmoothSvgPath(ann.points)}
+                  fill="none"
+                  stroke={ann.color}
+                  strokeWidth={0.022}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeOpacity={0.42}
+                  style={{ mixBlendMode: 'multiply' }}
+                />
+              );
+            }
             return (
               <rect
                 key={ann.id}
@@ -3320,28 +3506,30 @@ function PdfPageCanvas({
           }
           if (ann.kind === 'draw' && ann.points.length > 1) {
             return (
-              <polyline
+              <path
                 key={ann.id}
+                d={buildSmoothSvgPath(ann.points)}
                 fill="none"
                 stroke={ann.color}
                 strokeWidth={0.004}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                points={ann.points.map((pt) => `${pt.x},${pt.y}`).join(' ')}
               />
             );
           }
           return null;
         })}
 
-        {draftBox && tool === 'highlight' && (
-          <rect
-            x={Math.min(draftBox.x1, draftBox.x2)}
-            y={Math.min(draftBox.y1, draftBox.y2)}
-            width={Math.max(0.01, Math.abs(draftBox.x2 - draftBox.x1))}
-            height={Math.max(0.016, Math.abs(draftBox.y2 - draftBox.y1))}
-            fill={activeColor}
-            fillOpacity={0.38}
+        {draftPoints && draftPoints.length > 1 && tool === 'highlight' && (
+          <path
+            d={buildSmoothSvgPath(draftPoints)}
+            fill="none"
+            stroke={activeColor}
+            strokeWidth={0.022}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeOpacity={0.42}
+            style={{ mixBlendMode: 'multiply' }}
           />
         )}
         {draftBox && tool === 'snapshot' && (
@@ -3357,14 +3545,14 @@ function PdfPageCanvas({
             strokeDasharray="0.01 0.006"
           />
         )}
-        {draftPoints && draftPoints.length > 1 && (
-          <polyline
+        {draftPoints && draftPoints.length > 1 && tool === 'draw' && (
+          <path
+            d={buildSmoothSvgPath(draftPoints)}
             fill="none"
             stroke={activeColor}
             strokeWidth={0.004}
             strokeLinecap="round"
             strokeLinejoin="round"
-            points={draftPoints.map((pt) => `${pt.x},${pt.y}`).join(' ')}
           />
         )}
       </svg>
@@ -3450,7 +3638,7 @@ function PdfPageCanvas({
               onRequestText(pt.x, pt.y);
               return;
             }
-            if (tool === 'draw') {
+            if (tool === 'draw' || tool === 'highlight') {
               drawPointsRef.current = [pt];
               setDraftPoints([pt]);
               return;
@@ -3471,9 +3659,13 @@ function PdfPageCanvas({
               return;
             }
             const pt = toNorm(e);
-            if (tool === 'draw' && drawPointsRef.current.length > 0) {
-              drawPointsRef.current.push(pt);
-              setDraftPoints([...drawPointsRef.current]);
+            if ((tool === 'draw' || tool === 'highlight') && drawPointsRef.current.length > 0) {
+              const prev = drawPointsRef.current[drawPointsRef.current.length - 1];
+              const nextPt = stabilizeBrushPoint(prev, pt, tool === 'highlight');
+              if (Math.hypot(nextPt.x - prev.x, nextPt.y - prev.y) >= 0.003) {
+                drawPointsRef.current.push(nextPt);
+                setDraftPoints([...drawPointsRef.current]);
+              }
               return;
             }
             if (!dragStartRef.current) return;
@@ -3487,18 +3679,32 @@ function PdfPageCanvas({
           onPointerUp={(e) => {
             try { e.currentTarget.releasePointerCapture(e.pointerId); } catch {}
             const pt = toNorm(e);
-            if (tool === 'draw' && drawPointsRef.current.length > 0) {
+            if ((tool === 'draw' || tool === 'highlight') && drawPointsRef.current.length > 0) {
               const pts = [...drawPointsRef.current];
               drawPointsRef.current = [];
               setDraftPoints(null);
               if (pts.length > 1) {
-                onAddAnnotation({
-                  id: `${Date.now()}-${Math.random()}`,
-                  kind: 'draw',
-                  page: pageNumber,
-                  color: activeColor,
-                  points: pts,
-                });
+                if (tool === 'highlight') {
+                  onAddAnnotation({
+                    id: `${Date.now()}-${Math.random()}`,
+                    kind: 'highlight',
+                    page: pageNumber,
+                    color: activeColor,
+                    x1: pts[0].x,
+                    y1: pts[0].y,
+                    x2: pts[pts.length - 1].x,
+                    y2: pts[pts.length - 1].y,
+                    points: pts,
+                  });
+                } else {
+                  onAddAnnotation({
+                    id: `${Date.now()}-${Math.random()}`,
+                    kind: 'draw',
+                    page: pageNumber,
+                    color: activeColor,
+                    points: pts,
+                  });
+                }
               }
               return;
             }

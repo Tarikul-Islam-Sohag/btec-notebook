@@ -81,14 +81,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -190,13 +194,15 @@ private data class PdfStrokeAnnotation(
     val y1: Float,
     val x2: Float,
     val y2: Float,
+    val points: List<Pair<Float, Float>> = emptyList(),
 )
 
 private val HIGHLIGHT_SWATCHES = listOf(
-    0xFFFDE68AL to "Yellow",
-    0xFFA7F3D0L to "Green",
-    0xFFBAE6FDL to "Blue",
-    0xFFFECDD3L to "Pink",
+    0xFFEF4444L to "Red",
+    0xFFFACC15L to "Yellow",
+    0xFF991B1BL to "Dark Red",
+    0xFF22C55EL to "Green",
+    0xFF06B6D4L to "Cyan",
 )
 
 fun extractDriveFileId(url: String): String? {
@@ -635,16 +641,31 @@ private fun loadAnnotations(prefs: android.content.SharedPreferences, key: Strin
                 val o = arr.optJSONObject(idx) ?: continue
                 val tool = runCatching { PdfAnnotTool.valueOf(o.optString("tool", "HIGHLIGHT")) }
                     .getOrDefault(PdfAnnotTool.HIGHLIGHT)
+                val ptsArr = o.optJSONArray("points")
+                val parsedPts = if (ptsArr != null) {
+                    buildList {
+                        for (j in 0 until ptsArr.length()) {
+                            val ptObj = ptsArr.optJSONObject(j) ?: continue
+                            add(
+                                ptObj.optDouble("x", 0.0).toFloat().coerceIn(0f, 1f) to
+                                    ptObj.optDouble("y", 0.0).toFloat().coerceIn(0f, 1f),
+                            )
+                        }
+                    }
+                } else {
+                    emptyList()
+                }
                 add(
                     PdfStrokeAnnotation(
                         id = o.optString("id", "$idx"),
                         page = o.optInt("page", 1),
                         tool = tool,
-                        colorHex = o.optLong("colorHex", 0xFFFDE68AL),
+                        colorHex = o.optLong("colorHex", 0xFFFACC15L),
                         x1 = o.optDouble("x1", 0.0).toFloat().coerceIn(0f, 1f),
                         y1 = o.optDouble("y1", 0.0).toFloat().coerceIn(0f, 1f),
                         x2 = o.optDouble("x2", 0.0).toFloat().coerceIn(0f, 1f),
                         y2 = o.optDouble("y2", 0.0).toFloat().coerceIn(0f, 1f),
+                        points = parsedPts,
                     )
                 )
             }
@@ -667,6 +688,13 @@ private fun saveAnnotations(prefs: android.content.SharedPreferences, key: Strin
                 put("y1", a.y1.toDouble())
                 put("x2", a.x2.toDouble())
                 put("y2", a.y2.toDouble())
+                if (a.points.isNotEmpty()) {
+                    val pArr = JSONArray()
+                    a.points.forEach { (px, py) ->
+                        pArr.put(JSONObject().apply { put("x", px.toDouble()); put("y", py.toDouble()) })
+                    }
+                    put("points", pArr)
+                }
             },
         )
     }
@@ -718,7 +746,13 @@ fun PdfViewerScreen(
 
     var annotBarOpen by remember { mutableStateOf(false) }
     var annotTool by remember { mutableStateOf(PdfAnnotTool.NONE) }
-    var annotColorHex by remember { mutableLongStateOf(HIGHLIGHT_SWATCHES[0].first) }
+    var annotColorHex by remember { mutableLongStateOf(HIGHLIGHT_SWATCHES[1].first) }
+    val hostView = LocalView.current
+    var keepScreenOn by remember { mutableStateOf(progressPrefs.getBoolean("keep_screen_on", false)) }
+    DisposableEffect(keepScreenOn, hostView) {
+        hostView.keepScreenOn = keepScreenOn
+        onDispose { hostView.keepScreenOn = false }
+    }
     var noteDialogOpen by remember { mutableStateOf(false) }
     var noteDraft by remember { mutableStateOf("") }
     var textSheetOpen by remember { mutableStateOf(false) }
@@ -1246,11 +1280,11 @@ fun PdfViewerScreen(
                                                     var consumed = clamped != panOffset
                                                     panOffset = clamped
                                                     if (viewMode == PdfViewMode.VERTICAL && kotlin.math.abs(leftoverY) > 0.25f) {
-                                                        // Forward leftover vertical drag to LazyColumn so users can scroll across pages while zoomed
-                                                        listState.dispatchRawDelta(leftoverY / zoom)
+                                                        // Forward leftover vertical drag to LazyColumn with correct scroll sign
+                                                        listState.dispatchRawDelta(-leftoverY / zoom)
                                                         consumed = true
                                                     } else if (viewMode == PdfViewMode.HORIZONTAL && kotlin.math.abs(leftoverX) > 0.25f) {
-                                                        pagerState.dispatchRawDelta(leftoverX / zoom)
+                                                        pagerState.dispatchRawDelta(-leftoverX / zoom)
                                                         forwardedPagerDelta = true
                                                         consumed = true
                                                     }
@@ -1698,39 +1732,106 @@ fun PdfViewerScreen(
             }
         }
 
-        // Subtle Distraction-Free Page Indicator Pill (only when reader controls are hidden)
+        // Compact Corner Frosted-Glass Page Stepper Pill (< (5) / 70 >) — stays in bottom-right corner even when chrome hides!
         AnimatedVisibility(
-            visible = !showChrome && pageCount > 0,
-            enter = fadeIn(tween(BtecMotion.MEDIUM, easing = BtecMotion.Emphasized)) +
-                slideInVertically(tween(BtecMotion.MEDIUM, easing = BtecMotion.Emphasized)) { it / 2 },
-            exit = fadeOut(tween(BtecMotion.SHORT)) +
-                slideOutVertically(tween(BtecMotion.SHORT)) { it / 2 },
+            visible = pageCount > 1,
+            enter = BtecMotion.popEnter,
+            exit = BtecMotion.popExit,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 16.dp),
+                .navigationBarsPadding()
+                .padding(end = 12.dp, bottom = if (showChrome) 86.dp else 14.dp),
         ) {
-            val pillInteraction = rememberBtecInteraction()
             Surface(
-                onClick = {
-                    goToPageInput = currentPage.toString()
-                    goToPageDialogOpen = true
-                },
-                interactionSource = pillInteraction,
                 shape = CircleShape,
-                color = chromeBg.copy(alpha = 0.88f),
+                color = Color.Transparent,
                 border = BorderStroke(1.dp, chromeBorder),
-                modifier = Modifier
-                    .shadow(4.dp, CircleShape, clip = false)
-                    .pressScale(pillInteraction, 0.95f),
+                modifier = Modifier.shadow(8.dp, CircleShape, clip = false),
             ) {
-                Text(
-                    text = "$currentPage / $pageCount",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = chromeContent.copy(alpha = 0.85f),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
+                Row(
+                    modifier = Modifier
+                        .background(chromeGlassBrush, CircleShape)
+                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val prevInteraction = rememberBtecInteraction()
+                    IconButton(
+                        onClick = { jumpToPage(currentPage - 1) },
+                        enabled = currentPage > 1,
+                        interactionSource = prevInteraction,
+                        modifier = Modifier.size(28.dp).pressScale(prevInteraction, 0.9f),
+                    ) {
+                        Icon(
+                            Icons.Outlined.ChevronLeft,
+                            contentDescription = "Previous page",
+                            tint = if (currentPage > 1) chromeContent else chromeContent.copy(alpha = 0.3f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+
+                    val pageJumpInteraction = rememberBtecInteraction()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .pressScale(pageJumpInteraction, 0.95f)
+                            .clickable(
+                                interactionSource = pageJumpInteraction,
+                                indication = null,
+                            ) {
+                                goToPageInput = currentPage.toString()
+                                goToPageDialogOpen = true
+                            }
+                            .padding(horizontal = 2.dp),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
+                            modifier = Modifier.defaultMinSize(minWidth = 26.dp, minHeight = 26.dp),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = "$currentPage",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "/",
+                            fontSize = 12.sp,
+                            color = chromeContent.copy(alpha = 0.38f),
+                        )
+                        Text(
+                            text = "$pageCount",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = chromeContent.copy(alpha = 0.72f),
+                        )
+                    }
+
+                    val nextInteraction = rememberBtecInteraction()
+                    IconButton(
+                        onClick = { jumpToPage(currentPage + 1) },
+                        enabled = currentPage < pageCount,
+                        interactionSource = nextInteraction,
+                        modifier = Modifier.size(28.dp).pressScale(nextInteraction, 0.9f),
+                    ) {
+                        Icon(
+                            Icons.Outlined.ChevronRight,
+                            contentDescription = "Next page",
+                            tint = if (currentPage < pageCount) chromeContent else chromeContent.copy(alpha = 0.3f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
         }
 
@@ -1837,107 +1938,6 @@ fun PdfViewerScreen(
                                                 },
                                         ) {}
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Frosted Glass Floating Page Stepper Pill: <  (5) / 70  >
-                if (pageCount > 1) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color.Transparent,
-                            border = BorderStroke(1.dp, chromeBorder),
-                            modifier = Modifier.shadow(10.dp, CircleShape, clip = false),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .background(chromeGlassBrush, CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                val prevInteraction = rememberBtecInteraction()
-                                IconButton(
-                                    onClick = { jumpToPage(currentPage - 1) },
-                                    enabled = currentPage > 1,
-                                    interactionSource = prevInteraction,
-                                    modifier = Modifier.size(36.dp).pressScale(prevInteraction, 0.9f),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.ChevronLeft,
-                                        contentDescription = "Previous page",
-                                        tint = if (currentPage > 1) chromeContent else chromeContent.copy(alpha = 0.3f),
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-
-                                val pageJumpInteraction = rememberBtecInteraction()
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .pressScale(pageJumpInteraction, 0.95f)
-                                        .clickable(
-                                            interactionSource = pageJumpInteraction,
-                                            indication = null,
-                                        ) {
-                                            goToPageInput = currentPage.toString()
-                                            goToPageDialogOpen = true
-                                        }
-                                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
-                                        modifier = Modifier.defaultMinSize(minWidth = 34.dp, minHeight = 34.dp),
-                                    ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        ) {
-                                            Text(
-                                                text = "$currentPage",
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = "/",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Normal,
-                                        color = chromeContent.copy(alpha = 0.38f),
-                                    )
-                                    Text(
-                                        text = "$pageCount",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = chromeContent.copy(alpha = 0.72f),
-                                    )
-                                }
-
-                                val nextInteraction = rememberBtecInteraction()
-                                IconButton(
-                                    onClick = { jumpToPage(currentPage + 1) },
-                                    enabled = currentPage < pageCount,
-                                    interactionSource = nextInteraction,
-                                    modifier = Modifier.size(36.dp).pressScale(nextInteraction, 0.9f),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.ChevronRight,
-                                        contentDescription = "Next page",
-                                        tint = if (currentPage < pageCount) chromeContent else chromeContent.copy(alpha = 0.3f),
-                                        modifier = Modifier.size(22.dp),
-                                    )
                                 }
                             }
                         }
@@ -2089,6 +2089,17 @@ fun PdfViewerScreen(
                         onClick = {
                             resetZoom()
                             rotation = (rotation + 90) % 360
+                        },
+                    )
+                    ToolTile(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Outlined.BrightnessHigh,
+                        label = if (keepScreenOn) "Screen On" else "Auto Sleep",
+                        active = keepScreenOn,
+                        onClick = {
+                            keepScreenOn = !keepScreenOn
+                            progressPrefs.edit().putBoolean("keep_screen_on", keepScreenOn).apply()
+                            toastMsg = if (keepScreenOn) "Keep Screen On enabled" else "Keep Screen On disabled"
                         },
                     )
                 }
@@ -2938,6 +2949,8 @@ private fun PdfPageItem(
                     }
                 }
 
+                val draftBrushPoints = remember(pageIndex, deg) { mutableStateListOf<Offset>() }
+
                 Canvas(
                     modifier = Modifier
                         .matchParentSize()
@@ -2947,43 +2960,88 @@ private fun PdfPageItem(
                                     detectDragGestures(
                                         onDragStart = { offset ->
                                             if (size.width <= 0 || size.height <= 0) return@detectDragGestures
-                                            draftStart = Offset(
+                                            val startPt = Offset(
                                                 (offset.x / size.width).coerceIn(0f, 1f),
                                                 (offset.y / size.height).coerceIn(0f, 1f),
                                             )
-                                            draftEnd = draftStart
+                                            if (annotTool == PdfAnnotTool.HIGHLIGHT) {
+                                                draftBrushPoints.clear()
+                                                draftBrushPoints.add(startPt)
+                                            } else {
+                                                draftStart = startPt
+                                                draftEnd = startPt
+                                            }
                                         },
                                         onDrag = { change, _ ->
                                             if (size.width <= 0 || size.height <= 0) return@detectDragGestures
                                             change.consume()
-                                            draftEnd = Offset(
+                                            val raw = Offset(
                                                 (change.position.x / size.width).coerceIn(0f, 1f),
                                                 (change.position.y / size.height).coerceIn(0f, 1f),
                                             )
+                                            if (annotTool == PdfAnnotTool.HIGHLIGHT && draftBrushPoints.isNotEmpty()) {
+                                                val prev = draftBrushPoints.last()
+                                                val dx = raw.x - prev.x
+                                                val dy = raw.y - prev.y
+                                                // 65% Photoshop-style smoothing with 82% horizontal assist for straight text highlighting
+                                                val sx = prev.x * 0.65f + raw.x * 0.35f
+                                                val yFactor = if (abs(dx) > abs(dy) * 1.5f) 0.82f else 0.65f
+                                                val sy = prev.y * yFactor + raw.y * (1f - yFactor)
+                                                if (hypot(sx - prev.x, sy - prev.y) >= 0.004f) {
+                                                    draftBrushPoints.add(Offset(sx, sy))
+                                                }
+                                            } else {
+                                                draftEnd = raw
+                                            }
                                         },
                                         onDragEnd = {
-                                            val s = draftStart
-                                            val e = draftEnd
-                                            draftStart = null
-                                            draftEnd = null
-                                            if (s != null && e != null && hypot(e.x - s.x, e.y - s.y) > 0.02f) {
-                                                val ps = viewToPageNorm(s, deg)
-                                                val pe = viewToPageNorm(e, deg)
-                                                latestOnAddAnnotation(
-                                                    PdfStrokeAnnotation(
-                                                        id = "${System.nanoTime()}",
-                                                        page = pageIndex + 1,
-                                                        tool = annotTool,
-                                                        colorHex = annotColorHex,
-                                                        x1 = ps.x,
-                                                        y1 = ps.y,
-                                                        x2 = pe.x,
-                                                        y2 = pe.y,
-                                                    ),
-                                                )
+                                            if (annotTool == PdfAnnotTool.HIGHLIGHT) {
+                                                val pts = draftBrushPoints.toList()
+                                                draftBrushPoints.clear()
+                                                if (pts.size > 1) {
+                                                    val pagePts = pts.map { p ->
+                                                        val np = viewToPageNorm(p, deg)
+                                                        np.x to np.y
+                                                    }
+                                                    latestOnAddAnnotation(
+                                                        PdfStrokeAnnotation(
+                                                            id = "${System.nanoTime()}",
+                                                            page = pageIndex + 1,
+                                                            tool = PdfAnnotTool.HIGHLIGHT,
+                                                            colorHex = annotColorHex,
+                                                            x1 = pagePts.first().first,
+                                                            y1 = pagePts.first().second,
+                                                            x2 = pagePts.last().first,
+                                                            y2 = pagePts.last().second,
+                                                            points = pagePts,
+                                                        ),
+                                                    )
+                                                }
+                                            } else {
+                                                val s = draftStart
+                                                val e = draftEnd
+                                                draftStart = null
+                                                draftEnd = null
+                                                if (s != null && e != null && hypot(e.x - s.x, e.y - s.y) > 0.02f) {
+                                                    val ps = viewToPageNorm(s, deg)
+                                                    val pe = viewToPageNorm(e, deg)
+                                                    latestOnAddAnnotation(
+                                                        PdfStrokeAnnotation(
+                                                            id = "${System.nanoTime()}",
+                                                            page = pageIndex + 1,
+                                                            tool = annotTool,
+                                                            colorHex = annotColorHex,
+                                                            x1 = ps.x,
+                                                            y1 = ps.y,
+                                                            x2 = pe.x,
+                                                            y2 = pe.y,
+                                                        ),
+                                                    )
+                                                }
                                             }
                                         },
                                         onDragCancel = {
+                                            draftBrushPoints.clear()
                                             draftStart = null
                                             draftEnd = null
                                         },
@@ -2994,16 +3052,47 @@ private fun PdfPageItem(
                             },
                         ),
                 ) {
+                    val brushStrokeWidth = (size.width * 0.032f).coerceIn(18f, 44f)
+
+                    fun drawSmoothBrush(pts: List<Offset>, color: Color) {
+                        if (pts.size < 2) return
+                        val path = Path().apply {
+                            moveTo(pts[0].x * size.width, pts[0].y * size.height)
+                            for (i in 1 until pts.size - 1) {
+                                val cx = pts[i].x * size.width
+                                val cy = pts[i].y * size.height
+                                val mx = (pts[i].x + pts[i + 1].x) * 0.5f * size.width
+                                val my = (pts[i].y + pts[i + 1].y) * 0.5f * size.height
+                                quadraticTo(cx, cy, mx, my)
+                            }
+                            lineTo(pts.last().x * size.width, pts.last().y * size.height)
+                        }
+                        drawPath(
+                            path = path,
+                            color = color.copy(alpha = 0.38f),
+                            style = Stroke(width = brushStrokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        )
+                    }
+
                     annotations.forEach { a ->
-                        val v1 = pageToViewNorm(a.x1, a.y1, deg)
-                        val v2 = pageToViewNorm(a.x2, a.y2, deg)
                         if (a.tool == PdfAnnotTool.HIGHLIGHT) {
-                            val left = min(v1.x, v2.x) * size.width
-                            val top = min(v1.y, v2.y) * size.height
-                            val w = max(12f, abs(v2.x - v1.x) * size.width)
-                            val h = max(18f, abs(v2.y - v1.y) * size.height)
-                            drawRect(Color(a.colorHex).copy(alpha = 0.45f), Offset(left, top), Size(w, h))
+                            if (a.points.size > 1) {
+                                drawSmoothBrush(
+                                    a.points.map { (px, py) -> pageToViewNorm(px, py, deg) },
+                                    Color(a.colorHex),
+                                )
+                            } else {
+                                val v1 = pageToViewNorm(a.x1, a.y1, deg)
+                                val v2 = pageToViewNorm(a.x2, a.y2, deg)
+                                val left = min(v1.x, v2.x) * size.width
+                                val top = min(v1.y, v2.y) * size.height
+                                val w = max(12f, abs(v2.x - v1.x) * size.width)
+                                val h = max(18f, abs(v2.y - v1.y) * size.height)
+                                drawRect(Color(a.colorHex).copy(alpha = 0.42f), Offset(left, top), Size(w, h))
+                            }
                         } else {
+                            val v1 = pageToViewNorm(a.x1, a.y1, deg)
+                            val v2 = pageToViewNorm(a.x2, a.y2, deg)
                             val y = if (a.tool == PdfAnnotTool.UNDERLINE) max(v1.y, v2.y) * size.height else ((v1.y + v2.y) / 2f) * size.height
                             drawLine(
                                 color = if (a.tool == PdfAnnotTool.UNDERLINE) Color(0xFF2563EB) else Color(0xFFE11D48),
@@ -3014,25 +3103,20 @@ private fun PdfPageItem(
                             )
                         }
                     }
+                    if (draftBrushPoints.size > 1 && annotTool == PdfAnnotTool.HIGHLIGHT) {
+                        drawSmoothBrush(draftBrushPoints, Color(annotColorHex))
+                    }
                     val ds = draftStart
                     val de = draftEnd
-                    if (ds != null && de != null) {
-                        if (annotTool == PdfAnnotTool.HIGHLIGHT) {
-                            val left = min(ds.x, de.x) * size.width
-                            val top = min(ds.y, de.y) * size.height
-                            val w = max(12f, abs(de.x - ds.x) * size.width)
-                            val h = max(18f, abs(de.y - ds.y) * size.height)
-                            drawRect(Color(annotColorHex).copy(alpha = 0.45f), Offset(left, top), Size(w, h))
-                        } else if (annotTool == PdfAnnotTool.UNDERLINE || annotTool == PdfAnnotTool.STRIKE) {
-                            val y = if (annotTool == PdfAnnotTool.UNDERLINE) max(ds.y, de.y) * size.height else ((ds.y + de.y) / 2f) * size.height
-                            drawLine(
-                                color = if (annotTool == PdfAnnotTool.UNDERLINE) Color(0xFF2563EB) else Color(0xFFE11D48),
-                                start = Offset(ds.x * size.width, y),
-                                end = Offset(de.x * size.width, y),
-                                strokeWidth = 5f,
-                                cap = StrokeCap.Round,
-                            )
-                        }
+                    if (ds != null && de != null && (annotTool == PdfAnnotTool.UNDERLINE || annotTool == PdfAnnotTool.STRIKE)) {
+                        val y = if (annotTool == PdfAnnotTool.UNDERLINE) max(ds.y, de.y) * size.height else ((ds.y + de.y) / 2f) * size.height
+                        drawLine(
+                            color = if (annotTool == PdfAnnotTool.UNDERLINE) Color(0xFF2563EB) else Color(0xFFE11D48),
+                            start = Offset(ds.x * size.width, y),
+                            end = Offset(de.x * size.width, y),
+                            strokeWidth = 5f,
+                            cap = StrokeCap.Round,
+                        )
                     }
                 }
             }

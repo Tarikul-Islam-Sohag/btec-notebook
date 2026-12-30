@@ -1,10 +1,10 @@
 {
-  "versionCode": 39,
-  "versionName": "2.31.0",
-  "desktopVersion": "2.31.0",
-  "desktopChangelog": "Desktop v2.31.0: Animated PDF download progress card (live % & MB + bouncing icon) while loading from Drive, plus always-visible Save to Device (instant cached-bytes save with checkmark animation) & Rotate 90° buttons in the PDF reader toolbar.",
+  "versionCode": 40,
+  "versionName": "2.32.0",
+  "desktopVersion": "2.32.0",
+  "desktopChangelog": "Desktop v2.32.0: New frosted Glassmorphic Annotation Toolbar with expandable Highlight & Draw color drawers, plus Photoshop-style 65% smooth brush Highlighter for effortless straight text highlighting.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.31.0: Frosted glassmorphism PDF Reader UI, sleek floating page stepper pill (< (5) / 70 >), fixed seamless scrolling/navigation across pages while zoomed in, and split Search in PDF & Jump to Page into separate menu items.",
+  "changelog": "Android v2.32.0: Added Keep Screen On toggle in Tools, moved compact frosted-glass Page Stepper pill to bottom-right corner, matched PC 5 highlight colors, fixed inverted scroll direction when zoomed in, and upgraded Highlighter to Photoshop-style 65% smooth brush strokes.",
   "mandatory": false
 }
