@@ -1,8 +1,8 @@
 {
   "versionCode": 31,
   "versionName": "2.23.0",
-  "desktopVersion": "2.27.2",
-  "desktopChangelog": "Desktop v2.27.2: Fixed visible unpositioned PDF text layer bug (official pdf.js v6 .textLayer CSS), left double-click toggles Select/Hand tool, smooth 4-way left-drag panning with preventDefault, right-drag panning, and clean transparent blue selection.",
+  "desktopVersion": "2.27.3",
+  "desktopChangelog": "Desktop v2.27.3: Fixed rotated TextLayer alignment, zoomed left/top flex clipping, PDF switch state clobbering, offline bundled syllabus loading & downloading, Electron cold-start deep-link auth race, path traversal boundary checks, double-click word selection guard, TextLayer cancel/search perf, smooth wheel zoom, 350% slider, annotation z-index, and backNav history leak.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
   "changelog": "Android v2.23.0: Added real PDF Text Selection & Copy sheet (offline PDFBox extraction with native drag-handles, Select All, Copy & Share), fixed large Drive PDF virus-scan downloads, PdfRenderer exit crash race, page rotation clipping, screen rotation reset, APK integrity check & 64KB Range page-count parsing.",

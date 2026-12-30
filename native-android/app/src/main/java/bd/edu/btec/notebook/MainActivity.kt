@@ -64,25 +64,32 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
 
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
 
-    DisposableEffect(darkMode) {
-        // Light status bar icons always stay crisp over the dark purple-blue header gradient in both themes
-        val navStyle = if (darkMode) {
-            SystemBarStyle.dark(Color.TRANSPARENT)
-        } else {
-            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        }
-        activity.enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = navStyle,
-        )
-        onDispose {}
-    }
     var activeTab by remember { mutableStateOf(AppTab.HOME) }
     var savedDept by remember { mutableStateOf(prefs.getString("last_dept", "YE") ?: "YE") }
     var savedLevel by remember { mutableIntStateOf(prefs.getInt("last_level", 1).coerceIn(1, 4)) }
     var savedTerm by remember { mutableIntStateOf(prefs.getInt("last_term", 1).coerceIn(1, 2)) }
     var openedSubject by remember { mutableStateOf<Subject?>(null) }
     var pdfTarget by remember { mutableStateOf<PdfViewerTarget?>(null) }
+
+    val lightStatusBarOverlay = !darkMode && (openedSubject != null || pdfTarget != null)
+    DisposableEffect(darkMode, lightStatusBarOverlay) {
+        // Dark icons on white/light overlays; light icons over the dark blue header gradient
+        val statusStyle = if (lightStatusBarOverlay) {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        }
+        val navStyle = if (darkMode) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        activity.enableEdgeToEdge(
+            statusBarStyle = statusStyle,
+            navigationBarStyle = navStyle,
+        )
+        onDispose {}
+    }
 
     var recentlyViewed by remember {
         mutableStateOf(loadRecentlyViewed(prefs))

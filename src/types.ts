@@ -162,7 +162,7 @@ export function isValidResourceUrl(raw: string): boolean {
     const host = u.hostname.toLowerCase();
     return (
       u.protocol === 'https:' &&
-      (host === 'drive.google.com' || host === 'docs.google.com' || host === 'drive.usercontent.google.com')
+      (host === 'drive.google.com' || host === 'docs.google.com')
     );
   } catch {
     return false;

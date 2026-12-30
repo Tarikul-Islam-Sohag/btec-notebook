@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('btecDesktop', {
     ipcRenderer.on('desktop-auth-token', listener);
     return () => ipcRenderer.removeListener('desktop-auth-token', listener);
   },
+  consumePendingAuth: () => ipcRenderer.invoke('desktop-consume-pending-auth'),
   onUpdateAvailable: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('desktop-update-available', listener);

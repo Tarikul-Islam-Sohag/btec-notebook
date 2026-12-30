@@ -415,7 +415,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     const abortCtrl = new AbortController();
 
     const loadPdf = async (): Promise<PDFDocumentProxy> => {
+      const isLocalBundledPdf = embedUrl.startsWith('/download/');
       if (
+        !isLocalBundledPdf &&
         hasDesktopPdfIpc &&
         (driveId || /^https?:\/\//i.test(embedUrl) || /^https?:\/\//i.test(externalUrl))
       ) {
@@ -423,8 +425,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         const ipcTarget = driveId ? `https://drive.google.com/file/d/${driveId}/view` : embedUrl;
         try {
           const ipcRes = await window.btecDesktop!.fetchPdfBytes!({ url: ipcTarget });
+          if (cancelled) throw new Error('Cancelled');
           if (ipcRes?.ok && ipcRes.bytes && ipcRes.bytes.byteLength > 0) {
-            if (!cancelled) setLoadProgress(100);
+            setLoadProgress(100);
             const data =
               ipcRes.bytes instanceof Uint8Array ? ipcRes.bytes : new Uint8Array(ipcRes.bytes);
             activeTask = pdfjsLib.getDocument({ data });
@@ -432,6 +435,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           }
           console.warn('Desktop IPC fetchPdfBytes failed, trying proxy fetch:', ipcRes?.error);
         } catch (ipcErr) {
+          if (cancelled) throw ipcErr;
           console.warn('Desktop IPC fetchPdfBytes threw, trying proxy fetch:', ipcErr);
         }
       }
@@ -677,7 +681,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       e.stopPropagation();
-      const delta = -Math.sign(e.deltaY) * Math.min(0.2, Math.max(0.08, Math.abs(e.deltaY) * 0.002));
+      const delta = -Math.sign(e.deltaY) * Math.min(0.2, Math.max(0.01, Math.abs(e.deltaY) * 0.0025));
       if (delta === 0) return;
       const rect = el.getBoundingClientRect();
       const cursorX = e.clientX - rect.left + el.scrollLeft;
@@ -810,8 +814,11 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   // Left double-click toggles Select text tool <-> Hand tool
   const handleCanvasDoubleClick = (e: ReactMouseEvent<HTMLElement>) => {
+    if (loading) return;
     const targetEl = e.target as HTMLElement;
-    if (targetEl.closest('button, input, textarea, a, aside')) return;
+    if (targetEl.closest('button, input, textarea, a, aside, [data-annot-box]')) return;
+    if (tool === 'select' && targetEl.closest('.textLayer span, .pdf-text-layer span')) return;
+    if (tool === 'select' && (window.getSelection()?.toString().trim().length ?? 0) > 0) return;
     if (tool !== 'select' && tool !== 'hand') return;
     window.getSelection()?.removeAllRanges();
     setTool((prev) => {
@@ -825,18 +832,23 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     if (!isPanning) return;
     const prevUserSelect = document.body.style.userSelect;
     document.body.style.userSelect = 'none';
-    const onUp = () => {
-      if (isRightPanRef.current && rightDragMovedRef.current) {
+    const endPan = (fromMouseUp: boolean) => {
+      if (fromMouseUp && isRightPanRef.current && rightDragMovedRef.current) {
         suppressCtxMenuRef.current = true;
+        window.setTimeout(() => {
+          suppressCtxMenuRef.current = false;
+        }, 0);
       }
       panStartRef.current = null;
       isRightPanRef.current = false;
       setIsPanning(false);
     };
+    const onUp = () => endPan(true);
+    const onBlur = () => endPan(false);
     const onMove = (e: MouseEvent) => {
       if (!panStartRef.current || !scrollAreaRef.current) return;
       if (e.buttons === 0) {
-        onUp();
+        endPan(false);
         return;
       }
       e.preventDefault();
@@ -850,12 +862,12 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     };
     window.addEventListener('mousemove', onMove, { passive: false });
     window.addEventListener('mouseup', onUp);
-    window.addEventListener('blur', onUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       document.body.style.userSelect = prevUserSelect;
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
-      window.removeEventListener('blur', onUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [isPanning]);
 
@@ -952,15 +964,20 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const handleDownload = async () => {
     setActiveMenu(null);
     const fileName = `${title.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'document'}.pdf`;
+    const isLocalBundledPdf = embedUrl.startsWith('/download/');
     if (typeof window !== 'undefined' && window.btecDesktop?.downloadFile) {
       showToast('Choose where to save PDF...');
-      const res = await window.btecDesktop.downloadFile({ url: docId, fileName });
+      const res = await window.btecDesktop.downloadFile({
+        url: isLocalBundledPdf ? embedUrl : docId,
+        fileName,
+      });
       if (res.ok) showToast(`Saved ${res.fileName || fileName}`);
       else if (!res.canceled) showToast(res.error || 'Download failed.');
       return;
     }
     const driveMatch =
-      docId.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) || docId.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      !isLocalBundledPdf &&
+      (docId.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) || docId.match(/[?&]id=([a-zA-Z0-9_-]{10,})/));
     const downloadHref = driveMatch
       ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveMatch[1])}&export=download&confirm=t`
       : embedUrl;
@@ -978,13 +995,21 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     setActiveMenu(null);
     const w = window.open(embedUrl, '_blank');
     if (w) {
-      w.addEventListener('load', () => {
-        try {
-          w.print();
-        } catch {
-          window.print();
-        }
-      }, { once: true });
+      try {
+        w.addEventListener(
+          'load',
+          () => {
+            try {
+              w.print();
+            } catch {
+              window.print();
+            }
+          },
+          { once: true }
+        );
+      } catch {
+        // Cross-origin Drive tab blocks event listener; user can print directly from opened tab.
+      }
       showToast('Opening print preview...');
     } else {
       window.print();
@@ -2030,7 +2055,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
               )}
 
               {!loading && pdfDoc && viewMode === 'continuous' && (
-                <div className="flex flex-col items-center gap-5 min-h-full">
+                <div className="flex flex-col items-center gap-5 min-h-full w-fit min-w-full mx-auto">
                   {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => (
                     <div
                       key={p}
@@ -2076,7 +2101,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
               )}
 
               {!loading && pdfDoc && viewMode !== 'continuous' && (
-                <div className="flex items-center justify-center min-h-full gap-4">
+                <div className="flex items-center justify-center min-h-full gap-4 w-fit min-w-full mx-auto">
                   <button
                     type="button"
                     onClick={() => goToPage(currentPage - (viewMode === 'dual' ? 2 : 1))}
@@ -2280,9 +2305,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                     <input
                       type="range"
                       min={50}
-                      max={200}
+                      max={350}
                       step={5}
-                      value={Math.min(200, Math.max(50, zoomPercent))}
+                      value={Math.min(350, Math.max(50, zoomPercent))}
                       onChange={(e) => setZoom(Number(e.target.value) / 100)}
                       aria-label="Zoom percentage"
                       className="w-20 h-1 bg-[#E2E5E9] dark:bg-[#35343E] rounded-full appearance-none cursor-pointer accent-[#2563EB]"
@@ -2844,6 +2869,7 @@ function PdfPageCanvas({
     if (!inView) return;
     let cancelled = false;
     let renderTask: { cancel: () => void; promise: Promise<void> } | null = null;
+    let textLayerTask: pdfjsLib.TextLayer | null = null;
 
     pdfDoc
       .getPage(pageNumber)
@@ -2883,12 +2909,12 @@ function PdfPageCanvas({
           const textContent = await page.getTextContent();
           if (cancelled) return;
 
-          const tl = new pdfjsLib.TextLayer({
+          textLayerTask = new pdfjsLib.TextLayer({
             textContentSource: textContent,
             container: textLayer,
             viewport,
           });
-          await tl.render();
+          await textLayerTask.render();
           if (cancelled) return;
 
           const q = searchQuery.trim().toLowerCase();
@@ -2908,8 +2934,26 @@ function PdfPageCanvas({
     return () => {
       cancelled = true;
       renderTask?.cancel();
+      textLayerTask?.cancel();
     };
-  }, [pdfDoc, pageNumber, zoom, fitMode, rotation, viewportWidth, viewportHeight, searchQuery, inView]);
+  }, [pdfDoc, pageNumber, zoom, fitMode, rotation, viewportWidth, viewportHeight, inView]);
+
+  // Highlight search matches in-place without re-rendering PDF canvas/TextLayer
+  useEffect(() => {
+    const textLayer = textLayerRef.current;
+    if (!textLayer) return;
+    const q = searchQuery.trim().toLowerCase();
+    const spans = textLayer.querySelectorAll('span');
+    spans.forEach((span) => {
+      if (q && span.textContent && span.textContent.toLowerCase().includes(q)) {
+        span.style.backgroundColor = 'rgba(255, 235, 59, 0.55)';
+        span.style.borderRadius = '2px';
+      } else {
+        span.style.backgroundColor = '';
+        span.style.borderRadius = '';
+      }
+    });
+  }, [searchQuery, size.width, size.height]);
 
   const toNorm = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -3083,12 +3127,13 @@ function PdfPageCanvas({
           return (
             <div
               key={ann.id}
+              data-annot-box="true"
               style={{
                 left: `${ann.x * 100}%`,
                 top: `${ann.y * 100}%`,
                 color: ann.color,
               }}
-              className="group absolute max-w-[60%] text-[13px] font-semibold leading-snug bg-white/90 px-2 py-0.5 rounded shadow-sm border border-[#E5E7EB] pr-5"
+              className="group absolute z-[3] max-w-[60%] text-[13px] font-semibold leading-snug bg-white/90 px-2 py-0.5 rounded shadow-sm border border-[#E5E7EB] pr-5"
             >
               <span>{ann.text}</span>
               {onDeleteAnnotation && (
@@ -3099,7 +3144,7 @@ function PdfPageCanvas({
                     e.stopPropagation();
                     onDeleteAnnotation(ann.id);
                   }}
-                  className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-bold opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center shadow"
+                  className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-bold opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity flex items-center justify-center shadow"
                 >
                   ×
                 </button>
@@ -3111,13 +3156,14 @@ function PdfPageCanvas({
           return (
             <div
               key={ann.id}
+              data-annot-box="true"
               style={{
                 left: `${ann.x * 100}%`,
                 top: `${ann.y * 100}%`,
                 width: `${ann.w * 100}%`,
                 height: `${ann.h * 100}%`,
               }}
-              className="group absolute bg-white/85 rounded p-0.5 border border-transparent hover:border-[#2563EB]/50"
+              className="group absolute z-[3] bg-white/85 rounded p-0.5 border border-transparent hover:border-[#2563EB]/50"
             >
               <img
                 src={ann.dataUrl}

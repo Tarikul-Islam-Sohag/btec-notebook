@@ -368,9 +368,9 @@ export default function App() {
       }
     });
 
-    const unsubDesktopAuth = window.btecDesktop?.onAuthToken(async (payload) => {
+    const handleDesktopAuthPayload = async (payload: { idToken?: string; accessToken?: string }) => {
       try {
-        const signedInUser = await signInWithGoogleTokens(payload.idToken, payload.accessToken);
+        const signedInUser = await signInWithGoogleTokens(payload.idToken || '', payload.accessToken || '');
         showToast('success', `Signed in as ${signedInUser.displayName || 'Google User'}`);
       } catch (err) {
         console.error('Desktop deep-link sign-in failed:', err);
@@ -378,7 +378,19 @@ export default function App() {
       } finally {
         setSigningIn(false);
       }
-    });
+    };
+
+    const unsubDesktopAuth = window.btecDesktop?.onAuthToken(handleDesktopAuthPayload);
+    if (window.btecDesktop?.consumePendingAuth) {
+      window.btecDesktop
+        .consumePendingAuth()
+        .then((pending) => {
+          if (!disposed && pending && (pending.idToken || pending.accessToken)) {
+            void handleDesktopAuthPayload(pending);
+          }
+        })
+        .catch(() => undefined);
+    }
 
     const unsubDesktopUpdate = window.btecDesktop?.onUpdateAvailable((payload) => {
       if (!disposed) {
@@ -1226,6 +1238,7 @@ export default function App() {
       {/* Global In-App PDF Viewer Modal */}
       {activePdf && (
         <PdfViewerModal
+          key={activePdf.externalUrl || activePdf.embedUrl}
           title={activePdf.title}
           embedUrl={activePdf.embedUrl}
           externalUrl={activePdf.externalUrl}

@@ -181,6 +181,7 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
 
       {viewer && viewer.embedUrl && (
         <PdfViewerModal
+          key={viewer.url || viewer.embedUrl}
           title={viewer.title}
           embedUrl={viewer.embedUrl}
           externalUrl={viewer.url}

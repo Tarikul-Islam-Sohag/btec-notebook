@@ -80,8 +80,7 @@ function removeOverlayEntry(entry: BackEntry) {
   if (isTop && typeof window !== 'undefined' && window.history.state?.__btecBackId === entry.id) {
     suppressNextPop++;
     try {
-      window.history.replaceState({ ...(window.history.state || {}), __btecBackId: undefined }, '');
-      suppressNextPop = Math.max(0, suppressNextPop - 1);
+      window.history.back();
     } catch {
       suppressNextPop = Math.max(0, suppressNextPop - 1);
     }

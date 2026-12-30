@@ -38,6 +38,7 @@ declare global {
       onAuthToken: (
         callback: (payload: { idToken?: string; accessToken?: string }) => void
       ) => () => void;
+      consumePendingAuth?: () => Promise<{ idToken?: string; accessToken?: string } | null>;
       onUpdateAvailable: (
         callback: (payload: {
           currentVersion: string;

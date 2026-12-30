@@ -248,10 +248,11 @@ function startStaticServer() {
         res.end('Bad Request');
         return;
       }
-      const safePath = path.normalize(decodedPath).replace(/^(\.\.[/\\])+/, '');
-      let filePath = path.join(DIST_DIR, safePath);
+      const resolvedDist = path.resolve(DIST_DIR);
+      const filePathInitial = path.resolve(resolvedDist, '.' + (decodedPath.startsWith('/') ? decodedPath : '/' + decodedPath));
+      let filePath = filePathInitial;
 
-      if (!filePath.startsWith(DIST_DIR)) {
+      if (filePath !== resolvedDist && !filePath.startsWith(resolvedDist + path.sep)) {
         res.writeHead(403);
         res.end('Forbidden');
         return;
@@ -531,7 +532,13 @@ function handleDeepLinkUrl(rawUrl) {
       mainWindow.focus();
       if (mainWindow.webContents.isLoading()) {
         pendingAuthPayload = payload;
+        mainWindow.webContents.once('did-finish-load', () => {
+          if (mainWindow && !mainWindow.isDestroyed() && pendingAuthPayload) {
+            mainWindow.webContents.send('desktop-auth-token', pendingAuthPayload);
+          }
+        });
       } else {
+        pendingAuthPayload = payload;
         mainWindow.webContents.send('desktop-auth-token', payload);
       }
     } else {
@@ -552,6 +559,12 @@ if (process.defaultApp && process.argv.length >= 2) {
 ipcMain.handle('desktop-open-login', async () => {
   await shell.openExternal(DESKTOP_AUTH_URL);
   return true;
+});
+
+ipcMain.handle('desktop-consume-pending-auth', () => {
+  const payload = pendingAuthPayload;
+  pendingAuthPayload = null;
+  return payload;
 });
 
 ipcMain.handle('desktop-open-external', async (_event, url) => {
@@ -748,19 +761,27 @@ ipcMain.handle('desktop-download-file', async (_event, payload) => {
     const finalName = safeName.toLowerCase().endsWith('.pdf') ? safeName : `${safeName}.pdf`;
 
     const downloadsDir = app.getPath('downloads');
-    const saveRes = await dialog.showSaveDialog(mainWindow, {
+    const saveOpts = {
       title: 'Save PDF for Offline Reading',
       defaultPath: path.join(downloadsDir, finalName),
       filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
-    });
+    };
+    const saveRes =
+      mainWindow && !mainWindow.isDestroyed()
+        ? await dialog.showSaveDialog(mainWindow, saveOpts)
+        : await dialog.showSaveDialog(saveOpts);
     if (saveRes.canceled || !saveRes.filePath) {
       return { ok: false, canceled: true };
     }
 
     const destPath = saveRes.filePath;
     if (isLocalPath) {
-      const localSrc = path.normalize(path.join(DIST_DIR, rawUrl));
-      if (!localSrc.startsWith(DIST_DIR) || !fs.existsSync(localSrc)) {
+      const resolvedDist = path.resolve(DIST_DIR);
+      const localSrc = path.resolve(resolvedDist, '.' + rawUrl);
+      if (
+        (localSrc !== resolvedDist && !localSrc.startsWith(resolvedDist + path.sep)) ||
+        !fs.existsSync(localSrc)
+      ) {
         return { ok: false, error: 'Local syllabus file not found' };
       }
       await fs.promises.copyFile(localSrc, destPath);

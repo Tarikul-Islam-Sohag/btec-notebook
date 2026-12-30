@@ -33,6 +33,10 @@ export function isDesktopApp(): boolean {
 }
 
 export function resolveEmbedUrl(url: string, customEmbedUrl?: string): string | null {
+  if (customEmbedUrl && customEmbedUrl.startsWith('/download/')) {
+    return customEmbedUrl;
+  }
+
   const driveId = extractDriveFileId(url) || (customEmbedUrl ? extractDriveFileId(customEmbedUrl) : null);
 
   // Inside the Windows Electron desktop app, ALWAYS route Drive PDFs through local CORS-free proxy

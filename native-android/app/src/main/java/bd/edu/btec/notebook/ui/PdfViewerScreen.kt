@@ -635,7 +635,7 @@ fun PdfViewerScreen(
     val extractedTextCache = remember(target) { mutableMapOf<Int, String>() }
 
     // Intercept system Back for internal sheets/menus/drawers before closing the PDF viewer itself
-    val hasInternalPdfOverlay = textSheetOpen || moreMenuExpanded || noteDialogOpen || goToPageDialogOpen || toolsSheetOpen || searchOpen || annotBarOpen || drawerOpen
+    val hasInternalPdfOverlay = textSheetOpen || moreMenuExpanded || noteDialogOpen || goToPageDialogOpen || toolsSheetOpen || (showChrome && (searchOpen || annotBarOpen)) || drawerOpen
     BackHandler(enabled = hasInternalPdfOverlay) {
         when {
             textSheetOpen -> textSheetOpen = false
@@ -643,8 +643,11 @@ fun PdfViewerScreen(
             noteDialogOpen -> noteDialogOpen = false
             goToPageDialogOpen -> goToPageDialogOpen = false
             toolsSheetOpen -> toolsSheetOpen = false
-            searchOpen -> searchOpen = false
-            annotBarOpen -> {
+            showChrome && searchOpen -> {
+                searchOpen = false
+                searchQuery = ""
+            }
+            showChrome && annotBarOpen -> {
                 annotBarOpen = false
                 annotTool = PdfAnnotTool.NONE
             }
@@ -1071,7 +1074,7 @@ fun PdfViewerScreen(
                                             isClosed = isClosed,
                                             rotation = rotation,
                                             colorFilter = colorFilter,
-                                            fitPage = fitPage,
+                                            fitPage = false,
                                             annotTool = annotTool,
                                             annotColorHex = annotColorHex,
                                             annotations = annotations.filter { it.page == pNum },
@@ -1092,8 +1095,10 @@ fun PdfViewerScreen(
                                     userScrollEnabled = zoom <= 1.02f && annotTool == PdfAnnotTool.NONE,
                                     modifier = Modifier.fillMaxSize(),
                                     contentPadding = PaddingValues(
-                                        horizontal = 12.dp,
-                                        vertical = if (showChrome) 80.dp else 18.dp,
+                                        start = 12.dp,
+                                        end = 12.dp,
+                                        top = if (showChrome) 80.dp else 18.dp,
+                                        bottom = if (showChrome) 132.dp else 18.dp,
                                     ),
                                 ) { pageIndex ->
                                     val pNum = pageIndex + 1
@@ -1105,7 +1110,7 @@ fun PdfViewerScreen(
                                             isClosed = isClosed,
                                             rotation = rotation,
                                             colorFilter = colorFilter,
-                                            fitPage = true,
+                                            fitPage = fitPage,
                                             annotTool = annotTool,
                                             annotColorHex = annotColorHex,
                                             annotations = annotations.filter { it.page == pNum },
@@ -1155,8 +1160,11 @@ fun PdfViewerScreen(
                     ) {
                         IconButton(
                             onClick = {
-                                val idx = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemIndex else pagerState.currentPage
-                                saveProgress(idx, 0)
+                                if (hasRestoredProgress && pageCount > 0) {
+                                    val idx = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemIndex else pagerState.currentPage
+                                    val off = if (viewMode == PdfViewMode.VERTICAL) listState.firstVisibleItemScrollOffset else 0
+                                    saveProgress(idx, off)
+                                }
                                 onBack()
                             },
                             modifier = Modifier.size(38.dp),
@@ -2026,11 +2034,6 @@ private fun PdfThumbCard(
         }
     }
 
-    DisposableEffect(bmp) {
-        val current = bmp
-        onDispose { current?.recycle() }
-    }
-
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
@@ -2069,7 +2072,7 @@ private fun extractPositionedTextLines(file: File, pageNumber: Int): List<PdfTex
     try {
         if (pageNumber < 1 || pageNumber > doc.numberOfPages) return emptyList()
         val page = doc.getPage(pageNumber - 1)
-        val mediaBox = page.mediaBox ?: return emptyList()
+        val mediaBox = page.cropBox ?: page.mediaBox ?: return emptyList()
         val rawW = mediaBox.width.coerceAtLeast(1f)
         val rawH = mediaBox.height.coerceAtLeast(1f)
         val rot = ((page.rotation % 360) + 360) % 360
@@ -2180,7 +2183,7 @@ private fun PdfPageItem(
                         val bmp = try {
                             Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                         } catch (_: OutOfMemoryError) {
-                            Bitmap.createBitmap((w / 2).coerceAtLeast(128), (h / 2).coerceAtLeast(128), Bitmap.Config.RGB_565)
+                            Bitmap.createBitmap((w / 2).coerceAtLeast(128), (h / 2).coerceAtLeast(128), Bitmap.Config.ARGB_8888)
                         }
                         bmp.eraseColor(AndroidColor.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -2206,27 +2209,26 @@ private fun PdfPageItem(
         bitmap = rendered
     }
 
-    DisposableEffect(bitmap) {
-        val bmp = bitmap
-        onDispose { bmp?.recycle() }
-    }
-
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = Color.White,
         shadowElevation = 2.dp,
         border = BorderStroke(1.dp, Color(0x22000000)),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = if (fitPage) Modifier.wrapContentSize() else Modifier.fillMaxWidth(),
     ) {
         val bmp = bitmap
         if (bmp != null) {
-            Box(Modifier.fillMaxWidth()) {
+            val ratio = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1).toFloat()).coerceAtLeast(0.1f)
+            Box(
+                modifier = (if (fitPage) Modifier.fillMaxHeight() else Modifier.fillMaxWidth())
+                    .aspectRatio(ratio)
+            ) {
                 Image(
                     bitmap = bmp.asImageBitmap(),
                     contentDescription = "PDF Page ${pageIndex + 1}",
-                    contentScale = if (fitPage) ContentScale.Fit else ContentScale.FillWidth,
+                    contentScale = ContentScale.FillBounds,
                     colorFilter = colorFilter,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                 )
 
                 // Native direct on-page text selection (long-press any word on the PDF to copy/share directly)
@@ -2247,7 +2249,7 @@ private fun PdfPageItem(
                                     softWrap = false,
                                     modifier = Modifier
                                         .offset(x = pageW * line.xNorm, y = pageH * line.yNorm)
-                                        .widthIn(min = pageW * line.wNorm)
+                                        .width(pageW * line.wNorm)
                                         .height(pageH * line.hNorm),
                                 )
                             }

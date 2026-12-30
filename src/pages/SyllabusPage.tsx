@@ -175,6 +175,7 @@ export function SyllabusPage({ syllabus, searchQuery, loading }: SyllabusPagePro
 
       {viewerItem && (
         <PdfViewerModal
+          key={`${viewerItem.department}-L${viewerItem.level}-T${viewerItem.term}`}
           title={viewerItem.title}
           embedUrl={`/download/syllabus/BTEC-Syllabus-${viewerItem.department}-L${viewerItem.level}-T${viewerItem.term}.pdf`}
           externalUrl={viewerItem.url}

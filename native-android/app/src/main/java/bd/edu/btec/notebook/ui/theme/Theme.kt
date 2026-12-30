@@ -38,7 +38,7 @@ object BtecColors {
     // Light surfaces — Stitch v2 clean soft canvas
     val LightBg = Color(0xFFF8F9FC)
     val LightSurface = Color(0xFFFFFFFF)
-    val LightSurfaceAlt = Color(0xFFF0ECFA)
+    val LightSurfaceAlt = Color(0xFFF1F5F9)
     val LightOutline = Color(0xFFE2E8F0)
     val LightText = Color(0xFF1C1A24)
     val LightTextMuted = Color(0xFF64748B)
@@ -140,7 +140,7 @@ private val LightColorScheme = lightColorScheme(
 
 private val DarkColorScheme = darkColorScheme(
     primary = BtecColors.RoyalBlueBright,
-    onPrimary = Color.White,
+    onPrimary = Color(0xFF0B1120),
     primaryContainer = Color(0xFF172554),
     onPrimaryContainer = Color(0xFFBFDBFE),
     secondary = BtecColors.TealBright,
