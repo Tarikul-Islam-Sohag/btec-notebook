@@ -4,12 +4,14 @@ import android.content.ActivityNotFoundException
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -121,7 +125,7 @@ private fun BtecLoadingSkeletonList(count: Int = 4, modifier: Modifier = Modifie
     }
 }
 
-/** Clean equal-width segmented row — zero horizontal scrolling needed! */
+/** Sleek capsule pill-group with a GPU-composited sliding blue indicator. */
 @Composable
 private fun <T> SegmentedSelector(
     options: List<Pair<T, String>>,
@@ -129,49 +133,75 @@ private fun <T> SegmentedSelector(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val count = options.size.coerceAtLeast(1)
+    val selectedIdx = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val density = LocalDensity.current
+
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(3.dp),
         ) {
-            options.forEach { (value, label) ->
-                val active = value == selected
-                val interaction = rememberBtecInteraction()
-                val segBg by animateColorAsState(
-                    targetValue = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    animationSpec = BtecMotion.fast(),
-                    label = "segBg",
-                )
-                val segFg by animateColorAsState(
-                    targetValue = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = BtecMotion.fast(),
-                    label = "segFg",
-                )
-                Surface(
-                    onClick = { onSelect(value) },
-                    shape = RoundedCornerShape(9.dp),
-                    color = segBg,
-                    contentColor = segFg,
-                    interactionSource = interaction,
-                    modifier = Modifier
-                        .weight(1f)
-                        .pressScale(interaction, pressedScale = 0.96f),
-                ) {
+            val gap = 2.dp
+            val totalGap = gap * (count - 1)
+            val segWidth = ((maxWidth - totalGap) / count).coerceAtLeast(0.dp)
+            val targetOffset = (segWidth + gap) * selectedIdx
+            val animatedOffset by animateDpAsState(
+                targetValue = targetOffset,
+                animationSpec = BtecMotion.medium(),
+                label = "pillSlide",
+            )
+            val offsetPx = with(density) { animatedOffset.toPx() }
+
+            // Sliding blue active capsule (GPU translationX, zero re-layout)
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                shadowElevation = 1.dp,
+                modifier = Modifier
+                    .width(segWidth)
+                    .height(34.dp)
+                    .graphicsLayer { translationX = offsetPx },
+            ) {}
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                options.forEach { (value, label) ->
+                    val active = value == selected
+                    val interaction = rememberBtecInteraction()
+                    val segFg by animateColorAsState(
+                        targetValue = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = BtecMotion.fast(),
+                        label = "segFg",
+                    )
                     Box(
                         modifier = Modifier
-                            .heightIn(min = 38.dp)
-                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .pressScale(interaction, pressedScale = 0.96f)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onSelect(value) },
+                            )
+                            .padding(horizontal = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = label,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            color = segFg,
+                            fontSize = 12.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -691,29 +721,39 @@ fun NotesScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Zero-scroll Segmented Filters!
+        // Sleek Filter Pill Bar (Dept + Level + Term with smooth sliding pill indicator)
         item(key = "notes_filters") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SegmentedSelector(
-                    options = DEPT_ORDER.map { it to it },
-                    selected = selectedDept,
-                    onSelect = onSelectDept,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SegmentedSelector(
+                            options = DEPT_ORDER.map { it to it },
+                            selected = selectedDept,
+                            onSelect = onSelectDept,
+                            modifier = Modifier.weight(1.45f),
+                        )
+                        SegmentedSelector(
+                            options = listOf(1 to "Term I", 2 to "Term II"),
+                            selected = selectedTerm,
+                            onSelect = onSelectTerm,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     SegmentedSelector(
-                        options = (1..4).map { it to "L$it" },
+                        options = (1..4).map { it to "Level $it" },
                         selected = selectedLevel,
                         onSelect = onSelectLevel,
-                        modifier = Modifier.weight(1.35f),
-                    )
-                    SegmentedSelector(
-                        options = listOf(1 to "T1", 2 to "T2"),
-                        selected = selectedTerm,
-                        onSelect = onSelectTerm,
-                        modifier = Modifier.weight(0.9f),
                     )
                 }
             }

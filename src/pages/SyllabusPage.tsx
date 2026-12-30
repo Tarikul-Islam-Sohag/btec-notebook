@@ -3,6 +3,7 @@ import type { DepartmentCode, SyllabusItem } from '../types';
 import { DEPT_ORDER } from '../types';
 import { DEPT_PASTEL } from '../lib/pastels';
 import { Icon } from '../components/Icons';
+import { SegmentedPillGroup } from '../components/SegmentedPillGroup';
 import { formatPageBadge, resolvePageCount, subscribePageCountDetected } from '../lib/pdfPageCount';
 
 const PdfViewerModal = lazy(() =>
@@ -81,31 +82,14 @@ export function SyllabusPage({ syllabus, searchQuery, loading }: SyllabusPagePro
 
   return (
     <div className="flex flex-col gap-5 btec-fade-in">
-      {/* Equal 4-segment Department Picker */}
-      <div
-        role="tablist"
-        aria-label="Select department"
-        className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-[#F1F5F9] dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] max-w-md btec-fade-up"
-      >
-        {DEPT_ORDER.map((dept) => {
-          const active = selectedDept === dept;
-          return (
-            <button
-              key={dept}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => pickDept(dept)}
-              className={`min-h-[40px] py-2 rounded-xl font-label text-xs font-bold transition-colors btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                active
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-[#475569] dark:text-[#A3A3A3] hover:text-[#0F172A] dark:hover:text-white'
-              }`}
-            >
-              {dept}
-            </button>
-          );
-        })}
+      {/* Sliding Pill Department Picker */}
+      <div className="inline-flex p-1.5 rounded-full bg-white dark:bg-[#0A0A0A] border border-[#E2E8F0] dark:border-[#262626] shadow-sm w-fit btec-fade-up">
+        <SegmentedPillGroup
+          ariaLabel="Select department"
+          options={DEPT_ORDER.map((dept) => ({ value: dept, label: dept }))}
+          selected={selectedDept}
+          onSelect={(dept) => pickDept(dept)}
+        />
       </div>
 
       <div className="btec-fade-up">

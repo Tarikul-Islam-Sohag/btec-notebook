@@ -11,6 +11,7 @@ import {
 import { DEPT_PASTEL } from '../lib/pastels';
 import { Icon } from '../components/Icons';
 import { ResourceCard } from '../components/ResourceCard';
+import { SegmentedPillGroup } from '../components/SegmentedPillGroup';
 import { useBackHandler } from '../lib/backNav';
 
 interface NotesPageProps {
@@ -343,70 +344,34 @@ export function NotesPage({
           )}
         </nav>
 
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 btec-fade-up">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Department">
-            {DEPT_ORDER.map((dept) => {
-              const active = !trimmed && selectedDept === dept;
-              return (
-                <button
-                  key={dept}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => pickDept(dept)}
-                  className={`min-h-[36px] px-3.5 py-1.5 rounded-full font-label text-xs font-semibold transition-colors btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    active
-                      ? 'bg-primary text-white'
-                      : 'bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] hover:border-primary'
-                  }`}
-                >
-                  {dept}
-                </button>
-              );
-            })}
-          </div>
+        <nav
+          aria-label="Filter options"
+          className="inline-flex flex-wrap items-center gap-2.5 p-1.5 rounded-2xl sm:rounded-full bg-white dark:bg-[#0A0A0A] border border-[#E2E8F0] dark:border-[#262626] shadow-sm w-fit max-w-full btec-fade-up"
+        >
+          <SegmentedPillGroup
+            ariaLabel="Department"
+            options={DEPT_ORDER.map((dept) => ({ value: dept, label: dept }))}
+            selected={trimmed ? null : selectedDept}
+            onSelect={(dept) => pickDept(dept)}
+          />
 
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Level">
-            {[1, 2, 3, 4].map((lvl) => {
-              const active = !trimmed && selectedLevel === lvl;
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedLevel(lvl)}
-                  className={`min-h-[36px] px-3.5 py-1.5 rounded-full font-label text-xs font-semibold transition-colors btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    active
-                      ? 'bg-primary text-white'
-                      : 'bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] hover:border-primary'
-                  }`}
-                >
-                  Level {lvl}
-                </button>
-              );
-            })}
-          </div>
+          <SegmentedPillGroup
+            ariaLabel="Level"
+            options={[1, 2, 3, 4].map((lvl) => ({ value: lvl, label: `Level ${lvl}` }))}
+            selected={trimmed ? null : selectedLevel}
+            onSelect={(lvl) => setSelectedLevel(lvl)}
+          />
 
-          <div className="flex items-center gap-1.5" role="group" aria-label="Term">
-            {[1, 2].map((term) => {
-              const active = !trimmed && selectedTerm === term;
-              return (
-                <button
-                  key={term}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedTerm(term)}
-                  className={`min-h-[36px] px-3.5 py-1.5 rounded-full font-label text-xs font-semibold transition-colors btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    active
-                      ? 'bg-primary text-white'
-                      : 'bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] hover:border-primary'
-                  }`}
-                >
-                  Term {term === 1 ? 'I' : 'II'}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          <SegmentedPillGroup
+            ariaLabel="Term"
+            options={[
+              { value: 1, label: 'Term I' },
+              { value: 2, label: 'Term II' },
+            ]}
+            selected={trimmed ? null : selectedTerm}
+            onSelect={(term) => setSelectedTerm(term)}
+          />
+        </nav>
 
         <p className="text-xs text-[#64748B] dark:text-[#A3A3A3]">
           Click any subject card to open a dedicated page with all its PDFs and files.
