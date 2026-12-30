@@ -1,8 +1,8 @@
 {
   "versionCode": 35,
   "versionName": "2.27.0",
-  "desktopVersion": "2.29.0",
-  "desktopChangelog": "Desktop v2.29.0: 10-agent QA audit & performance overhaul — lazy code-splitting (main JS 1.3MB -> 125KB), zero-lag 60fps UI motion system (tab fades, modal/popover transitions, staggered lists, skeleton shimmers, press feedback), fixed ResourceCard nested button semantics, hardened Electron origin/IPC/deep-link auth security, eliminated dark-mode startup white flash, and fixed PDF viewer pinch-zoom & memory cleanup.",
+  "desktopVersion": "2.29.1",
+  "desktopChangelog": "Desktop v2.29.1: Restored all shared-subject PDFs across AE/WPE/YE/FE in Notes (match by subjectCode), plus lazy code-splitting, 60fps UI animations & Electron security hardening.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
   "changelog": "Android v2.27.0: 10-agent QA audit & 60fps motion overhaul — smooth AnimatedContent tab/screen transitions, tactile pressScale & skeleton shimmers, upgraded >=48dp touch targets, fixed PdfRenderer race/OOM on rotation & single-session PDFBox text copy, fixed Blood group exact search, query-param PDF reopen from Recents, double-submit guards across Admin/Report dialogs, and type-safe Firestore parsing.",

@@ -19,7 +19,7 @@ interface DownloadAppsModalProps {
 const DEFAULT_VERSION: VersionInfo = {
   versionName: '2.27.0',
   versionCode: 35,
-  desktopVersion: '2.29.0',
+  desktopVersion: '2.29.1',
   apkUrl: '/download/btec-notebook.apk',
   desktopUrl: '/download/BTEC-NOTEBOOK-Setup.exe',
 };

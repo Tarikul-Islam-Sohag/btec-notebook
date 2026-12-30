@@ -104,7 +104,7 @@ export function NotesPage({
   const resCountByCode = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of resources) {
-      const k = `${r.department}::${normSubjectCode(r.subjectCode)}`;
+      const k = normSubjectCode(r.subjectCode);
       map.set(k, (map.get(k) ?? 0) + 1);
     }
     return map;
@@ -127,8 +127,8 @@ export function NotesPage({
             s.term === selectedTerm
         );
     return list.sort((a, b) => {
-      const aHas = (resCountByCode.get(`${a.department}::${normSubjectCode(a.code)}`) ?? 0) > 0 ? 1 : 0;
-      const bHas = (resCountByCode.get(`${b.department}::${normSubjectCode(b.code)}`) ?? 0) > 0 ? 1 : 0;
+      const aHas = (resCountByCode.get(normSubjectCode(a.code)) ?? 0) > 0 ? 1 : 0;
+      const bHas = (resCountByCode.get(normSubjectCode(b.code)) ?? 0) > 0 ? 1 : 0;
       return bHas - aHas || (a.code ?? '').localeCompare(b.code ?? '');
     });
   }, [subjects, selectedDept, selectedLevel, selectedTerm, trimmed, normalizedTrimmed, resCountByCode]);
@@ -137,11 +137,7 @@ export function NotesPage({
     if (!openedSubject) return [];
     const targetCode = normSubjectCode(openedSubject.code);
     return resources
-      .filter(
-        (r) =>
-          r.department === openedSubject.department &&
-          normSubjectCode(r.subjectCode) === targetCode
-      )
+      .filter((r) => normSubjectCode(r.subjectCode) === targetCode)
       .sort((a, b) => (b.uploadDate ?? '').localeCompare(a.uploadDate ?? ''));
   }, [resources, openedSubject]);
 
@@ -436,7 +432,7 @@ export function NotesPage({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
             {visibleSubjects.map((subj, idx) => {
-              const fileCount = resCountByCode.get(`${subj.department}::${normSubjectCode(subj.code)}`) ?? 0;
+              const fileCount = resCountByCode.get(normSubjectCode(subj.code)) ?? 0;
               return (
                 <div
                   key={subj.id}
