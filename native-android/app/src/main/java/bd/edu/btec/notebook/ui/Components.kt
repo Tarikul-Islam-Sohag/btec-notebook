@@ -52,6 +52,7 @@ fun PastelResourceCard(
     bgColor: Color,
     fgColor: Color,
     onClick: () -> Unit,
+    onReport: (() -> Unit)? = null,
     url: String = "",
     pageCount: Int? = null,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
@@ -135,12 +136,33 @@ fun PastelResourceCard(
                             )
                         }
                     }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
-                        contentDescription = "Open link",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (onReport != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onReport),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Flag,
+                                    contentDescription = "Report PDF",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
+                            contentDescription = "Open link",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
 
                 Text(
@@ -613,7 +635,7 @@ fun AddResourceSheet(
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text("Link (Google Drive / Telegram) *") },
+                    label = { Text("Google Drive Link *") },
                     placeholder = { Text("https://drive.google.com/...") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -747,7 +769,7 @@ fun AddResourceSheet(
                         return@Button
                     }
                     if (!isValidResourceUrl(url)) {
-                        errorMsg = "Enter a valid https:// Google Drive or Telegram URL."
+                        errorMsg = "Enter a valid https:// Google Drive URL."
                         return@Button
                     }
                     errorMsg = null

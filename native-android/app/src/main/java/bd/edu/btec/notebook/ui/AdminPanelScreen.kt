@@ -14,7 +14,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,10 +35,12 @@ import kotlinx.coroutines.launch
 private enum class AdminSection(val label: String) {
     OVERVIEW("Overview"),
     PENDING("Pending"),
+    REPORTS("Reports"),
     RESOURCES("Resources"),
     SYLLABUS("Syllabus"),
     SUBJECTS("Subjects"),
     DONORS("Donors"),
+    TRASH("Trash"),
 }
 
 @Composable
@@ -46,6 +50,8 @@ fun AdminPanelScreen(
     resources: List<ResourceItem>,
     pendingResources: List<ResourceItem>,
     pendingLabs: List<LabReportItem>,
+    pdfReports: List<PdfReportItem> = emptyList(),
+    trashItems: List<TrashItem> = emptyList(),
     syllabus: List<SyllabusItem>,
     bloodDonors: List<BloodDonor>,
     searchQuery: String,
@@ -55,6 +61,11 @@ fun AdminPanelScreen(
     onRejectResource: (String) -> Unit,
     onApproveLab: (String) -> Unit,
     onRejectLab: (String) -> Unit,
+    onApproveReport: (PdfReportItem) -> Unit = {},
+    onRejectReport: (String) -> Unit = {},
+    onRestoreTrash: (TrashItem) -> Unit = {},
+    onDeleteTrashForever: (String) -> Unit = {},
+    onCleanExpiredTrash: () -> Unit = {},
     onCreateResource: suspend (Subject, String, String, String, String) -> Unit,
     onUpdateResource: suspend (ResourceItem, String, String, String, String, String, Int, Int, String) -> Unit,
     onDeleteResource: (String) -> Unit,
@@ -71,8 +82,11 @@ fun AdminPanelScreen(
     val scope = rememberCoroutineScope()
     var section by remember {
         mutableStateOf(
-            if (pendingResources.isNotEmpty() || pendingLabs.isNotEmpty()) AdminSection.PENDING
-            else AdminSection.OVERVIEW
+            when {
+                pendingResources.isNotEmpty() || pendingLabs.isNotEmpty() -> AdminSection.PENDING
+                pdfReports.isNotEmpty() -> AdminSection.REPORTS
+                else -> AdminSection.OVERVIEW
+            }
         )
     }
     var filterDept by remember { mutableStateOf("ALL") }
@@ -93,6 +107,22 @@ fun AdminPanelScreen(
     var confirmDeleteAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val q = searchQuery.trim().lowercase()
+    val filteredReports = remember(pdfReports, q) {
+        if (q.isEmpty()) pdfReports
+        else pdfReports.filter {
+            "${it.resourceTitle} ${it.currentSubjectCode} ${it.suggestedSubjectCode.orEmpty()} ${it.suggestedTitle} ${it.reason} ${it.reportedBy}".lowercase().contains(q)
+        }
+    }
+    val filteredTrash = remember(trashItems, q) {
+        if (q.isEmpty()) trashItems
+        else trashItems.filter {
+            "${it.title} ${it.originalCollection} ${it.deletedBy}".lowercase().contains(q)
+        }
+    }
+    val expiredTrashCount = remember(trashItems) {
+        val now = System.currentTimeMillis()
+        trashItems.count { (parseIsoMillis(it.expiresAt) ?: Long.MAX_VALUE) <= now }
+    }
     val totalPending = pendingResources.size + pendingLabs.size
     val amberAccent = if (darkMode) BtecColors.DarkAmberAccent else Color(0xFFB45309)
 
@@ -146,10 +176,11 @@ fun AdminPanelScreen(
         ) {
             AdminSection.entries.forEach { tab ->
                 val selected = section == tab
-                val label = if (tab == AdminSection.PENDING && totalPending > 0) {
-                    "${tab.label} ($totalPending)"
-                } else {
-                    tab.label
+                val label = when {
+                    tab == AdminSection.PENDING && totalPending > 0 -> "${tab.label} ($totalPending)"
+                    tab == AdminSection.REPORTS && pdfReports.isNotEmpty() -> "${tab.label} (${pdfReports.size})"
+                    tab == AdminSection.TRASH && trashItems.isNotEmpty() -> "${tab.label} (${trashItems.size})"
+                    else -> tab.label
                 }
                 FilterChip(
                     selected = selected,
@@ -163,7 +194,7 @@ fun AdminPanelScreen(
         }
 
         // Optional dept filter + Add button row
-        if (section != AdminSection.OVERVIEW && section != AdminSection.PENDING) {
+        if (section != AdminSection.OVERVIEW && section != AdminSection.PENDING && section != AdminSection.REPORTS && section != AdminSection.TRASH) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -236,6 +267,16 @@ fun AdminPanelScreen(
                     }
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AdminStatBox(Modifier.weight(1f), "Reports", pdfReports.size, Icons.Outlined.Flag, Color(0xFFD97706)) {
+                                section = AdminSection.REPORTS
+                            }
+                            AdminStatBox(Modifier.weight(1f), "Trash", trashItems.size, Icons.Outlined.Delete, MaterialTheme.colorScheme.onSurfaceVariant) {
+                                section = AdminSection.TRASH
+                            }
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             AdminStatBox(Modifier.weight(1f), "Donors", bloodDonors.size, Icons.Filled.Bloodtype, Color(0xFFE11D48)) {
                                 section = AdminSection.DONORS
                             }
@@ -301,7 +342,7 @@ fun AdminPanelScreen(
                     } else {
                         itemsIndexed(filteredPendingRes) { _, item ->
                             AdminPendingCard(
-                                meta = "${item.subjectCode} • ${item.category}",
+                                meta = "${item.subjectCode} • ${formatCategoryLabel(item.category)}",
                                 title = item.title,
                                 url = item.url,
                                 submittedBy = item.submittedBy,
@@ -326,6 +367,147 @@ fun AdminPanelScreen(
                     }
                 }
 
+                AdminSection.REPORTS -> {
+                    item {
+                        Text(
+                            "${filteredReports.size} pending report(s) — changes apply only when approved.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (filteredReports.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                icon = Icons.Filled.TaskAlt,
+                                title = "No pending reports",
+                                subtitle = "User-reported PDF edits, moves, or removals will appear here.",
+                            )
+                        }
+                    } else {
+                        itemsIndexed(filteredReports, key = { _, r -> r.id }) { _, report ->
+                            val actionLabel = when (report.action) {
+                                "remove" -> "Remove PDF"
+                                "rename" -> "Change Name"
+                                else -> "Move / Subject"
+                            }
+                            val badgeColor = when (report.action) {
+                                "remove" -> Color(0xFFE11D48)
+                                "rename" -> Color(0xFF2563EB)
+                                else -> Color(0xFFD97706)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = badgeColor.copy(alpha = 0.14f),
+                                        ) {
+                                            Text(
+                                                actionLabel,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = badgeColor,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                            )
+                                        }
+                                        Text(
+                                            formatDisplayDate(report.createdAt),
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Text(
+                                        report.resourceTitle,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                    )
+                                    Text(
+                                        "Current: ${report.currentDepartment} L${report.currentLevel}T${report.currentTerm} • ${report.currentSubjectCode} • ${formatCategoryLabel(report.currentCategory)}",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    if (report.action == "rename" && report.suggestedTitle.isNotBlank()) {
+                                        Text(
+                                            "New name → ${report.suggestedTitle}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    } else if (report.action == "move") {
+                                        Text(
+                                            "Move to → ${report.suggestedDepartment ?: report.currentDepartment} L${report.suggestedLevel ?: report.currentLevel}T${report.suggestedTerm ?: report.currentTerm} • ${report.suggestedSubjectCode ?: report.currentSubjectCode} • ${formatCategoryLabel(report.suggestedCategory ?: report.currentCategory)}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                    if (report.reason.isNotBlank()) {
+                                        Text(
+                                            "Reason: ${report.reason}",
+                                            fontSize = 12.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    Text(
+                                        "Reported by: ${report.reportedBy}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        TextButton(
+                                            onClick = { onOpenUrl(report.resourceUrl) },
+                                            contentPadding = PaddingValues(horizontal = 6.dp),
+                                        ) {
+                                            Icon(Icons.Outlined.Link, null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Open", fontSize = 12.sp)
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = { onRejectReport(report.id) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            ) {
+                                                Text("Dismiss", fontSize = 12.sp)
+                                            }
+                                            Button(
+                                                onClick = { onApproveReport(report) },
+                                                shape = RoundedCornerShape(10.dp),
+                                                colors = if (report.action == "remove") {
+                                                    ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
+                                                } else {
+                                                    ButtonDefaults.buttonColors()
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            ) {
+                                                Text("Approve", fontSize = 12.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 AdminSection.RESOURCES -> {
                     item {
                         Text(
@@ -338,7 +520,7 @@ fun AdminPanelScreen(
                         AdminItemCard(
                             meta = "${item.subjectCode} • ${item.department} L${item.level}T${item.term} • ${item.platform}",
                             title = item.title,
-                            subtitle = "${item.category} • ${formatDisplayDate(item.uploadDate)}",
+                            subtitle = "${formatCategoryLabel(item.category)} • ${formatDisplayDate(item.uploadDate)}",
                             onOpen = { onOpenUrl(item.url) },
                             onEdit = { editingResource = item; showResourceDialog = true },
                             onDelete = {
@@ -425,6 +607,84 @@ fun AdminPanelScreen(
                                     confirmDeleteAction = { onDeleteDonor(d.id) }
                                 },
                             )
+                        }
+                    }
+                }
+
+                AdminSection.TRASH -> {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${filteredTrash.size} item(s) — auto-recovery for 30 days",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (expiredTrashCount > 0) {
+                                TextButton(onClick = onCleanExpiredTrash) {
+                                    Text("Clean ($expiredTrashCount)", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                                }
+                            }
+                        }
+                    }
+                    if (filteredTrash.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                icon = Icons.Outlined.Delete,
+                                title = "Trash is empty",
+                                subtitle = "Deleted items stay here for 30 days so you can restore them anytime.",
+                            )
+                        }
+                    } else {
+                        itemsIndexed(filteredTrash, key = { _, t -> t.id }) { _, trash ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        "${trash.originalCollection} • deleted ${formatDisplayDate(trash.deletedAt)}",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(trash.title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(
+                                        "By ${trash.deletedBy} • expires ${formatDisplayDate(trash.expiresAt)}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                confirmDeleteTitle = trash.title
+                                                confirmDeleteAction = { onDeleteTrashForever(trash.id) }
+                                            },
+                                        ) {
+                                            Text("Delete Forever", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { onRestoreTrash(trash) },
+                                            shape = RoundedCornerShape(10.dp),
+                                        ) {
+                                            Icon(Icons.Outlined.RestoreFromTrash, null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Restore", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -918,7 +1178,7 @@ private fun AdminDonorDialog(
 }
 
 @Composable
-private fun DeptLevelTermSelector(
+internal fun DeptLevelTermSelector(
     dept: String,
     onDept: (String) -> Unit,
     level: Int,

@@ -443,8 +443,8 @@ object DrivePdfPageCounts {
         return if (description.startsWith("PPTX", ignoreCase = true)) "PPTX" else "PDF"
     }
 
-    fun formatCompactBadge(count: Int?, platform: String = "Drive"): String {
+    fun formatCompactBadge(count: Int?, @Suppress("UNUSED_PARAMETER") platform: String = "Drive"): String {
         if (count != null && count > 0) return "${count}p"
-        return if (platform == "Telegram") "TG" else "PDF"
+        return "PDF"
     }
 }

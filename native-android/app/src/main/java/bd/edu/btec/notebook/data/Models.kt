@@ -113,6 +113,51 @@ data class BloodDonor(
     val available: Boolean = true,
 )
 
+data class ReportPdfTarget(
+    val resourceId: String = "",
+    val title: String,
+    val url: String,
+    val department: String = "AE",
+    val level: Int = 1,
+    val term: Int = 1,
+    val subjectCode: String = "UNKNOWN",
+    val category: String = "Class Notes",
+)
+
+data class PdfReportItem(
+    val id: String = "",
+    val resourceId: String = "",
+    val resourceTitle: String = "",
+    val resourceUrl: String = "",
+    val currentDepartment: String = "AE",
+    val currentLevel: Int = 1,
+    val currentTerm: Int = 1,
+    val currentSubjectCode: String = "",
+    val currentCategory: String = "Class Notes",
+    val action: String = "move", // "move" | "rename" | "remove"
+    val reason: String = "",
+    val suggestedTitle: String = "",
+    val suggestedDepartment: String? = null,
+    val suggestedLevel: Int? = null,
+    val suggestedTerm: Int? = null,
+    val suggestedSubjectCode: String? = null,
+    val suggestedCategory: String? = null,
+    val status: String = "pending",
+    val reportedBy: String = "",
+    val createdAt: String = "",
+)
+
+data class TrashItem(
+    val id: String = "",
+    val originalCollection: String = "",
+    val originalId: String = "",
+    val title: String = "",
+    val deletedAt: String = "",
+    val expiresAt: String = "",
+    val deletedBy: String = "",
+    val data: Map<String, Any?> = emptyMap(),
+)
+
 fun detectPlatform(url: String): String {
     val lower = url.trim().lowercase(Locale.US)
     return if (lower.startsWith("https://t.me/") || lower.startsWith("https://telegram.me/")) {

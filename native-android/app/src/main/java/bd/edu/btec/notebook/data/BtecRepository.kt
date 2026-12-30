@@ -231,7 +231,7 @@ class BtecRepository {
     }
 
     suspend fun deleteResource(id: String) {
-        db.collection("resources").document(id).delete().await()
+        moveToTrash("resources", id)
     }
 
     suspend fun approveLab(id: String) {
@@ -239,7 +239,221 @@ class BtecRepository {
     }
 
     suspend fun deleteLab(id: String) {
-        db.collection("labReports").document(id).delete().await()
+        moveToTrash("labReports", id)
+    }
+
+    private fun computeExpiryIsoUtc(days: Long = 30L): String {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }
+        return fmt.format(java.util.Date(System.currentTimeMillis() + days * 24L * 60L * 60L * 1000L))
+    }
+
+    suspend fun moveToTrash(collectionName: String, id: String, deletedBy: String? = null) {
+        val docRef = db.collection(collectionName).document(id)
+        val snap = docRef.get().await()
+        if (!snap.exists()) return
+        val data = snap.data.orEmpty()
+        val label = (data["title"] as? String)
+            ?: (data["name"] as? String)
+            ?: (data["subjectName"] as? String)
+            ?: id
+        val who = deletedBy?.takeIf { it.isNotBlank() }
+            ?: auth.currentUser?.displayName?.takeIf { it.isNotBlank() }
+            ?: auth.currentUser?.email
+            ?: "Admin"
+        val trashDoc = hashMapOf<String, Any>(
+            "originalCollection" to collectionName,
+            "originalId" to id,
+            "title" to label.take(200),
+            "deletedAt" to nowIsoUtc(),
+            "expiresAt" to computeExpiryIsoUtc(30L),
+            "deletedBy" to who.take(120),
+            "data" to data,
+        )
+        db.collection("trash").add(trashDoc).await()
+        docRef.delete().await()
+    }
+
+    fun listenTrash(
+        onData: (List<TrashItem>) -> Unit,
+        onError: (Exception) -> Unit,
+    ): ListenerRegistration {
+        return db.collection("trash")
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    onError(err)
+                    return@addSnapshotListener
+                }
+                val list = snap?.documents.orEmpty().map { d ->
+                    @Suppress("UNCHECKED_CAST")
+                    TrashItem(
+                        id = d.id,
+                        originalCollection = d.getString("originalCollection").orEmpty(),
+                        originalId = d.getString("originalId").orEmpty(),
+                        title = d.getString("title").orEmpty(),
+                        deletedAt = d.getString("deletedAt").orEmpty(),
+                        expiresAt = d.getString("expiresAt").orEmpty(),
+                        deletedBy = d.getString("deletedBy").orEmpty(),
+                        data = (d.get("data") as? Map<String, Any?>).orEmpty(),
+                    )
+                }.sortedByDescending { it.deletedAt }
+                onData(list)
+            }
+    }
+
+    suspend fun restoreTrash(item: TrashItem) {
+        if (item.originalCollection.isBlank() || item.originalId.isBlank()) {
+            throw IllegalStateException("Invalid trash item metadata.")
+        }
+        db.collection(item.originalCollection).document(item.originalId).set(item.data).await()
+        db.collection("trash").document(item.id).delete().await()
+    }
+
+    suspend fun deleteTrashForever(id: String) {
+        db.collection("trash").document(id).delete().await()
+    }
+
+    suspend fun cleanExpiredTrash(items: List<TrashItem>): Int {
+        val nowMs = System.currentTimeMillis()
+        val expired = items.filter { item ->
+            val exp = parseIsoMillis(item.expiresAt)
+            exp != null && exp <= nowMs
+        }
+        for (item in expired) {
+            db.collection("trash").document(item.id).delete().await()
+        }
+        return expired.size
+    }
+
+    suspend fun submitPdfReport(
+        resourceId: String,
+        resourceTitle: String,
+        resourceUrl: String,
+        currentDepartment: String,
+        currentLevel: Int,
+        currentTerm: Int,
+        currentSubjectCode: String,
+        currentCategory: String,
+        action: String,
+        reason: String,
+        suggestedTitle: String? = null,
+        suggestedDepartment: String? = null,
+        suggestedLevel: Int? = null,
+        suggestedTerm: Int? = null,
+        suggestedSubjectCode: String? = null,
+        suggestedCategory: String? = null,
+    ) {
+        val activeUser = auth.currentUser
+        val reporter = (activeUser?.displayName?.takeIf { it.isNotBlank() }
+            ?: activeUser?.email?.takeIf { it.isNotBlank() }
+            ?: "BTEC Student").take(120)
+        val safeDept = if (currentDepartment in DEPT_ORDER) currentDepartment else "AE"
+        val safeCat = if (currentCategory in RESOURCE_CATEGORIES) currentCategory else "Class Notes"
+        val docData = hashMapOf<String, Any>(
+            "resourceId" to resourceId.take(128),
+            "resourceTitle" to resourceTitle.trim().take(200).ifBlank { "PDF Document" },
+            "resourceUrl" to resourceUrl.trim().take(1000),
+            "currentDepartment" to safeDept,
+            "currentLevel" to currentLevel.coerceIn(1, 4),
+            "currentTerm" to if (currentTerm == 2) 2 else 1,
+            "currentSubjectCode" to currentSubjectCode.trim().take(20).ifBlank { "UNKNOWN" },
+            "currentCategory" to safeCat,
+            "action" to action,
+            "status" to "pending",
+            "reportedBy" to reporter,
+            "createdAt" to nowIsoUtc(),
+        )
+        val cleanReason = reason.trim().take(500)
+        if (cleanReason.isNotEmpty()) docData["reason"] = cleanReason
+        if (action == "rename" && !suggestedTitle.isNullOrBlank()) {
+            docData["suggestedTitle"] = suggestedTitle.trim().take(200)
+        }
+        if (action == "move") {
+            if (!suggestedDepartment.isNullOrBlank() && suggestedDepartment in DEPT_ORDER) {
+                docData["suggestedDepartment"] = suggestedDepartment
+            }
+            if (suggestedLevel != null) docData["suggestedLevel"] = suggestedLevel.coerceIn(1, 4)
+            if (suggestedTerm != null) docData["suggestedTerm"] = if (suggestedTerm == 2) 2 else 1
+            if (!suggestedSubjectCode.isNullOrBlank()) {
+                docData["suggestedSubjectCode"] = suggestedSubjectCode.trim().take(20)
+            }
+            if (!suggestedCategory.isNullOrBlank() && suggestedCategory in RESOURCE_CATEGORIES) {
+                docData["suggestedCategory"] = suggestedCategory
+            }
+        }
+        db.collection("pdfReports").add(docData).await()
+    }
+
+    fun listenPdfReports(
+        onData: (List<PdfReportItem>) -> Unit,
+        onError: (Exception) -> Unit,
+    ): ListenerRegistration {
+        return db.collection("pdfReports")
+            .whereEqualTo("status", "pending")
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    onError(err)
+                    return@addSnapshotListener
+                }
+                val list = snap?.documents.orEmpty().map { d ->
+                    PdfReportItem(
+                        id = d.id,
+                        resourceId = d.getString("resourceId").orEmpty(),
+                        resourceTitle = d.getString("resourceTitle").orEmpty(),
+                        resourceUrl = d.getString("resourceUrl").orEmpty(),
+                        currentDepartment = d.getString("currentDepartment") ?: "AE",
+                        currentLevel = (d.getLong("currentLevel") ?: 1L).toInt(),
+                        currentTerm = (d.getLong("currentTerm") ?: 1L).toInt(),
+                        currentSubjectCode = d.getString("currentSubjectCode").orEmpty(),
+                        currentCategory = d.getString("currentCategory") ?: "Class Notes",
+                        action = d.getString("action") ?: "move",
+                        reason = d.getString("reason").orEmpty(),
+                        suggestedTitle = d.getString("suggestedTitle").orEmpty(),
+                        suggestedDepartment = d.getString("suggestedDepartment"),
+                        suggestedLevel = d.getLong("suggestedLevel")?.toInt(),
+                        suggestedTerm = d.getLong("suggestedTerm")?.toInt(),
+                        suggestedSubjectCode = d.getString("suggestedSubjectCode"),
+                        suggestedCategory = d.getString("suggestedCategory"),
+                        status = d.getString("status") ?: "pending",
+                        reportedBy = d.getString("reportedBy").orEmpty(),
+                        createdAt = d.getString("createdAt").orEmpty(),
+                    )
+                }.sortedByDescending { it.createdAt }
+                onData(list)
+            }
+    }
+
+    suspend fun approvePdfReport(report: PdfReportItem, targetResource: ResourceItem?) {
+        if (targetResource == null) {
+            db.collection("pdfReports").document(report.id).delete().await()
+            throw IllegalStateException("Target PDF no longer exists; report cleared.")
+        }
+        when (report.action) {
+            "remove" -> moveToTrash("resources", targetResource.id)
+            "rename" -> {
+                if (report.suggestedTitle.isNotBlank()) {
+                    db.collection("resources").document(targetResource.id)
+                        .update("title", report.suggestedTitle.trim().take(200))
+                        .await()
+                }
+            }
+            "move" -> {
+                val updates = hashMapOf<String, Any>(
+                    "department" to (report.suggestedDepartment ?: targetResource.department),
+                    "level" to (report.suggestedLevel ?: targetResource.level),
+                    "term" to (report.suggestedTerm ?: targetResource.term),
+                    "subjectCode" to (report.suggestedSubjectCode ?: targetResource.subjectCode),
+                    "category" to (report.suggestedCategory ?: targetResource.category),
+                )
+                db.collection("resources").document(targetResource.id).update(updates).await()
+            }
+        }
+        db.collection("pdfReports").document(report.id).delete().await()
+    }
+
+    suspend fun rejectPdfReport(id: String) {
+        db.collection("pdfReports").document(id).delete().await()
     }
 
     /**
@@ -348,7 +562,7 @@ class BtecRepository {
     }
 
     suspend fun deleteSyllabusAdmin(id: String) {
-        db.collection("syllabus").document(id).delete().await()
+        moveToTrash("syllabus", id)
     }
 
     suspend fun createSubjectAdmin(
@@ -391,7 +605,7 @@ class BtecRepository {
     }
 
     suspend fun deleteSubjectAdmin(id: String) {
-        db.collection("subjects").document(id).delete().await()
+        moveToTrash("subjects", id)
     }
 
     suspend fun createDonorAdmin(
@@ -438,6 +652,6 @@ class BtecRepository {
     }
 
     suspend fun deleteDonorAdmin(id: String) {
-        db.collection("bloodDonors").document(id).delete().await()
+        moveToTrash("bloodDonors", id)
     }
 }

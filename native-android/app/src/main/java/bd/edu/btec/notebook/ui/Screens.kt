@@ -106,6 +106,8 @@ fun HomeScreen(
     onOpenUrl: (String) -> Unit,
     onOpenRecent: (RecentlyViewedItem) -> Unit,
     onClearRecent: () -> Unit,
+    onReportResource: (ResourceItem) -> Unit = {},
+    onReportRecent: (RecentlyViewedItem) -> Unit = {},
     onNavigateDept: (String) -> Unit,
     onOpenSubject: (Subject) -> Unit,
     onNavigateTab: (AppTab) -> Unit,
@@ -316,6 +318,17 @@ fun HomeScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
+                            IconButton(
+                                onClick = { onReportRecent(item) },
+                                modifier = Modifier.size(30.dp),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Flag,
+                                    contentDescription = "Report PDF",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -361,6 +374,7 @@ fun HomeScreen(
                         fgColor = fg,
                         borderColor = border,
                         onClick = { onOpenUrl(item.url) },
+                        onReport = { onReportResource(item) },
                     )
                 }
             }
@@ -591,6 +605,7 @@ fun SubjectDetailScreen(
     onBack: () -> Unit,
     onOpenUrl: (String) -> Unit,
     onAddFile: (String) -> Unit,
+    onReportResource: (ResourceItem) -> Unit = {},
 ) {
     var activeCategory by remember(subject.id) { mutableStateOf("All") }
     var localSearch by remember(subject.id) { mutableStateOf("") }
@@ -764,7 +779,7 @@ fun SubjectDetailScreen(
                     EmptyStateCard(
                         icon = Icons.Outlined.Description,
                         title = "No files yet",
-                        subtitle = "Tap + Add to submit a Google Drive or Telegram link.",
+                        subtitle = "Tap + Add to submit a Google Drive link.",
                     )
                 }
             } else {
@@ -782,6 +797,7 @@ fun SubjectDetailScreen(
                         fgColor = fg,
                         borderColor = border,
                         onClick = { onOpenUrl(item.url) },
+                        onReport = { onReportResource(item) },
                     )
                 }
             }
@@ -1231,6 +1247,7 @@ fun SavedPdfsScreen(
     darkMode: Boolean,
     onOpenPinned: (RecentlyViewedItem) -> Unit,
     onUnpin: (String) -> Unit,
+    onReportPinned: (RecentlyViewedItem) -> Unit = {},
     onBrowseNotes: () -> Unit,
 ) {
     val q = searchQuery.trim().lowercase()
@@ -1306,6 +1323,7 @@ fun SavedPdfsScreen(
                         fgColor = fg,
                         borderColor = border,
                         onClick = { onOpenPinned(item) },
+                        onReport = { onReportPinned(item) },
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -1396,6 +1414,7 @@ fun QuestionbankScreen(
     darkMode: Boolean,
     onOpenUrl: (String) -> Unit,
     onSubmitPdf: () -> Unit,
+    onReportResource: (ResourceItem) -> Unit = {},
 ) {
     var deptFilter by remember { mutableStateOf("ALL") }
     var levelFilter by remember { mutableIntStateOf(0) }
@@ -1541,6 +1560,17 @@ fun QuestionbankScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = if (darkMode) Color(0xFF93C5FD) else Color(0xFF1D4ED8),
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { onReportResource(item) },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Flag,
+                                contentDescription = "Report PDF",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }

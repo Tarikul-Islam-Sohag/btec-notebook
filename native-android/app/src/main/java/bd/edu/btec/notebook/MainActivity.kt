@@ -132,6 +132,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     var addModalSubject by remember { mutableStateOf<Subject?>(null) }
     var addModalCategory by remember { mutableStateOf("Class Notes") }
     var pendingOpenAddAfterLogin by remember { mutableStateOf(false) }
+    var reportTarget by remember { mutableStateOf<ReportPdfTarget?>(null) }
 
     val tabBackStack = remember { mutableStateListOf<AppTab>() }
 
@@ -149,8 +150,9 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     }
 
     // Intercept Android Back button/gesture across every screen, modal, PDF viewer, and tab
-    BackHandler(enabled = pdfTarget != null || addModalOpen || openedSubject != null || tabBackStack.isNotEmpty() || activeTab != AppTab.HOME) {
+    BackHandler(enabled = reportTarget != null || pdfTarget != null || addModalOpen || openedSubject != null || tabBackStack.isNotEmpty() || activeTab != AppTab.HOME) {
         when {
+            reportTarget != null -> reportTarget = null
             pdfTarget != null -> pdfTarget = null
             addModalOpen -> addModalOpen = false
             openedSubject != null -> openedSubject = null
@@ -185,6 +187,8 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
 
     var pendingResources by remember { mutableStateOf<List<ResourceItem>>(emptyList()) }
     var pendingLabs by remember { mutableStateOf<List<LabReportItem>>(emptyList()) }
+    var pdfReports by remember { mutableStateOf<List<PdfReportItem>>(emptyList()) }
+    var trashItems by remember { mutableStateOf<List<TrashItem>>(emptyList()) }
 
     var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var updateDismissed by remember { mutableStateOf(false) }
@@ -301,6 +305,8 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         isAdmin = false
         pendingResources = emptyList()
         pendingLabs = emptyList()
+        pdfReports = emptyList()
+        trashItems = emptyList()
         if (currentUser == null) {
             if (activeTab == AppTab.ADMIN) activeTab = AppTab.HOME
             return@LaunchedEffect
@@ -320,11 +326,21 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             onData = { pendingLabs = it },
             onError = { },
         )
+        val reportReg = repo.listenPdfReports(
+            onData = { pdfReports = it },
+            onError = { },
+        )
+        val trashReg = repo.listenTrash(
+            onData = { trashItems = it },
+            onError = { },
+        )
         try {
             kotlinx.coroutines.awaitCancellation()
         } finally {
             resReg.remove()
             labReg.remove()
+            reportReg.remove()
+            trashReg.remove()
         }
     }
 
@@ -428,6 +444,33 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         }
     }
 
+    fun openReportForResource(r: ResourceItem) {
+        reportTarget = ReportPdfTarget(
+            resourceId = r.id,
+            title = r.title,
+            url = r.url,
+            department = r.department,
+            level = r.level,
+            term = r.term,
+            subjectCode = r.subjectCode,
+            category = r.category,
+        )
+    }
+
+    fun openReportForRecent(item: RecentlyViewedItem) {
+        val matched = resources.firstOrNull { it.url == item.url }
+        if (matched != null) {
+            openReportForResource(matched)
+        } else {
+            reportTarget = ReportPdfTarget(
+                title = item.title,
+                url = item.url,
+                subjectCode = item.subjectCode.ifBlank { "UNKNOWN" },
+                category = if (item.category in RESOURCE_CATEGORIES) item.category else "Class Notes",
+            )
+        }
+    }
+
     BtecNotebookTheme(darkTheme = darkMode) {
         if (activePdf != null) {
             val isCurrentlyPinned = pinnedPdfs.any { it.url == activePdf.originalUrl }
@@ -452,6 +495,19 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                             )
                         )
                     },
+                    onReport = {
+                        val matched = resources.firstOrNull { it.url == activePdf.originalUrl }
+                        if (matched != null) {
+                            openReportForResource(matched)
+                        } else {
+                            reportTarget = ReportPdfTarget(
+                                title = activePdf.title,
+                                url = activePdf.originalUrl,
+                                subjectCode = activePdf.subjectCode.ifBlank { "UNKNOWN" },
+                                category = if (activePdf.category in RESOURCE_CATEGORIES) activePdf.category else "Class Notes",
+                            )
+                        }
+                    },
                     onBack = { pdfTarget = null },
                     onOpenExternal = ::openExternal,
                 )
@@ -469,6 +525,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                     onBack = { openedSubject = null },
                     onOpenUrl = ::openSmart,
                     onAddFile = { cat -> requestAddFile(activeOpened, cat) },
+                    onReportResource = ::openReportForResource,
                 )
             }
         } else Scaffold(
@@ -483,7 +540,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                     onSearchChange = { searchMap[activeTab] = it },
                     user = user,
                     isAdmin = isAdmin,
-                    pendingCount = pendingResources.size + pendingLabs.size,
+                    pendingCount = pendingResources.size + pendingLabs.size + pdfReports.size,
                     darkMode = darkMode,
                     onToggleDarkMode = {
                         darkMode = !darkMode
@@ -552,6 +609,8 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onOpenUrl = ::openSmart,
                         onOpenRecent = ::openRecentItem,
                         onClearRecent = ::clearViewed,
+                        onReportResource = ::openReportForResource,
+                        onReportRecent = ::openReportForRecent,
                         onNavigateDept = { dept ->
                             updateDept(dept)
                             navigateToTab(AppTab.NOTES)
@@ -584,6 +643,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         darkMode = darkMode,
                         onOpenPinned = ::openRecentItem,
                         onUnpin = ::unpinPdf,
+                        onReportPinned = ::openReportForRecent,
                         onBrowseNotes = { navigateToTab(AppTab.NOTES) },
                     )
 
@@ -593,6 +653,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         darkMode = darkMode,
                         onOpenUrl = ::openSmart,
                         onSubmitPdf = { requestAddFile(null, "Previous Questions") },
+                        onReportResource = ::openReportForResource,
                     )
 
                     activeTab == AppTab.BLOOD -> BloodScreen(
@@ -618,11 +679,72 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         resources = resources,
                         pendingResources = pendingResources,
                         pendingLabs = pendingLabs,
+                        pdfReports = pdfReports,
+                        trashItems = trashItems,
                         syllabus = syllabus,
                         bloodDonors = bloodDonors,
                         searchQuery = searchMap[AppTab.ADMIN].orEmpty(),
                         darkMode = darkMode,
                         onOpenUrl = ::openExternal,
+                        onApproveReport = { report ->
+                            scope.launch {
+                                try {
+                                    val targetRes = (if (report.resourceId.isNotBlank()) resources.firstOrNull { it.id == report.resourceId } else null)
+                                        ?: resources.firstOrNull { it.url == report.resourceUrl }
+                                    repo.approvePdfReport(report, targetRes)
+                                    val msg = when (report.action) {
+                                        "remove" -> "PDF moved to Trash (30 days)."
+                                        "rename" -> "PDF name updated from report."
+                                        else -> "PDF moved to new location."
+                                    }
+                                    snackbarHostState.showSnackbar(msg)
+                                    refreshPublicData()
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Report error: ${e.message}")
+                                }
+                            }
+                        },
+                        onRejectReport = { id ->
+                            scope.launch {
+                                try {
+                                    repo.rejectPdfReport(id)
+                                    snackbarHostState.showSnackbar("Report dismissed.")
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onRestoreTrash = { item ->
+                            scope.launch {
+                                try {
+                                    repo.restoreTrash(item)
+                                    snackbarHostState.showSnackbar("Restored \"${item.title}\".")
+                                    refreshPublicData()
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Restore failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onDeleteTrashForever = { id ->
+                            scope.launch {
+                                try {
+                                    repo.deleteTrashForever(id)
+                                    snackbarHostState.showSnackbar("Permanently deleted.")
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Failed: ${e.message}")
+                                }
+                            }
+                        },
+                        onCleanExpiredTrash = {
+                            scope.launch {
+                                try {
+                                    val count = repo.cleanExpiredTrash(trashItems)
+                                    snackbarHostState.showSnackbar("Cleaned $count expired item(s).")
+                                } catch (e: Exception) {
+                                    snackbarHostState.showSnackbar("Clean failed: ${e.message}")
+                                }
+                            }
+                        },
                         onApproveResource = { id ->
                             scope.launch {
                                 try {
@@ -765,6 +887,37 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                     val current = repo.auth.currentUser ?: throw IllegalStateException("Please sign in first.")
                     repo.submitPendingResource(current, subj, t, u, c, d)
                     snackbarHostState.showSnackbar("Submitted! Will appear after Admin approval.")
+                },
+            )
+        }
+
+        val activeReport = reportTarget
+        if (activeReport != null) {
+            ReportPdfDialog(
+                target = activeReport,
+                resources = resources,
+                subjects = subjects,
+                onDismiss = { reportTarget = null },
+                onSubmit = { resId, resTitle, resUrl, cDept, cLvl, cTerm, cCode, cCat, action, reason, sTitle, sDept, sLvl, sTerm, sCode, sCat ->
+                    repo.submitPdfReport(
+                        resourceId = resId,
+                        resourceTitle = resTitle,
+                        resourceUrl = resUrl,
+                        currentDepartment = cDept,
+                        currentLevel = cLvl,
+                        currentTerm = cTerm,
+                        currentSubjectCode = cCode,
+                        currentCategory = cCat,
+                        action = action,
+                        reason = reason,
+                        suggestedTitle = sTitle,
+                        suggestedDepartment = sDept,
+                        suggestedLevel = sLvl,
+                        suggestedTerm = sTerm,
+                        suggestedSubjectCode = sCode,
+                        suggestedCategory = sCat,
+                    )
+                    snackbarHostState.showSnackbar("Report submitted! An Admin will review it shortly.")
                 },
             )
         }

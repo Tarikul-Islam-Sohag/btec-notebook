@@ -486,6 +486,7 @@ fun PdfViewerScreen(
     target: PdfViewerTarget,
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
+    onReport: (() -> Unit)? = null,
     onBack: () -> Unit,
     onOpenExternal: (String) -> Unit,
 ) {
@@ -1091,6 +1092,16 @@ fun PdfViewerScreen(
                                     },
                                 )
                                 HorizontalDivider()
+                                if (onReport != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Report PDF / Request Edit") },
+                                        leadingIcon = { Icon(Icons.Outlined.Flag, null, tint = Color(0xFFD97706)) },
+                                        onClick = {
+                                            moreMenuExpanded = false
+                                            onReport()
+                                        },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text("Open in Google Drive") },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
