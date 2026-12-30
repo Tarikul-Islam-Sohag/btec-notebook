@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { DepartmentCode, ResourceItem } from '../types';
 import { DEPT_ORDER, detectFileKind, formatCategoryLabel } from '../types';
 import { recordRecentViewed } from '../lib/recentViewed';
@@ -6,6 +6,7 @@ import { openInAppPdf } from '../lib/openViewer';
 import { openReportForResource } from '../lib/openReport';
 import { formatPageBadge, resolvePageCount, subscribePageCountDetected } from '../lib/pdfPageCount';
 import { Icon } from '../components/Icons';
+import { SegmentedPillGroup } from '../components/SegmentedPillGroup';
 
 interface QuestionbankPageProps {
   resources: ResourceItem[];
@@ -13,6 +14,27 @@ interface QuestionbankPageProps {
   loading: boolean;
   onAddFile: () => void;
 }
+
+const PAGE_SIZE = 40;
+
+const DEPT_OPTIONS: readonly { value: 'ALL' | DepartmentCode; label: string }[] = [
+  { value: 'ALL', label: 'All' },
+  ...DEPT_ORDER.map((d) => ({ value: d, label: d })),
+];
+
+const LEVEL_OPTIONS: readonly { value: number; label: string }[] = [
+  { value: 0, label: 'All Levels' },
+  { value: 1, label: 'Level 1' },
+  { value: 2, label: 'Level 2' },
+  { value: 3, label: 'Level 3' },
+  { value: 4, label: 'Level 4' },
+];
+
+const TYPE_OPTIONS: readonly { value: 'ALL' | 'Previous Questions' | 'Suggestions'; label: string }[] = [
+  { value: 'ALL', label: 'All Types' },
+  { value: 'Previous Questions', label: 'Question & Solve' },
+  { value: 'Suggestions', label: 'Suggestions' },
+];
 
 function normalizeQueryText(value?: string): string {
   return (value ?? '').toLowerCase().replace(/[-_\s]+/g, ' ').trim();
@@ -27,110 +49,105 @@ export function QuestionbankPage({
   const [deptFilter, setDeptFilter] = useState<'ALL' | DepartmentCode>('ALL');
   const [levelFilter, setLevelFilter] = useState<number>(0);
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'Previous Questions' | 'Suggestions'>('ALL');
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [, bumpPageRev] = useState(0);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     return subscribePageCountDetected(() => bumpPageRev((n) => n + 1));
   }, []);
 
+  // Pre-filter and sort questionbank items once per resources change (avoids re-sorting 800+ items on every filter tap)
+  const baseItems = useMemo(() => {
+    return resources
+      .filter((r) => r.category === 'Previous Questions' || r.category === 'Suggestions')
+      .sort((a, b) => (b.uploadDate ?? '').localeCompare(a.uploadDate ?? ''));
+  }, [resources]);
+
   const items = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const normQ = normalizeQueryText(searchQuery);
-    return resources
-      .filter((r) => r.category === 'Previous Questions' || r.category === 'Suggestions')
-      .filter((r) => (deptFilter === 'ALL' ? true : r.department === deptFilter))
-      .filter((r) => (levelFilter === 0 ? true : r.level === levelFilter))
-      .filter((r) => (categoryFilter === 'ALL' ? true : r.category === categoryFilter))
-      .filter((r) => {
-        if (!q) return true;
-        const termRoman = r.term === 1 ? 'i' : 'ii';
-        const raw = `${r.title ?? ''} ${r.subjectCode ?? ''} ${r.department ?? ''} ${r.category ?? ''} ${formatCategoryLabel(r.category ?? '')} ${r.description ?? ''} l${r.level}-t${r.term} level ${r.level} term ${r.term} term ${termRoman}`.toLowerCase();
-        return (
-          raw.includes(q) ||
-          (normQ.length > 0 && normalizeQueryText(raw).includes(normQ))
-        );
-      })
-      .sort((a, b) => (b.uploadDate ?? '').localeCompare(a.uploadDate ?? ''));
-  }, [resources, searchQuery, deptFilter, levelFilter, categoryFilter]);
+    return baseItems.filter((r) => {
+      if (deptFilter !== 'ALL' && r.department !== deptFilter) return false;
+      if (levelFilter !== 0 && r.level !== levelFilter) return false;
+      if (categoryFilter !== 'ALL' && r.category !== categoryFilter) return false;
+      if (!q) return true;
+      const termRoman = r.term === 1 ? 'i' : 'ii';
+      const raw = `${r.title ?? ''} ${r.subjectCode ?? ''} ${r.department ?? ''} ${r.category ?? ''} ${formatCategoryLabel(r.category ?? '')} ${r.description ?? ''} l${r.level}-t${r.term} level ${r.level} term ${r.term} term ${termRoman}`.toLowerCase();
+      return (
+        raw.includes(q) ||
+        (normQ.length > 0 && normalizeQueryText(raw).includes(normQ))
+      );
+    });
+  }, [baseItems, searchQuery, deptFilter, levelFilter, categoryFilter]);
+
+  // Reset rendered batch size when filters/search change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [searchQuery, deptFilter, levelFilter, categoryFilter]);
+
+  // Auto-load next batch as user scrolls near the bottom
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || visibleCount >= items.length || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, items.length));
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visibleCount, items.length]);
+
+  const visibleItems = useMemo(() => items.slice(0, visibleCount), [items, visibleCount]);
+  const remaining = items.length - visibleItems.length;
 
   const hasActiveFilters =
     deptFilter !== 'ALL' || levelFilter !== 0 || categoryFilter !== 'ALL';
 
   return (
     <div className="flex flex-col gap-4 btec-fade-in">
-      {/* Compact Filters */}
-      <div className="flex flex-col gap-2.5 btec-fade-up">
-        <div
-          role="group"
-          aria-label="Filter by department"
-          className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"
+      {/* Sleek Notes-style Filter Pill Bar with 60fps sliding blue capsule */}
+      <div className="flex flex-col gap-2">
+        <nav
+          aria-label="Questionbank filter options"
+          className="inline-flex flex-wrap items-center gap-2.5 p-1.5 rounded-2xl sm:rounded-full bg-white dark:bg-[#0A0A0A] border border-[#E2E8F0] dark:border-[#262626] shadow-sm w-fit max-w-full btec-fade-up"
         >
-          {(['ALL', ...DEPT_ORDER] as const).map((d) => {
-            const active = deptFilter === d;
-            return (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setDeptFilter(d)}
-                className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  active
-                    ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm'
-                    : 'bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#474556] dark:text-[#A3A3A3] hover:border-primary'
-                }`}
-              >
-                {d === 'ALL' ? 'All Depts' : d}
-              </button>
-            );
-          })}
-        </div>
+          <SegmentedPillGroup
+            ariaLabel="Filter by department"
+            options={DEPT_OPTIONS}
+            selected={deptFilter}
+            onSelect={setDeptFilter}
+          />
 
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <div role="group" aria-label="Filter by level" className="flex items-center gap-1.5 shrink-0">
-            {([0, 1, 2, 3, 4] as const).map((lvl) => {
-              const active = levelFilter === lvl;
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setLevelFilter(lvl)}
-                  className={`min-h-[34px] px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-colors btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    active
-                      ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-950/70 dark:text-emerald-300'
-                      : 'bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#64748B] dark:text-[#9CA3AF] hover:border-primary'
-                  }`}
-                >
-                  {lvl === 0 ? 'All Levels' : `Level ${lvl}`}
-                </button>
-              );
-            })}
-          </div>
-          <div className="w-px h-4 bg-[#E2E8F0] dark:bg-[#262626] mx-1 shrink-0" aria-hidden="true" />
-          <div role="group" aria-label="Filter by question type" className="flex items-center gap-1.5 shrink-0">
-            {(['ALL', 'Previous Questions', 'Suggestions'] as const).map((cat) => {
-              const active = categoryFilter === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`min-h-[34px] px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-colors btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                    active
-                      ? 'bg-card-lavender text-brand-purple dark:bg-[#2563EB]/25 dark:text-[#60A5FA]'
-                      : 'bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#64748B] dark:text-[#9CA3AF] hover:border-primary'
-                  }`}
-                >
-                  {cat === 'ALL' ? 'All Types' : cat === 'Previous Questions' ? 'Question & Solve' : 'Suggestions'}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          <SegmentedPillGroup
+            ariaLabel="Filter by level"
+            options={LEVEL_OPTIONS}
+            selected={levelFilter}
+            onSelect={setLevelFilter}
+          />
+
+          <SegmentedPillGroup
+            ariaLabel="Filter by question type"
+            options={TYPE_OPTIONS}
+            selected={categoryFilter}
+            onSelect={setCategoryFilter}
+          />
+        </nav>
+
+        {!loading && items.length > 0 && (
+          <p className="text-xs font-medium text-[#64748B] dark:text-[#A3A3A3] px-0.5">
+            {items.length} question paper{items.length === 1 ? '' : 's'}
+            {deptFilter !== 'ALL' ? ` • ${deptFilter}` : ''}
+            {levelFilter !== 0 ? ` • Level ${levelFilter}` : ''}
+          </p>
+        )}
       </div>
 
-      {/* Results List */}
+      {/* Results List (incrementally rendered for instant <16ms tab switch) */}
       {loading ? (
         <div className="flex flex-col gap-3">
           {[1, 2, 3, 4].map((n) => (
@@ -177,7 +194,7 @@ export function QuestionbankPage({
         </div>
       ) : (
         <div className="flex flex-col gap-2.5">
-          {items.map((item, idx) => {
+          {visibleItems.map((item, idx) => {
             const detectedPages = resolvePageCount(item.url, item.pageCount);
             const pageBadge = formatPageBadge(detectedPages);
             const kindLabel =
@@ -187,8 +204,10 @@ export function QuestionbankPage({
             return (
               <div
                 key={item.id}
-                style={{ '--i': Math.min(idx, 8) } as CSSProperties}
-                className="flex items-center gap-2 p-2.5 sm:p-3.5 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-brand-purple/50 transition-colors shadow-sm btec-stagger"
+                style={idx < 10 ? ({ '--i': Math.min(idx, 8) } as CSSProperties) : undefined}
+                className={`flex items-center gap-2 p-2.5 sm:p-3.5 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-brand-purple/50 transition-colors shadow-sm ${
+                  idx < 10 ? 'btec-stagger' : ''
+                }`}
               >
                 <a
                   href={item.url}
@@ -244,6 +263,18 @@ export function QuestionbankPage({
               </div>
             );
           })}
+
+          {remaining > 0 && (
+            <div ref={sentinelRef} className="pt-2 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, items.length))}
+                className="min-h-[38px] px-5 py-2 rounded-full bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-xs font-semibold text-[#0F172A] dark:text-white hover:border-primary transition-colors btec-press"
+              >
+                Load more ({remaining} remaining)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
