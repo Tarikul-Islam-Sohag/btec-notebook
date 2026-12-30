@@ -117,6 +117,31 @@ export interface TrashItem {
   deletedBy: string;
 }
 
+export type PdfReportAction = 'remove' | 'move' | 'rename';
+
+export interface PdfReportItem {
+  id: string;
+  resourceId: string;
+  resourceTitle: string;
+  resourceUrl: string;
+  currentDepartment: DepartmentCode;
+  currentLevel: number;
+  currentTerm: number;
+  currentSubjectCode: string;
+  currentCategory: ResourceCategory;
+  action: PdfReportAction;
+  reason?: string;
+  suggestedTitle?: string;
+  suggestedDepartment?: DepartmentCode;
+  suggestedLevel?: number;
+  suggestedTerm?: number;
+  suggestedSubjectCode?: string;
+  suggestedCategory?: ResourceCategory;
+  status: 'pending' | 'approved' | 'rejected';
+  reportedBy: string;
+  createdAt: string;
+}
+
 export function detectPlatform(url: string): Platform {
   const lower = url.trim().toLowerCase();
   if (lower.startsWith('https://t.me/') || lower.startsWith('https://telegram.me/')) {

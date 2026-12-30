@@ -1,9 +1,9 @@
 {
   "versionCode": 25,
   "versionName": "2.17.1",
-  "desktopVersion": "2.19.0",
+  "desktopVersion": "2.20.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Desktop v2.19.0: rock-solid Electron IPC PDF loader (native pdfjs-dist rendering with zoom, themes, annotations, search, remember page), true 100% edge-to-edge full-frame PDF viewer, 6-hour Firestore localStorage caching (~100x fewer reads), and live PDF page counts across all lists.",
+  "changelog": "Desktop v2.20.0: Added community PDF Report system (anyone can report a PDF to Remove, Move/Change Subject, or Change Title/Topic) with Admin Panel Reports tab review & approval workflow.",
   "mandatory": false
 }

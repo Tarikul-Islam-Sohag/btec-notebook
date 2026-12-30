@@ -256,6 +256,48 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Community PDF reports (remove / move / rename) — anyone can create pending; only admins read/approve/delete
+    function isValidPdfReport(data) {
+      return data.keys().hasAll([
+        'resourceId',
+        'resourceTitle',
+        'resourceUrl',
+        'currentDepartment',
+        'currentLevel',
+        'currentTerm',
+        'currentSubjectCode',
+        'currentCategory',
+        'action',
+        'status',
+        'reportedBy',
+        'createdAt'
+      ])
+      && data.resourceId is string && data.resourceId.size() <= 128
+      && data.resourceTitle is string && data.resourceTitle.size() > 0 && data.resourceTitle.size() <= 200
+      && data.resourceUrl is string && data.resourceUrl.size() >= 10 && data.resourceUrl.size() <= 1000
+      && isValidDept(data.currentDepartment)
+      && isValidLevel(data.currentLevel)
+      && isValidTerm(data.currentTerm)
+      && data.currentSubjectCode is string && data.currentSubjectCode.size() > 0 && data.currentSubjectCode.size() <= 20
+      && isValidCategory(data.currentCategory)
+      && data.action is string && data.action in ['remove', 'move', 'rename']
+      && data.status is string && data.status == 'pending'
+      && data.reportedBy is string && data.reportedBy.size() > 0 && data.reportedBy.size() <= 120
+      && isValidIsoDate(data.createdAt)
+      && (!('reason' in data) || (data.reason is string && data.reason.size() <= 500))
+      && (!('suggestedTitle' in data) || (data.suggestedTitle is string && data.suggestedTitle.size() <= 200))
+      && (!('suggestedDepartment' in data) || isValidDept(data.suggestedDepartment))
+      && (!('suggestedLevel' in data) || isValidLevel(data.suggestedLevel))
+      && (!('suggestedTerm' in data) || isValidTerm(data.suggestedTerm))
+      && (!('suggestedSubjectCode' in data) || (data.suggestedSubjectCode is string && data.suggestedSubjectCode.size() <= 20))
+      && (!('suggestedCategory' in data) || isValidCategory(data.suggestedCategory));
+    }
+
+    match /pdfReports/{reportId} {
+      allow create: if isValidPdfReport(request.resource.data);
+      allow get, list, update, delete: if isAdmin();
+    }
+
     // Default deny everything else
     match /{document=**} {
       allow read, write: if false;

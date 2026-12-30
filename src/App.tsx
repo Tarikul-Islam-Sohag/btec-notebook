@@ -33,6 +33,8 @@ import type {
   Department,
   DepartmentCode,
   LabReportItem,
+  PdfReportAction,
+  PdfReportItem,
   ResourceCategory,
   ResourceItem,
   Subject,
@@ -48,7 +50,9 @@ import { AuthNoticeBanner } from './components/AuthNoticeBanner';
 import { AddResourceModal } from './components/AddResourceModal';
 import { DownloadAppsModal } from './components/DownloadAppsModal';
 import { PdfViewerModal } from './components/PdfViewerModal';
+import { ReportPdfModal } from './components/ReportPdfModal';
 import { subscribeOpenInAppPdf, type InAppPdfPayload } from './lib/openViewer';
+import { subscribeOpenReportPdf, type ReportPdfTarget } from './lib/openReport';
 import { isRunningAsApp } from './lib/appEnv';
 import { subscribePageCountDetected } from './lib/pdfPageCount';
 import { readPublicCache, writePublicCache } from './lib/firestoreCache';
@@ -120,6 +124,7 @@ export default function App() {
   const [desktopAuthError, setDesktopAuthError] = useState<string | null>(null);
   const [desktopAuthBusy, setDesktopAuthBusy] = useState(false);
   const [activePdf, setActivePdf] = useState<InAppPdfPayload | null>(null);
+  const [reportTarget, setReportTarget] = useState<ReportPdfTarget | null>(null);
   const [desktopUpdate, setDesktopUpdate] = useState<{
     currentVersion: string;
     latestVersion: string;
@@ -140,6 +145,7 @@ export default function App() {
   // Admin-only pending queues & 30-day trash bin
   const [pendingResources, setPendingResources] = useState<ResourceItem[]>([]);
   const [pendingLabs, setPendingLabs] = useState<LabReportItem[]>([]);
+  const [pdfReports, setPdfReports] = useState<PdfReportItem[]>([]);
   const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
 
   const showToast = useCallback((kind: 'success' | 'error', message: string) => {
@@ -285,9 +291,14 @@ export default function App() {
   }, [isAdmin]);
 
   useEffect(() => {
+    return subscribeOpenReportPdf((target) => setReportTarget(target));
+  }, []);
+
+  useEffect(() => {
     let unsubPendingRes: Unsubscribe | null = null;
     let unsubPendingLabs: Unsubscribe | null = null;
     let unsubTrash: Unsubscribe | null = null;
+    let unsubReports: Unsubscribe | null = null;
     let disposed = false;
     let authSeq = 0;
 
@@ -295,11 +306,14 @@ export default function App() {
       unsubPendingRes?.();
       unsubPendingLabs?.();
       unsubTrash?.();
+      unsubReports?.();
       unsubPendingRes = null;
       unsubPendingLabs = null;
       unsubTrash = null;
+      unsubReports = null;
       setPendingResources([]);
       setPendingLabs([]);
+      setPdfReports([]);
       setTrashItems([]);
     };
 
@@ -420,6 +434,19 @@ export default function App() {
         },
         (err) => {
           console.error('Trash listener error:', err);
+        }
+      );
+
+      unsubReports = onSnapshot(
+        query(collection(db, 'pdfReports'), where('status', '==', 'pending')),
+        (snap) => {
+          const list = snap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<PdfReportItem, 'id'>) }))
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+          setPdfReports(list);
+        },
+        (err) => {
+          console.error('PDF reports listener error:', err);
         }
       );
     });
@@ -791,7 +818,102 @@ export default function App() {
     }
   }
 
-  const totalPending = pendingResources.length + pendingLabs.length;
+  async function handleSubmitPdfReport(payload: {
+    resourceId: string;
+    resourceTitle: string;
+    resourceUrl: string;
+    currentDepartment: DepartmentCode;
+    currentLevel: number;
+    currentTerm: number;
+    currentSubjectCode: string;
+    currentCategory: ResourceCategory;
+    action: PdfReportAction;
+    reason: string;
+    suggestedTitle?: string;
+    suggestedDepartment?: DepartmentCode;
+    suggestedLevel?: number;
+    suggestedTerm?: number;
+    suggestedSubjectCode?: string;
+    suggestedCategory?: ResourceCategory;
+  }) {
+    const activeUser = auth.currentUser;
+    const docData: Record<string, unknown> = {
+      resourceId: payload.resourceId,
+      resourceTitle: payload.resourceTitle,
+      resourceUrl: payload.resourceUrl,
+      currentDepartment: payload.currentDepartment,
+      currentLevel: payload.currentLevel,
+      currentTerm: payload.currentTerm,
+      currentSubjectCode: payload.currentSubjectCode,
+      currentCategory: payload.currentCategory,
+      action: payload.action,
+      status: 'pending',
+      reportedBy: (activeUser?.displayName || activeUser?.email || 'BTEC Student').slice(0, 120),
+      createdAt: new Date().toISOString(),
+    };
+    if (payload.reason) docData.reason = payload.reason;
+    if (payload.action === 'rename' && payload.suggestedTitle) {
+      docData.suggestedTitle = payload.suggestedTitle;
+    }
+    if (payload.action === 'move') {
+      if (payload.suggestedDepartment) docData.suggestedDepartment = payload.suggestedDepartment;
+      if (payload.suggestedLevel) docData.suggestedLevel = payload.suggestedLevel;
+      if (payload.suggestedTerm) docData.suggestedTerm = payload.suggestedTerm;
+      if (payload.suggestedSubjectCode) docData.suggestedSubjectCode = payload.suggestedSubjectCode;
+      if (payload.suggestedCategory) docData.suggestedCategory = payload.suggestedCategory;
+    }
+    await addDoc(collection(db, 'pdfReports'), docData);
+    showToast('success', 'Report submitted! An Admin will review it shortly.');
+  }
+
+  async function handleApproveReport(report: PdfReportItem) {
+    try {
+      const targetRes =
+        (report.resourceId ? resources.find((r) => r.id === report.resourceId) : undefined) ??
+        resources.find((r) => r.url === report.resourceUrl);
+
+      if (!targetRes) {
+        await deleteDoc(doc(db, 'pdfReports', report.id));
+        showToast('error', 'Target PDF no longer exists; report cleared.');
+        return;
+      }
+
+      if (report.action === 'remove') {
+        await handleDeleteResource(targetRes.id);
+      } else if (report.action === 'rename' && report.suggestedTitle) {
+        await updateDoc(doc(db, 'resources', targetRes.id), {
+          title: report.suggestedTitle,
+        });
+        showToast('success', 'PDF title updated from report.');
+      } else if (report.action === 'move') {
+        await updateDoc(doc(db, 'resources', targetRes.id), {
+          department: report.suggestedDepartment ?? targetRes.department,
+          level: report.suggestedLevel ?? targetRes.level,
+          term: report.suggestedTerm ?? targetRes.term,
+          subjectCode: report.suggestedSubjectCode ?? targetRes.subjectCode,
+          category: report.suggestedCategory ?? targetRes.category,
+        });
+        showToast('success', 'PDF moved to new subject/location.');
+      }
+      await deleteDoc(doc(db, 'pdfReports', report.id));
+      await loadPublicData(true);
+    } catch (err) {
+      console.error('Approve report failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to apply report.');
+    }
+  }
+
+  async function handleRejectReport(id: string) {
+    try {
+      await deleteDoc(doc(db, 'pdfReports', id));
+      showToast('success', 'Report dismissed.');
+    } catch (err) {
+      console.error('Reject report failed:', err);
+      showToast('error', err instanceof Error ? err.message : 'Failed to dismiss report.');
+    }
+  }
+
+  const totalPending = pendingResources.length + pendingLabs.length + pdfReports.length;
   const meta = PAGE_META[activeTab];
 
   if (isDesktopAuthBridge) {
@@ -987,6 +1109,7 @@ export default function App() {
               resources={resources}
               pendingResources={pendingResources}
               pendingLabs={pendingLabs}
+              pdfReports={pdfReports}
               syllabus={syllabus}
               bloodDonors={bloodDonors}
               searchQuery={searchByTab.admin}
@@ -1009,6 +1132,8 @@ export default function App() {
               onRestoreTrash={handleRestoreTrash}
               onDeleteTrashForever={handleDeleteTrashForever}
               onCleanExpiredTrash={handleCleanExpiredTrash}
+              onApproveReport={handleApproveReport}
+              onRejectReport={handleRejectReport}
             />
           )}
         </main>
@@ -1025,6 +1150,17 @@ export default function App() {
           defaultCategory={addModalState.category}
           onClose={() => setAddModalState((prev) => ({ ...prev, open: false }))}
           onSubmit={handleSubmitResource}
+        />
+      )}
+
+      {/* Global Report PDF Modal (anyone can suggest remove / move / rename) */}
+      {reportTarget && (
+        <ReportPdfModal
+          target={reportTarget}
+          resources={resources}
+          subjects={subjects}
+          onClose={() => setReportTarget(null)}
+          onSubmit={handleSubmitPdfReport}
         />
       )}
 

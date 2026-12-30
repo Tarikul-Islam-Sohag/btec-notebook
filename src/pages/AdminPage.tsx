@@ -4,6 +4,7 @@ import type {
   BloodGroup,
   DepartmentCode,
   LabReportItem,
+  PdfReportItem,
   ResourceCategory,
   ResourceItem,
   Subject,
@@ -20,7 +21,7 @@ import {
 } from '../types';
 import { Icon } from '../components/Icons';
 
-type AdminSection = 'overview' | 'pending' | 'resources' | 'syllabus' | 'subjects' | 'donors' | 'trash';
+type AdminSection = 'overview' | 'pending' | 'reports' | 'resources' | 'syllabus' | 'subjects' | 'donors' | 'trash';
 
 interface AdminPageProps {
   departmentsCount: number;
@@ -28,6 +29,7 @@ interface AdminPageProps {
   resources: ResourceItem[];
   pendingResources: ResourceItem[];
   pendingLabs: LabReportItem[];
+  pdfReports: PdfReportItem[];
   syllabus: SyllabusItem[];
   bloodDonors: BloodDonor[];
   trashItems: TrashItem[];
@@ -72,11 +74,14 @@ interface AdminPageProps {
   onRestoreTrash: (item: TrashItem) => Promise<void>;
   onDeleteTrashForever: (id: string) => Promise<void>;
   onCleanExpiredTrash: () => Promise<void>;
+  onApproveReport: (report: PdfReportItem) => Promise<void>;
+  onRejectReport: (id: string) => Promise<void>;
 }
 
 const SECTION_TABS: { id: AdminSection; label: string; icon: string }[] = [
   { id: 'overview', label: 'Overview', icon: 'dashboard' },
   { id: 'pending', label: 'Pending', icon: 'pending_actions' },
+  { id: 'reports', label: 'Reports', icon: 'flag' },
   { id: 'resources', label: 'Resources', icon: 'folder_open' },
   { id: 'syllabus', label: 'Syllabus', icon: 'assignment' },
   { id: 'subjects', label: 'Subjects', icon: 'menu_book' },
@@ -90,6 +95,7 @@ export function AdminPage({
   resources,
   pendingResources,
   pendingLabs,
+  pdfReports,
   syllabus,
   bloodDonors,
   trashItems,
@@ -112,6 +118,8 @@ export function AdminPage({
   onRestoreTrash,
   onDeleteTrashForever,
   onCleanExpiredTrash,
+  onApproveReport,
+  onRejectReport,
 }: AdminPageProps) {
   const [section, setSection] = useState<AdminSection>(
     pendingResources.length + pendingLabs.length > 0 ? 'pending' : 'overview'
@@ -268,6 +276,15 @@ export function AdminPage({
                   {totalPending}
                 </span>
               )}
+              {tab.id === 'reports' && pdfReports.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full font-mono text-[10px] font-bold tabular-nums ${
+                    active ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-200'
+                  }`}
+                >
+                  {pdfReports.length}
+                </span>
+              )}
               {tab.id === 'trash' && trashItems.length > 0 && (
                 <span
                   className={`px-1.5 py-0.2 rounded-full font-mono text-[10px] font-bold tabular-nums ${
@@ -287,16 +304,16 @@ export function AdminPage({
         <div className="flex flex-col gap-5">
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             <StatCard label="Pending" value={totalPending} icon="pending_actions" accent="amber" onClick={() => setSection('pending')} />
+            <StatCard label="Reports" value={pdfReports.length} icon="flag" accent="rose" onClick={() => setSection('reports')} />
             <StatCard label="Resources" value={resources.length} icon="folder_open" accent="blue" onClick={() => setSection('resources')} />
             <StatCard label="Subjects" value={subjects.length} icon="menu_book" accent="indigo" onClick={() => setSection('subjects')} />
             <StatCard label="Syllabus" value={syllabus.length} icon="assignment" accent="emerald" onClick={() => setSection('syllabus')} />
-            <StatCard label="Blood Donors" value={bloodDonors.length} icon="bloodtype" accent="rose" onClick={() => setSection('donors')} />
-            <StatCard label="Departments" value={departmentsCount} icon="school" accent="slate" />
+            <StatCard label="Blood Donors" value={bloodDonors.length} icon="bloodtype" accent="slate" onClick={() => setSection('donors')} />
           </div>
 
           <div className="rounded-card bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] p-5 flex flex-col gap-4">
             <h2 className="font-headline font-bold text-base text-[#0F172A] dark:text-[#FFFFFF]">
-              Department Breakdown
+              Department Breakdown ({departmentsCount})
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {deptCounts.map((d) => (
@@ -547,6 +564,117 @@ export function AdminPage({
                   </article>
                 );
               })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PDF REPORTS */}
+      {section === 'reports' && (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-headline font-bold text-lg text-[#0F172A] dark:text-[#FFFFFF]">
+              PDF Reports &amp; Edit Requests
+            </h2>
+            <span className="font-mono text-xs font-semibold px-3 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-200 tabular-nums">
+              {pdfReports.length} Pending
+            </span>
+          </div>
+
+          {pdfReports.length === 0 ? (
+            <EmptyBox icon="task_alt" title="No pending reports" subtitle="Students can report any PDF to remove, move, or rename it." />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+              {pdfReports
+                .filter((rep) => {
+                  if (!q) return true;
+                  return `${rep.resourceTitle} ${rep.currentSubjectCode} ${rep.suggestedSubjectCode || ''} ${rep.suggestedTitle || ''} ${rep.reason || ''} ${rep.reportedBy}`
+                    .toLowerCase()
+                    .includes(q);
+                })
+                .map((rep) => {
+                  const isBusy = busyId === rep.id;
+                  const badgeStyle =
+                    rep.action === 'remove'
+                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-200'
+                      : rep.action === 'move'
+                        ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-200'
+                        : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-200';
+                  return (
+                    <article
+                      key={rep.id}
+                      className="h-full rounded-card bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] p-5 flex flex-col justify-between gap-4"
+                    >
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-mono text-xs font-semibold text-primary dark:text-[#B4C5FF]">
+                            {rep.currentDepartment} L{rep.currentLevel}T{rep.currentTerm} • {rep.currentSubjectCode} • {rep.currentCategory}
+                          </span>
+                          <span className={`font-mono text-[10.5px] font-bold uppercase px-2.5 py-0.5 rounded-full shrink-0 ${badgeStyle}`}>
+                            {rep.action}
+                          </span>
+                        </div>
+                        <h3 className="font-headline font-semibold text-base text-[#0F172A] dark:text-white leading-snug">
+                          {rep.resourceTitle}
+                        </h3>
+
+                        {rep.action === 'rename' && rep.suggestedTitle && (
+                          <div className="rounded-xl bg-white dark:bg-[#0A0A0A] border border-[#CBD5E1] dark:border-[#262626] p-2.5 text-xs">
+                            <span className="text-[#64748B] block">Suggested new title:</span>
+                            <strong className="text-emerald-700 dark:text-emerald-300">{rep.suggestedTitle}</strong>
+                          </div>
+                        )}
+
+                        {rep.action === 'move' && (
+                          <div className="rounded-xl bg-white dark:bg-[#0A0A0A] border border-[#CBD5E1] dark:border-[#262626] p-2.5 text-xs">
+                            <span className="text-[#64748B] block">Suggested new location:</span>
+                            <strong className="text-sky-700 dark:text-sky-300 font-mono">
+                              {rep.suggestedDepartment} L{rep.suggestedLevel}T{rep.suggestedTerm} • {rep.suggestedSubjectCode} • {rep.suggestedCategory}
+                            </strong>
+                          </div>
+                        )}
+
+                        {rep.action === 'remove' && (
+                          <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 p-2.5 text-xs text-rose-700 dark:text-rose-200 font-medium">
+                            Approving will move this PDF to the 30-day Trash bin.
+                          </div>
+                        )}
+
+                        {rep.reason && (
+                          <p className="text-xs text-[#475569] dark:text-[#A3A3A3]">
+                            <strong>Reason:</strong> {rep.reason}
+                          </p>
+                        )}
+                        <p className="text-[11px] text-[#64748B] dark:text-[#94A3B8]">
+                          Reported by: {rep.reportedBy} • {formatDisplayDate(rep.createdAt)}
+                        </p>
+                      </div>
+
+                      <footer className="flex items-center justify-end gap-2 pt-2 border-t border-[#CBD5E1]/60 dark:border-[#262626]">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => runAction(rep.id, () => onRejectReport(rep.id))}
+                          className="px-4 py-1.5 rounded-xl bg-[#E2E8F0] dark:bg-[#262626] text-[#0F172A] dark:text-white hover:bg-rose-600 hover:text-white font-label text-xs font-semibold transition-colors disabled:opacity-50"
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => runAction(rep.id, () => onApproveReport(rep))}
+                          className={`px-4 py-1.5 rounded-xl text-white font-label text-xs font-semibold transition-colors disabled:opacity-50 ${
+                            rep.action === 'remove'
+                              ? 'bg-rose-600 hover:bg-rose-700'
+                              : 'bg-primary hover:bg-primary-hover'
+                          }`}
+                        >
+                          {rep.action === 'remove' ? 'Approve & Remove' : 'Approve & Apply'}
+                        </button>
+                      </footer>
+                    </article>
+                  );
+                })}
             </div>
           )}
         </div>

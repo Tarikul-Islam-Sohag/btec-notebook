@@ -4,6 +4,7 @@ import { getResourcePastel } from '../lib/pastels';
 import { recordRecentViewed } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
 import { formatPageLabel, resolvePageCount } from '../lib/pdfPageCount';
+import { openReportPdf } from '../lib/openReport';
 import { Icon } from './Icons';
 
 interface ResourceCardProps {
@@ -58,13 +59,31 @@ export function ResourceCard({
         <span className="font-mono text-xs font-medium tabular-nums opacity-85">
           {formatDisplayDate(uploadDate)}
         </span>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {pageLabel && (
             <span className="font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#000000]/70 text-[#0F172A] dark:text-[#E2E8F0]">
               {pageLabel}
             </span>
           )}
-          <Icon name="open_in_new" className="text-[18px] opacity-80 shrink-0" />
+          <button
+            type="button"
+            title="Report PDF (remove / move / rename)"
+            aria-label="Report PDF"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openReportPdf({
+                title,
+                url,
+                subjectCode,
+                category: (category as import('../types').ResourceCategory) || 'Class Notes',
+              });
+            }}
+            className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 transition-colors opacity-75 hover:opacity-100"
+          >
+            <Icon name="flag" className="text-[16px]" />
+          </button>
+          <Icon name="open_in_new" className="text-[17px] opacity-80 shrink-0" />
         </div>
       </header>
 

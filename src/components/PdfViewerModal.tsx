@@ -5,6 +5,7 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { Icon } from './Icons';
 import { isFilePinned, togglePinnedFile } from '../lib/pinnedFiles';
 import { saveCachedPageCount } from '../lib/pdfPageCount';
+import { openReportPdf } from '../lib/openReport';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -805,6 +806,21 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                     >
                       <Icon name="share" className="text-[18px]" />
                       <span>Share link</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        openReportPdf({
+                          title,
+                          url: externalUrl || embedUrl,
+                          subjectCode: 'PDF',
+                        });
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F] text-amber-600 dark:text-amber-400"
+                    >
+                      <Icon name="flag" className="text-[18px]" />
+                      <span>Report PDF / Suggest Fix</span>
                     </button>
                     <div className="my-1 border-t border-[#E2E8F0] dark:border-[#262626]" />
                     <a
