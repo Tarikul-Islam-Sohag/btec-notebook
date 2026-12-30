@@ -36,7 +36,7 @@ export function BottomNav({ activeTab, onNavigate }: BottomNavProps) {
             >
               <span
                 className={`px-4 py-1 rounded-full flex items-center justify-center transition-colors ${
-                  active ? 'bg-card-lavender dark:bg-[#1E3A8A]/45' : ''
+                  active ? 'bg-card-lavender dark:bg-[#2563EB]/25' : ''
                 }`}
               >
                 <Icon name={item.icon} className="text-[21px]" filled={active} />

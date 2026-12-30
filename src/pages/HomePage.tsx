@@ -93,7 +93,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('notes')}
-                className="h-full bg-card-lavender dark:bg-[#0B162B] border border-transparent dark:border-[#1E3A5F] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-card-lavender dark:bg-[#0B162B] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
                   <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-purple text-white flex items-center justify-center shrink-0">
@@ -111,7 +111,7 @@ export function HomePage({
               <button
                 type="button"
                 onClick={() => onNavigate('syllabus')}
-                className="h-full bg-card-sky dark:bg-[#0D1626] border border-transparent dark:border-[#1E3A5F] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-card-sky dark:bg-[#0D1626] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
                   <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-blue text-white flex items-center justify-center shrink-0">
@@ -165,10 +165,10 @@ export function HomePage({
               <button
                 type="button"
                 onClick={onQuickAdd}
-                className="h-full bg-[#EFF6FF] dark:bg-[#0B162B] border border-transparent dark:border-[#1E3A5F] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
+                className="h-full bg-[#EFF6FF] dark:bg-[#0B162B] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left transition-transform duration-150 active:scale-[0.98] hover:-translate-y-0.5"
               >
                 <div className="flex items-center justify-between w-full">
-                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#2563EB] dark:bg-[#1E3A8A] text-white flex items-center justify-center shrink-0">
+                  <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#2563EB] text-white flex items-center justify-center shrink-0">
                     <Icon name="upload_file" className="text-[20px] sm:text-[22px]" />
                   </span>
                   <Icon name="chevron_right" className="text-[18px] sm:text-[20px] text-[#474556] dark:text-[#C8C4D9]" />
@@ -285,7 +285,7 @@ export function HomePage({
                     }}
                     className="flex items-center gap-3.5 p-3 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-brand-purple/50 transition-colors shadow-sm"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-card-lavender dark:bg-[#1E3A8A]/35 text-brand-purple dark:text-[#60A5FA] flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight text-center px-1">
+                    <div className="w-12 h-12 rounded-xl bg-card-lavender dark:bg-[#2563EB]/20 text-brand-purple dark:text-[#60A5FA] flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight text-center px-1">
                       <span className="truncate max-w-full">{item.subjectCode || 'DOC'}</span>
                     </div>
                     <div className="flex-1 min-w-0">

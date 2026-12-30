@@ -74,7 +74,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white">
+        <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <Icon name="install_mobile" className="text-[22px]" />

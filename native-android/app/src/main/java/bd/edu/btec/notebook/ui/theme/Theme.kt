@@ -10,7 +10,7 @@ object BtecColors {
     val BrandPurple = Color(0xFF2563EB)
     val BrandBlue = Color(0xFF1D4ED8)
     val RoyalBlue = Color(0xFF2563EB)
-    val RoyalBlueDeep = Color(0xFF1E3A8A)
+    val RoyalBlueDeep = Color(0xFF1D4ED8)
     val RoyalBlueBright = Color(0xFF60A5FA)
     val RoyalBlueContainer = Color(0xFFDBEAFE)
     val OnRoyalBlueContainer = Color(0xFF1E3A8A)
@@ -89,7 +89,7 @@ object BtecColors {
     }
 
     fun deptBorder(code: String, dark: Boolean): Color = when (code) {
-        "AE" -> if (dark) Color(0xFF1E3A5F) else BorderPastelBlue
+        "AE" -> if (dark) Color(0xFF2563EB).copy(alpha = 0.4f) else BorderPastelBlue
         "WPE" -> if (dark) Color(0xFF4C1D2A) else BorderPastelCoral
         "YE" -> if (dark) Color(0xFF4A3410) else BorderPastelYellow
         else -> if (dark) Color(0xFF13403B) else BorderPastelMint
@@ -141,8 +141,8 @@ private val LightColorScheme = lightColorScheme(
 private val DarkColorScheme = darkColorScheme(
     primary = BtecColors.RoyalBlueBright,
     onPrimary = Color(0xFF0B1120),
-    primaryContainer = Color(0xFF172554),
-    onPrimaryContainer = Color(0xFFBFDBFE),
+    primaryContainer = Color(0xFF1D4ED8),
+    onPrimaryContainer = Color(0xFFDBEAFE),
     secondary = BtecColors.TealBright,
     onSecondary = Color.Black,
     secondaryContainer = Color(0xFF042F2E),

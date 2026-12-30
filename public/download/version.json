@@ -1,10 +1,10 @@
 {
-  "versionCode": 32,
-  "versionName": "2.24.0",
-  "desktopVersion": "2.27.3",
-  "desktopChangelog": "Desktop v2.27.3: Fixed rotated TextLayer alignment, zoomed left/top flex clipping, PDF switch state clobbering, offline bundled syllabus loading & downloading, Electron cold-start deep-link auth race, path traversal boundary checks, double-click word selection guard, TextLayer cancel/search perf, smooth wheel zoom, 350% slider, annotation z-index, and backNav history leak.",
+  "versionCode": 33,
+  "versionName": "2.25.0",
+  "desktopVersion": "2.27.4",
+  "desktopChangelog": "Desktop v2.27.4: Switched Dark Mode accent from dark navy blue back to crisp normal blue (#2563EB / #1D4ED8) across headers, buttons, badges, active chips, and PDF reader.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.24.0: Native direct on-page PDF text selection & copy (PDFBox cropBox + rotation + aspectRatio alignment), fixed Light Mode status bar icons on Subject/PDF screens, fixed Dark Mode button contrast & Icon Blue theme, removed unsafe Bitmap.recycle() crash risk, fixed OOM ARGB_8888 fallback, fixed Back/FitPage/BottomDock & BackHandler bugs.",
+  "changelog": "Android v2.25.0: Switched Dark Mode accent from dark navy blue back to crisp normal blue (#2563EB / #1D4ED8) across buttons, badges, card borders, and Theme colors.",
   "mandatory": false
 }

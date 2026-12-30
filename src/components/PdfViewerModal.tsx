@@ -1117,7 +1117,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       ? 'hover:bg-[#EFE4D2]'
       : 'hover:bg-[#F1F3F5] hover:text-[#1B1B24]';
   const activeTint = isNight
-    ? 'bg-[#1E3A5F] text-[#E0E7FF]'
+    ? 'bg-[#2563EB]/30 text-[#E0E7FF]'
     : 'bg-[#EFF6FF] text-[#2563EB]';
   const dividerBg = isNight ? 'bg-[#35343E]' : isSepia ? 'bg-[#DFD2BE]' : 'bg-[#E5E7EB]';
   const menuPanelTone = isNight
@@ -1162,7 +1162,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
             <div className={`h-4 w-px ${dividerBg}`} aria-hidden="true" />
 
             <div className="flex items-center gap-2 shrink-0">
-              <div className="w-7 h-7 rounded-md bg-[#2563EB] dark:bg-[#1E3A8A] text-white flex items-center justify-center shadow-sm p-1">
+              <div className="w-7 h-7 rounded-md bg-[#2563EB] text-white flex items-center justify-center shadow-sm p-1">
                 <img src={BTEC_DOC_LOGO_DATA_URI} alt="" className="w-4 h-4 object-contain" />
               </div>
               <span className="font-headline font-semibold text-[13px] tracking-tight hidden sm:inline">
@@ -1405,7 +1405,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                           type="button"
                           onClick={() => setReadingTheme(m)}
                           className={`py-1.5 rounded-md font-semibold capitalize transition-colors ${
-                            readingTheme === m ? 'bg-[#2563EB] dark:bg-[#1E3A8A] text-white' : subtleHover
+                            readingTheme === m ? 'bg-[#2563EB] text-white' : subtleHover
                           }`}
                         >
                           {m === 'night' ? 'Dark' : m}
@@ -1640,7 +1640,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           <button
             type="button"
             onClick={() => void runSearch(searchQuery)}
-            className="px-3 py-1 rounded-md bg-[#2563EB] hover:bg-[#2563EB] dark:bg-[#1E3A8A] text-white text-[12px] font-semibold"
+            className="px-3 py-1 rounded-md bg-[#2563EB] hover:bg-[#2563EB] text-white text-[12px] font-semibold"
           >
             {searching ? '...' : 'Find'}
           </button>
@@ -1752,7 +1752,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
       {/* Active Tool Helper Pill (Snapshot / Add Text / Draw) */}
       {(tool === 'snapshot' || tool === 'text' || tool === 'draw') && showToolbars && !useIframeFallback && (
-        <div className="flex items-center justify-center gap-2 px-3 py-1 bg-[#2563EB] dark:bg-[#1E3A8A] text-white text-[11.5px] font-medium shrink-0">
+        <div className="flex items-center justify-center gap-2 px-3 py-1 bg-[#2563EB] text-white text-[11.5px] font-medium shrink-0">
           <span>
             {tool === 'snapshot'
               ? 'Drag a rectangle over any PDF region to copy & save PNG snapshot.'
@@ -1916,7 +1916,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                       <button
                         type="button"
                         onClick={() => setNoteModalOpen(true)}
-                        className="w-full py-2 rounded-lg bg-[#2563EB] hover:bg-[#2563EB] dark:bg-[#1E3A8A] text-white text-[12px] font-semibold"
+                        className="w-full py-2 rounded-lg bg-[#2563EB] hover:bg-[#2563EB] text-white text-[12px] font-semibold"
                       >
                         + Add Comment on Page {currentPage}
                       </button>
@@ -1998,7 +1998,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         <button
                           type="button"
                           onClick={handleDownload}
-                          className="w-full py-2 rounded-lg bg-[#2563EB] hover:bg-[#2563EB] dark:bg-[#1E3A8A] text-white font-semibold"
+                          className="w-full py-2 rounded-lg bg-[#2563EB] hover:bg-[#2563EB] text-white font-semibold"
                         >
                           Download PDF
                         </button>
@@ -2342,7 +2342,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
             {/* Toast Pill */}
             {toast && (
-              <div className="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-[#2563EB] dark:bg-[#1E3A8A] text-white text-[12px] font-semibold shadow-lg pointer-events-none">
+              <div className="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-[#2563EB] text-white text-[12px] font-semibold shadow-lg pointer-events-none">
                 {toast}
               </div>
             )}
@@ -2378,7 +2378,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
               <button type="button" onClick={() => setTextDraft(null)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${subtleHover}`}>
                 Cancel
               </button>
-              <button type="button" onClick={saveTextAnnotation} className="px-4 py-1.5 rounded-lg bg-[#2563EB] dark:bg-[#1E3A8A] text-white text-xs font-semibold">
+              <button type="button" onClick={saveTextAnnotation} className="px-4 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold">
                 Add Text
               </button>
             </div>
@@ -2408,7 +2408,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
               <button type="button" onClick={() => setNoteModalOpen(false)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${subtleHover}`}>
                 Cancel
               </button>
-              <button type="button" onClick={addNote} className="px-4 py-1.5 rounded-lg bg-[#2563EB] dark:bg-[#1E3A8A] text-white text-xs font-semibold">
+              <button type="button" onClick={addNote} className="px-4 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold">
                 Save Comment
               </button>
             </div>
@@ -2527,7 +2527,7 @@ function RailBtn({
     >
       <Icon name={icon} className="text-[18px]" />
       {badge && badge > 0 ? (
-        <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-3.5 px-1 rounded-full bg-[#2563EB] dark:bg-[#1E3A8A] text-white text-[9px] font-bold flex items-center justify-center">
+        <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-3.5 px-1 rounded-full bg-[#2563EB] text-white text-[9px] font-bold flex items-center justify-center">
           {badge > 9 ? '9+' : badge}
         </span>
       ) : null}
@@ -2677,7 +2677,7 @@ function SignaturePadModal({
               onClick={() => {
                 if (padRef.current) onInsert(padRef.current.toDataURL('image/png'));
               }}
-              className="px-4 py-1.5 rounded-lg bg-[#2563EB] dark:bg-[#1E3A8A] text-white text-xs font-semibold disabled:opacity-40"
+              className="px-4 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold disabled:opacity-40"
             >
               Insert Signature
             </button>
@@ -2777,7 +2777,7 @@ function PdfThumbnail({
       onClick={onSelect}
       className={`p-1 rounded-lg border-2 transition-all relative ${
         active
-          ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1E3A5F]'
+          ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#2563EB]/25'
           : 'border-[#E5E7EB] dark:border-[#35343E] hover:border-[#2563EB]/50'
       }`}
     >

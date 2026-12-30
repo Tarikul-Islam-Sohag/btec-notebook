@@ -42,7 +42,7 @@ export function CanvasHeader({
   }
 
   return (
-    <header className="flex flex-col gap-3 p-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white shadow-sm">
+    <header className="flex flex-col gap-3 p-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm">
       {/* Row 1: Title + Right Controls */}
       <div className="flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2 min-w-0 flex-1">

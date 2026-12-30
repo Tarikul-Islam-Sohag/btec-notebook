@@ -55,7 +55,7 @@ export function QuestionbankPage({
                 onClick={() => setDeptFilter(d)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors ${
                   active
-                    ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white shadow-sm'
+                    ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm'
                     : 'bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#474556] dark:text-[#A3A3A3]'
                 }`}
               >
@@ -93,7 +93,7 @@ export function QuestionbankPage({
                 onClick={() => setCategoryFilter(cat)}
                 className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-colors ${
                   active
-                    ? 'bg-card-lavender text-brand-purple dark:bg-[#1E3A8A]/45 dark:text-[#60A5FA]'
+                    ? 'bg-card-lavender text-brand-purple dark:bg-[#2563EB]/25 dark:text-[#60A5FA]'
                     : 'bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#64748B] dark:text-[#9CA3AF]'
                 }`}
               >
@@ -125,7 +125,7 @@ export function QuestionbankPage({
           <button
             type="button"
             onClick={onAddFile}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white text-xs font-semibold shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white text-xs font-semibold shadow-sm"
           >
             <Icon name="upload_file" className="text-[17px]" />
             <span>Submit PDF</span>

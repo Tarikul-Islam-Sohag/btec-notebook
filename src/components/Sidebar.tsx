@@ -37,7 +37,7 @@ export function Sidebar({
           onClick={() => onNavigate('home')}
           className="flex items-center gap-2.5 px-2 text-left rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white flex items-center justify-center shrink-0 shadow-sm">
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white flex items-center justify-center shrink-0 shadow-sm">
             <Icon name="menu_book" className="text-[20px]" filled />
           </span>
           <span className="flex flex-col min-w-0">
@@ -80,7 +80,7 @@ export function Sidebar({
                 aria-current={active ? 'page' : undefined}
                 className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl font-label text-sm font-semibold transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                   active
-                    ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white shadow-sm'
+                    ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm'
                     : 'text-[#475569] dark:text-[#A3A3A3] hover:bg-card-lavender/70 dark:hover:bg-[#0F172A]'
                 }`}
               >
@@ -124,7 +124,7 @@ export function Sidebar({
             className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-card-lavender/70 dark:bg-[#18181B] border border-brand-purple/20 dark:border-[#27272A] hover:border-brand-purple/50 transition-colors text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span className="flex items-center gap-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] dark:from-[#1E3A8A] dark:to-[#172554] text-white flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white flex items-center justify-center shrink-0">
                 <Icon name="download" className="text-[18px]" />
               </span>
               <span className="flex flex-col min-w-0">

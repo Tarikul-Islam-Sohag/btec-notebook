@@ -153,7 +153,7 @@ fun HomeScreen(
                             icon = Icons.Outlined.Description,
                             bg = if (darkMode) Color(0xFF0B162B) else BtecColors.CardLavender,
                             iconBg = BtecColors.IconPurple,
-                            border = if (darkMode) Color(0xFF1E3A5F) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else Color.Transparent,
                             onClick = { onNavigateTab(AppTab.NOTES) },
                         )
                         StitchQuickCard(
@@ -163,7 +163,7 @@ fun HomeScreen(
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             bg = if (darkMode) Color(0xFF0D1626) else BtecColors.CardSky,
                             iconBg = BtecColors.IconBlue,
-                            border = if (darkMode) Color(0xFF1E3A5F) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else Color.Transparent,
                             onClick = { onNavigateTab(AppTab.SYLLABUS) },
                         )
                     }
@@ -203,7 +203,7 @@ fun HomeScreen(
                             icon = Icons.Outlined.UploadFile,
                             bg = if (darkMode) Color(0xFF0B162B) else Color(0xFFEFF6FF),
                             iconBg = Color(0xFF2563EB),
-                            border = if (darkMode) Color(0xFF1E3A5F) else Color.Transparent,
+                            border = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.4f) else Color.Transparent,
                             onClick = onQuickAdd,
                         )
                         StitchQuickCard(
@@ -307,7 +307,7 @@ fun HomeScreen(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = if (darkMode) Color(0xFF172554) else Color(0xFFDBEAFE),
+                                color = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.25f) else Color(0xFFDBEAFE),
                             ) {
                                 Text(
                                     text = DrivePdfPageCounts.formatCompactBadge(recentPages, item.platform),
@@ -1551,7 +1551,7 @@ fun QuestionbankScreen(
                         }
                         Surface(
                             shape = CircleShape,
-                            color = if (darkMode) Color(0xFF172554) else Color(0xFFDBEAFE),
+                            color = if (darkMode) Color(0xFF2563EB).copy(alpha = 0.25f) else Color(0xFFDBEAFE),
                         ) {
                             Text(
                                 text = DrivePdfPageCounts.formatCompactBadge(qbPages, item.platform),
