@@ -30,6 +30,11 @@ declare global {
         bytes?: Uint8Array;
         error?: string;
       }>;
+      getPdfPageCount?: (payload: { url: string }) => Promise<{
+        ok: boolean;
+        pageCount?: number;
+        error?: string;
+      }>;
       onAuthToken: (
         callback: (payload: { idToken?: string; accessToken?: string }) => void
       ) => () => void;

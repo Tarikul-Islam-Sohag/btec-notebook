@@ -1,10 +1,16 @@
-import type { Platform } from '../types';
+import { useEffect, useState } from 'react';
+import type { Platform, ResourceCategory } from '../types';
 import { formatDisplayDate } from '../types';
 import { getResourcePastel } from '../lib/pastels';
 import { recordRecentViewed } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
-import { formatPageLabel, resolvePageCount } from '../lib/pdfPageCount';
 import { openReportPdf } from '../lib/openReport';
+import {
+  formatPageLabel,
+  resolvePageCount,
+  saveCachedPageCount,
+  subscribePageCountDetected,
+} from '../lib/pdfPageCount';
 import { Icon } from './Icons';
 
 interface ResourceCardProps {
@@ -20,6 +26,45 @@ interface ResourceCardProps {
   colorIndex?: number;
 }
 
+// Lightweight global queue so desktop auto-probes page counts without flooding Google Drive
+const probeQueue: Array<() => Promise<void>> = [];
+const queuedUrls = new Set<string>();
+let activeProbes = 0;
+const MAX_CONCURRENT_PROBES = 3;
+
+function enqueuePageCountProbe(url: string) {
+  if (
+    queuedUrls.has(url) ||
+    typeof window === 'undefined' ||
+    typeof window.btecDesktop?.getPdfPageCount !== 'function'
+  ) {
+    return;
+  }
+  queuedUrls.add(url);
+  probeQueue.push(async () => {
+    try {
+      const res = await window.btecDesktop!.getPdfPageCount!({ url });
+      if (res?.ok && typeof res.pageCount === 'number' && res.pageCount > 0) {
+        saveCachedPageCount(url, res.pageCount);
+      }
+    } catch {
+      // silent background probe failure
+    }
+  });
+  drainProbeQueue();
+}
+
+function drainProbeQueue() {
+  while (activeProbes < MAX_CONCURRENT_PROBES && probeQueue.length > 0) {
+    const job = probeQueue.shift()!;
+    activeProbes++;
+    void job().finally(() => {
+      activeProbes--;
+      drainProbeQueue();
+    });
+  }
+}
+
 export function ResourceCard({
   title,
   description,
@@ -33,7 +78,28 @@ export function ResourceCard({
   colorIndex = 0,
 }: ResourceCardProps) {
   const tone = pastelClass ?? getResourcePastel(colorIndex);
-  const pageLabel = formatPageLabel(resolvePageCount(url, pageCount));
+  const [liveCount, setLiveCount] = useState<number | undefined>(() =>
+    resolvePageCount(url, pageCount)
+  );
+
+  useEffect(() => {
+    const resolved = resolvePageCount(url, pageCount);
+    setLiveCount(resolved);
+    if (!resolved && /^https:\/\/drive\.google\.com\//i.test(url)) {
+      enqueuePageCountProbe(url);
+    }
+  }, [url, pageCount]);
+
+  useEffect(() => {
+    return subscribePageCountDetected((detail) => {
+      if (detail.url === url && detail.pageCount > 0) {
+        setLiveCount(detail.pageCount);
+      }
+    });
+  }, [url]);
+
+  const pageLabel = formatPageLabel(liveCount);
+  const fileKind = /^pptx/i.test(description || '') ? 'PPTX' : 'PDF';
 
   return (
     <a
@@ -47,7 +113,7 @@ export function ResourceCard({
           platform,
           url,
           category,
-          pageCount: resolvePageCount(url, pageCount),
+          pageCount: liveCount,
         });
         if (openInAppPdf(title, url)) {
           e.preventDefault();
@@ -60,11 +126,6 @@ export function ResourceCard({
           {formatDisplayDate(uploadDate)}
         </span>
         <div className="flex items-center gap-1 shrink-0">
-          {pageLabel && (
-            <span className="font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#000000]/70 text-[#0F172A] dark:text-[#E2E8F0]">
-              {pageLabel}
-            </span>
-          )}
           <button
             type="button"
             title="Report PDF (remove / move / rename)"
@@ -76,7 +137,7 @@ export function ResourceCard({
                 title,
                 url,
                 subjectCode,
-                category: (category as import('../types').ResourceCategory) || 'Class Notes',
+                category: (category as ResourceCategory) || 'Class Notes',
               });
             }}
             className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 transition-colors opacity-75 hover:opacity-100"
@@ -102,8 +163,8 @@ export function ResourceCard({
       </div>
 
       <footer className="flex items-center justify-between gap-2 pt-1">
-        <span className="font-mono text-[11px] font-medium px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#000000]/80 text-[#0F172A] dark:text-[#FFFFFF] shrink-0">
-          {platform === 'Drive' ? 'Google Drive' : 'Telegram'}
+        <span className="font-mono text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#000000]/80 text-[#0F172A] dark:text-[#FFFFFF] shrink-0 tabular-nums">
+          {pageLabel ?? fileKind}
         </span>
         {category && (
           <span className="font-label text-[11px] font-semibold truncate opacity-90">

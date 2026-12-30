@@ -1,9 +1,9 @@
 {
   "versionCode": 25,
   "versionName": "2.17.1",
-  "desktopVersion": "2.20.0",
+  "desktopVersion": "2.21.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Desktop v2.20.0: Added community PDF Report system (anyone can report a PDF to Remove, Move/Change Subject, or Change Title/Topic) with Admin Panel Reports tab review & approval workflow.",
+  "changelog": "Desktop v2.21.0: Auto-detects & displays total PDF page count BEFORE opening; replaces 'Google Drive' pill on resource cards with page count (e.g. '12 pages'); removes Telegram link option (Google Drive links only).",
   "mandatory": false
 }

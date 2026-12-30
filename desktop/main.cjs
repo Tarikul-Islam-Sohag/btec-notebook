@@ -547,6 +547,59 @@ ipcMain.handle('desktop-open-external', async (_event, url) => {
   return false;
 });
 
+const pdfPageCountCache = new Map();
+
+function countPdfPagesFast(buf) {
+  const latin = buf.toString('latin1');
+  // Fast path: match leaf /Type /Page objects (not /Type /Pages)
+  const pageMatches = latin.match(/\/Type\s*\/Page\b(?!s)/g);
+  if (pageMatches && pageMatches.length > 0) {
+    return pageMatches.length;
+  }
+  // Fallback: take highest /Count N inside PDF page tree
+  let maxCount = 0;
+  const countRe = /\/Count\s+(\d+)/g;
+  let m;
+  while ((m = countRe.exec(latin)) !== null) {
+    const n = parseInt(m[1], 10);
+    if (Number.isFinite(n) && n > maxCount && n < 10000) {
+      maxCount = n;
+    }
+  }
+  return maxCount > 0 ? maxCount : null;
+}
+
+ipcMain.handle('desktop-get-pdf-page-count', async (_event, payload) => {
+  try {
+    const rawUrl = typeof payload?.url === 'string' ? payload.url : '';
+    const driveMatch =
+      rawUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/drive\.usercontent\.google\.com\/download\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
+      rawUrl.match(/\/proxy-drive-pdf\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/);
+    const driveId = driveMatch ? driveMatch[1] : '';
+    const cacheKey = driveId || rawUrl;
+    if (pdfPageCountCache.has(cacheKey)) {
+      return { ok: true, pageCount: pdfPageCountCache.get(cacheKey) };
+    }
+    const targetUrl = driveId
+      ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveId)}&export=download&confirm=t`
+      : rawUrl;
+    if (!targetUrl.startsWith('https://') && !targetUrl.startsWith('http://')) {
+      return { ok: false, error: 'Unsupported URL scheme' };
+    }
+    const buf = await fetchPdfBuffer(targetUrl, driveId);
+    const pageCount = countPdfPagesFast(buf);
+    if (pageCount && pageCount > 0) {
+      pdfPageCountCache.set(cacheKey, pageCount);
+      return { ok: true, pageCount };
+    }
+    return { ok: false, error: 'Could not detect page count' };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Page count failed' };
+  }
+});
+
 ipcMain.handle('desktop-fetch-pdf-bytes', async (_event, payload) => {
   try {
     const rawUrl = typeof payload?.url === 'string' ? payload.url : '';

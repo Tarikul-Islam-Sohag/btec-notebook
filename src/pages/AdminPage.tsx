@@ -1265,7 +1265,7 @@ function AdminResourceModal({
     const cleanUrl = url.trim();
     if (!cleanTitle) return setError('Title is required.');
     if (!isValidResourceUrl(cleanUrl)) {
-      return setError('URL must start with https://drive.google.com, docs.google.com, or t.me/');
+      return setError('URL must start with https://drive.google.com/ or https://docs.google.com/');
     }
     if (!editing && !selectedSubject) {
       return setError('Select a valid subject.');
@@ -1335,7 +1335,7 @@ function AdminResourceModal({
           ))}
         </select>
         <input type="text" required maxLength={200} placeholder="File Title" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm" />
-        <input type="url" required maxLength={1000} placeholder="https://drive.google.com/... or https://t.me/..." value={url} onChange={(e) => setUrl(e.target.value)} className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm" />
+        <input type="url" required maxLength={1000} placeholder="https://drive.google.com/..." value={url} onChange={(e) => setUrl(e.target.value)} className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm" />
         <select value={category} onChange={(e) => setCategory(e.target.value as ResourceCategory)} className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3 py-2 text-sm">
           {RESOURCE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>

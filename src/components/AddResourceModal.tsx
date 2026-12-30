@@ -66,7 +66,7 @@ export function AddResourceModal({
       return;
     }
     if (!isValidResourceUrl(cleanUrl)) {
-      setError('Please enter a valid https://drive.google.com, docs.google.com, or t.me link.');
+      setError('Please enter a valid https://drive.google.com or https://docs.google.com link.');
       return;
     }
 
@@ -206,11 +206,11 @@ export function AddResourceModal({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="modal-file-link" className="font-label text-xs font-semibold text-[#0F172A] dark:text-[#FFFFFF]">
-                Drive or Telegram URL
+                Google Drive URL
               </label>
               {detectedPlatform && (
                 <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pastel-blue text-on-pastel-blue dark:bg-sky-900/50 dark:text-sky-200">
-                  {detectedPlatform}
+                  Google Drive
                 </span>
               )}
             </div>
@@ -221,7 +221,7 @@ export function AddResourceModal({
               maxLength={1000}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://drive.google.com/... or https://t.me/..."
+              placeholder="https://drive.google.com/..."
               className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
             />
           </div>

@@ -152,10 +152,7 @@ export function detectPlatform(url: string): Platform {
 
 export function isValidResourceUrl(raw: string): boolean {
   const trimmed = raw.trim();
-  return (
-    /^https:\/\/(drive|docs)\.google\.com\/.+/.test(trimmed) ||
-    /^https:\/\/(t|telegram)\.me\/.+/.test(trimmed)
-  );
+  return /^https:\/\/(drive|docs)\.google\.com\/.+/.test(trimmed);
 }
 
 export function toDrivePreviewUrl(raw: string): string | null {
