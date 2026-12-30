@@ -53,6 +53,11 @@ import { PdfViewerModal } from './components/PdfViewerModal';
 import { ReportPdfModal } from './components/ReportPdfModal';
 import { subscribeOpenInAppPdf, type InAppPdfPayload } from './lib/openViewer';
 import { subscribeOpenReportPdf, type ReportPdfTarget } from './lib/openReport';
+import {
+  pushTabHistoryEntry,
+  registerTabBackListener,
+  useBackHandler,
+} from './lib/backNav';
 import { isRunningAsApp } from './lib/appEnv';
 import { subscribePageCountDetected } from './lib/pdfPageCount';
 import { readPublicCache, writePublicCache } from './lib/firestoreCache';
@@ -79,6 +84,7 @@ const PAGE_META: Record<AppTab, { title: string; placeholder: string }> = {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('home');
+  const [tabHistory, setTabHistory] = useState<AppTab[]>([]);
   const [communityTab, setCommunityTab] = useState<CommunityTab>('blood');
   const [notesInitialDept, setNotesInitialDept] = useState<DepartmentCode | null>(null);
   const [notesInitialSubject, setNotesInitialSubject] = useState<Subject | null>(null);
@@ -125,6 +131,29 @@ export default function App() {
   const [desktopAuthBusy, setDesktopAuthBusy] = useState(false);
   const [activePdf, setActivePdf] = useState<InAppPdfPayload | null>(null);
   const [reportTarget, setReportTarget] = useState<ReportPdfTarget | null>(null);
+
+  // Mobile/browser Back navigation stack for tabs (no push/back race) & every modal/viewer
+  useEffect(() => {
+    return registerTabBackListener(() => {
+      if (tabHistory.length > 0) {
+        const prevTab = tabHistory[tabHistory.length - 1];
+        setTabHistory((prev) => prev.slice(0, -1));
+        setActiveTab(prevTab);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return true;
+      }
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        return true;
+      }
+      return false;
+    });
+  }, [activeTab, tabHistory]);
+  useBackHandler(activePdf !== null, () => setActivePdf(null));
+  useBackHandler(reportTarget !== null, () => setReportTarget(null));
+  useBackHandler(addModalState.open, () => setAddModalState((prev) => ({ ...prev, open: false })));
+  useBackHandler(downloadModalOpen, () => setDownloadModalOpen(false));
   const [desktopUpdate, setDesktopUpdate] = useState<{
     currentVersion: string;
     latestVersion: string;
@@ -507,6 +536,14 @@ export default function App() {
     if (opts?.subject) {
       setNotesInitialSubject(opts.subject);
       setNotesInitialDept(opts.subject.department);
+    }
+    if (tab !== activeTab) {
+      if (tab === 'home') {
+        setTabHistory([]);
+      } else {
+        setTabHistory((prev) => [...prev.slice(-15), activeTab]);
+        pushTabHistoryEntry(tab);
+      }
     }
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });

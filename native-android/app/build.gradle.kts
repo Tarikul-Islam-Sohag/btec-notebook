@@ -24,8 +24,8 @@ android {
         applicationId = "bd.edu.btec.notebook"
         minSdk = 24
         targetSdk = 35
-        versionCode = 26
-        versionName = "2.18.0"
+        versionCode = 27
+        versionName = "2.19.0"
     }
 
     signingConfigs {

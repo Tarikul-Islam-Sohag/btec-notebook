@@ -5,6 +5,7 @@ import { resolveEmbedUrl } from '../lib/openViewer';
 import { formatPageBadge, resolvePageCount, subscribePageCountDetected } from '../lib/pdfPageCount';
 import { loadPinnedFiles, onPinnedUpdated, unpinFile, type PinnedFileItem } from '../lib/pinnedFiles';
 import { recordRecentViewed } from '../lib/recentViewed';
+import { useBackHandler } from '../lib/backNav';
 
 interface SavedPageProps {
   searchQuery: string;
@@ -14,6 +15,8 @@ interface SavedPageProps {
 export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
   const [items, setItems] = useState<PinnedFileItem[]>(() => loadPinnedFiles());
   const [viewer, setViewer] = useState<PinnedFileItem | null>(null);
+
+  useBackHandler(viewer !== null, () => setViewer(null));
 
   useEffect(() => {
     const unsubPin = onPinnedUpdated(() => setItems(loadPinnedFiles()));

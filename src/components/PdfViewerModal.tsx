@@ -6,6 +6,7 @@ import { Icon } from './Icons';
 import { isFilePinned, togglePinnedFile } from '../lib/pinnedFiles';
 import { saveCachedPageCount } from '../lib/pdfPageCount';
 import { openReportPdf } from '../lib/openReport';
+import { useBackHandler } from '../lib/backNav';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -170,6 +171,21 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   // Sticky note composer
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
+
+  // Close internal PDF reader overlays on mobile Back before closing the reader itself
+  const hasInternalOverlay =
+    moreMenuOpen || noteModalOpen || searchOpen || annotBarOpen || sidebarOpen;
+  useBackHandler(hasInternalOverlay, () => {
+    if (moreMenuOpen) setMoreMenuOpen(false);
+    else if (noteModalOpen) setNoteModalOpen(false);
+    else if (searchOpen) setSearchOpen(false);
+    else if (annotBarOpen) {
+      setAnnotBarOpen(false);
+      setAnnotTool('none');
+    } else if (sidebarOpen) {
+      setSidebarOpen(false);
+    }
+  });
 
   // Native text selection quick actions
   const [selectedText, setSelectedText] = useState('');

@@ -3,6 +3,7 @@ import { DEPT_ORDER, RESOURCE_CATEGORIES, formatCategoryLabel, type DepartmentCo
 import { DEPT_PASTEL } from '../lib/pastels';
 import { Icon } from '../components/Icons';
 import { ResourceCard } from '../components/ResourceCard';
+import { useBackHandler } from '../lib/backNav';
 
 interface NotesPageProps {
   subjects: Subject[];
@@ -30,6 +31,11 @@ export function NotesPage({
   const [selectedTerm, setSelectedTerm] = useState<number>(initialSubject?.term ?? 1);
   const [openedSubject, setOpenedSubject] = useState<Subject | null>(initialSubject ?? null);
   const [activeCategory, setActiveCategory] = useState<'All' | ResourceCategory>('All');
+
+  useBackHandler(openedSubject !== null, () => {
+    setOpenedSubject(null);
+    setActiveCategory('All');
+  });
 
   useEffect(() => {
     if (initialSubject) {

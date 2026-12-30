@@ -18,6 +18,7 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.provider.MediaStore
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -526,6 +527,23 @@ fun PdfViewerScreen(
     var annotColorHex by remember { mutableLongStateOf(HIGHLIGHT_SWATCHES[0]) }
     var noteDialogOpen by remember { mutableStateOf(false) }
     var noteDraft by remember { mutableStateOf("") }
+
+    // Intercept system Back for internal sheets/menus/drawers before closing the PDF viewer itself
+    val hasInternalPdfOverlay = moreMenuExpanded || noteDialogOpen || goToPageDialogOpen || toolsSheetOpen || searchOpen || annotBarOpen || drawerOpen
+    BackHandler(enabled = hasInternalPdfOverlay) {
+        when {
+            moreMenuExpanded -> moreMenuExpanded = false
+            noteDialogOpen -> noteDialogOpen = false
+            goToPageDialogOpen -> goToPageDialogOpen = false
+            toolsSheetOpen -> toolsSheetOpen = false
+            searchOpen -> searchOpen = false
+            annotBarOpen -> {
+                annotBarOpen = false
+                annotTool = PdfAnnotTool.NONE
+            }
+            drawerOpen -> drawerOpen = false
+        }
+    }
 
     var bookmarks by remember(progressKey) { mutableStateOf(loadBookmarks(progressPrefs, progressKey)) }
     var notes by remember(progressKey) { mutableStateOf(loadNotes(progressPrefs, progressKey)) }

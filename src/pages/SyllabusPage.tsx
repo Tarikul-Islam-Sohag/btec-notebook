@@ -7,6 +7,7 @@ import { PdfViewerModal } from '../components/PdfViewerModal';
 import { formatPageBadge, resolvePageCount } from '../lib/pdfPageCount';
 import { SYLLABUS_PAGE_COUNTS } from '../lib/syllabusPageCounts';
 import { recordRecentViewed } from '../lib/recentViewed';
+import { useBackHandler } from '../lib/backNav';
 
 interface SyllabusPageProps {
   syllabus: SyllabusItem[];
@@ -27,6 +28,8 @@ export function SyllabusPage({ syllabus, loading }: SyllabusPageProps) {
     return saved && (DEPT_ORDER as readonly string[]).includes(saved) ? (saved as DepartmentCode) : 'YE';
   });
   const [viewerItem, setViewerItem] = useState<SyllabusItem | null>(null);
+
+  useBackHandler(viewerItem !== null, () => setViewerItem(null));
 
   function pickDept(dept: DepartmentCode) {
     setSelectedDept(dept);

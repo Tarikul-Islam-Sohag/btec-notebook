@@ -128,11 +128,34 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         prefs.edit().putInt("last_term", t).apply()
     }
 
-    BackHandler(enabled = pdfTarget != null || openedSubject != null) {
-        if (pdfTarget != null) {
-            pdfTarget = null
-        } else {
-            openedSubject = null
+    var addModalOpen by remember { mutableStateOf(false) }
+    var addModalSubject by remember { mutableStateOf<Subject?>(null) }
+    var addModalCategory by remember { mutableStateOf("Class Notes") }
+    var pendingOpenAddAfterLogin by remember { mutableStateOf(false) }
+
+    val tabBackStack = remember { mutableStateListOf<AppTab>() }
+
+    fun navigateToTab(next: AppTab) {
+        openedSubject = null
+        if (next != activeTab) {
+            if (next == AppTab.HOME) {
+                tabBackStack.clear()
+            } else {
+                if (tabBackStack.size > 15) tabBackStack.removeAt(0)
+                tabBackStack.add(activeTab)
+            }
+            activeTab = next
+        }
+    }
+
+    // Intercept Android Back button/gesture across every screen, modal, PDF viewer, and tab
+    BackHandler(enabled = pdfTarget != null || addModalOpen || openedSubject != null || tabBackStack.isNotEmpty() || activeTab != AppTab.HOME) {
+        when {
+            pdfTarget != null -> pdfTarget = null
+            addModalOpen -> addModalOpen = false
+            openedSubject != null -> openedSubject = null
+            tabBackStack.isNotEmpty() -> activeTab = tabBackStack.removeAt(tabBackStack.lastIndex)
+            activeTab != AppTab.HOME -> activeTab = AppTab.HOME
         }
     }
 
@@ -162,11 +185,6 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
 
     var pendingResources by remember { mutableStateOf<List<ResourceItem>>(emptyList()) }
     var pendingLabs by remember { mutableStateOf<List<LabReportItem>>(emptyList()) }
-
-    var addModalOpen by remember { mutableStateOf(false) }
-    var addModalSubject by remember { mutableStateOf<Subject?>(null) }
-    var addModalCategory by remember { mutableStateOf("Class Notes") }
-    var pendingOpenAddAfterLogin by remember { mutableStateOf(false) }
 
     var updateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var updateDismissed by remember { mutableStateOf(false) }
@@ -478,18 +496,17 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         user = null
                         isAdmin = false
                         openedSubject = null
+                        tabBackStack.clear()
                         activeTab = AppTab.HOME
                         scope.launch { snackbarHostState.showSnackbar("Signed out.") }
                     },
                     onOpenAdmin = {
                         if (isAdmin) {
-                            openedSubject = null
-                            activeTab = AppTab.ADMIN
+                            navigateToTab(AppTab.ADMIN)
                         }
                     },
                     onLogoClick = {
-                        openedSubject = null
-                        activeTab = AppTab.HOME
+                        navigateToTab(AppTab.HOME)
                     },
                     showSearchBar = activeTab != AppTab.SYLLABUS,
                 )
@@ -497,10 +514,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
             bottomBar = {
                 BtecBottomNav(
                     activeTab = if (activeTab == AppTab.ADMIN) AppTab.HOME else activeTab,
-                    onSelect = {
-                        openedSubject = null
-                        activeTab = it
-                    },
+                    onSelect = { navigateToTab(it) },
                 )
             },
         ) { innerPadding ->
@@ -540,13 +554,11 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         onClearRecent = ::clearViewed,
                         onNavigateDept = { dept ->
                             updateDept(dept)
-                            openedSubject = null
-                            activeTab = AppTab.NOTES
+                            navigateToTab(AppTab.NOTES)
                         },
                         onOpenSubject = { subj -> openedSubject = subj },
                         onNavigateTab = { tab ->
-                            openedSubject = null
-                            activeTab = tab
+                            navigateToTab(tab)
                         },
                         onQuickAdd = { requestAddFile(null, "Class Notes") },
                     )
@@ -572,7 +584,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
                         darkMode = darkMode,
                         onOpenPinned = ::openRecentItem,
                         onUnpin = ::unpinPdf,
-                        onBrowseNotes = { activeTab = AppTab.NOTES },
+                        onBrowseNotes = { navigateToTab(AppTab.NOTES) },
                     )
 
                     activeTab == AppTab.QUESTIONBANK -> QuestionbankScreen(
