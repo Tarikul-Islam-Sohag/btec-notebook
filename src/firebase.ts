@@ -234,13 +234,16 @@ export async function signInWithGoogle(): Promise<SignInResult> {
     const message = err instanceof Error ? err.message : 'Unable to sign in with Google.';
 
     if (NO_REDIRECT_CODES.has(code)) {
+      const inIframe = typeof window !== 'undefined' && window.self !== window.top;
       return {
         user: null,
-        needsExternalBrowser: true,
+        needsExternalBrowser: inIframe,
         errorMessage:
           code === 'auth/unauthorized-domain'
             ? 'This domain is not yet authorized for Google Sign-In. Open in a browser tab or wait a minute and reload.'
-            : 'Google Sign-In popup was blocked or closed. Open this app in a full browser tab to sign in.',
+            : inIframe
+              ? 'Google Sign-In popup was blocked or closed. Open this app in a full browser tab to sign in.'
+              : 'Google Sign-In was cancelled. Please try again.',
       };
     }
 

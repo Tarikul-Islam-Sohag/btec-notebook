@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type {
   BloodDonor,
   BloodGroup,
@@ -1180,6 +1180,14 @@ function ModalShell({
   busy: boolean;
   children: React.ReactNode;
 }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F172A]/45 backdrop-blur-sm p-0 sm:p-4"
@@ -1189,7 +1197,7 @@ function ModalShell({
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0A0A0A] rounded-t-3xl sm:rounded-card border border-[#CBD5E1] dark:border-[#262626] p-6">
+      <div className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0A0A0A] rounded-t-3xl sm:rounded-card border border-[#CBD5E1] dark:border-[#262626] p-6 btec-modal-pop">
         <header className="flex items-center justify-between gap-3 mb-4">
           <h3 className="font-headline font-bold text-lg text-[#0F172A] dark:text-white">{title}</h3>
           <button
@@ -1197,7 +1205,7 @@ function ModalShell({
             onClick={onClose}
             disabled={busy}
             aria-label="Close"
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[#475569] hover:bg-[#F1F5F9] dark:hover:bg-[#262626]"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#475569] dark:text-[#A3A3A3] hover:bg-[#F1F5F9] dark:hover:bg-[#262626] active:scale-95 transition-transform"
           >
             <Icon name="close" className="text-[19px]" />
           </button>

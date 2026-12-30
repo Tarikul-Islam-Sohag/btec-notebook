@@ -38,7 +38,7 @@ export function readPublicCache(maxAgeMs = PUBLIC_CACHE_TTL_MS): PublicDataCache
     ) {
       return null;
     }
-    if (maxAgeMs > 0 && Date.now() - parsed.savedAt > maxAgeMs) {
+    if (maxAgeMs > 0 && (parsed.savedAt > Date.now() || Date.now() - parsed.savedAt > maxAgeMs)) {
       return null;
     }
     return parsed as PublicDataCache;

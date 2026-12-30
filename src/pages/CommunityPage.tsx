@@ -129,20 +129,45 @@ export function CommunityPage({
                 </p>
                 <p className="font-mono text-xs mt-1 flex items-center gap-1.5 text-[#0F172A] dark:text-white">
                   <span
-                    className={`w-2 h-2 rounded-full ${
+                    aria-label={donor.available ? 'Available' : 'Unavailable'}
+                    title={donor.available ? 'Available' : 'Unavailable'}
+                    className={`w-2 h-2 rounded-full shrink-0 ${
                       donor.available ? 'bg-green-500' : 'bg-neutral-400'
                     }`}
                   />
-                  {donor.contactNumber}
+                  <span className="truncate">{donor.contactNumber}</span>
+                  <span
+                    className={`text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
+                      donor.available
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'
+                    }`}
+                  >
+                    {donor.available ? 'Available' : 'Unavailable'}
+                  </span>
                 </p>
               </div>
-              <a
-                href={sanitizeTelHref(donor.contactNumber)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-primary/10 text-primary dark:text-blue-400 font-label text-xs font-bold hover:bg-primary/20 transition-colors shrink-0"
-              >
-                <Icon name="call" className="text-[16px]" />
-                <span>Call</span>
-              </a>
+              {(() => {
+                const telHref = sanitizeTelHref(donor.contactNumber);
+                const validTel = telHref.length > 4;
+                return validTel ? (
+                  <a
+                    href={telHref}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-primary/10 text-primary dark:text-blue-400 font-label text-xs font-bold hover:bg-primary/20 transition-colors active:scale-95 shrink-0"
+                  >
+                    <Icon name="call" className="text-[16px]" />
+                    <span>Call</span>
+                  </a>
+                ) : (
+                  <span
+                    aria-disabled="true"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-neutral-200/70 dark:bg-neutral-800 text-neutral-500 font-label text-xs font-bold shrink-0 cursor-not-allowed"
+                  >
+                    <Icon name="call" className="text-[16px]" />
+                    <span>N/A</span>
+                  </span>
+                );
+              })()}
             </div>
           ))}
         </div>

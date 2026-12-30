@@ -345,7 +345,7 @@ fun ReportPdfDialog(
                 enabled = !busy,
                 shape = RoundedCornerShape(12.dp),
                 colors = if (action == "remove") {
-                    ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48))
+                    ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48), contentColor = Color.White)
                 } else {
                     ButtonDefaults.buttonColors()
                 },

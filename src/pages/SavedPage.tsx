@@ -50,7 +50,9 @@ export function SavedPage({ searchQuery, onBrowseNotes }: SavedPageProps) {
       subjectCode: item.subjectCode,
       platform: item.platform,
       url: item.url,
+      embedUrl: item.embedUrl,
       category: item.category,
+      pageCount: item.pageCount,
     });
     if (item.embedUrl || /drive\.google\.com/i.test(item.url)) {
       const resolved = resolveEmbedUrl(item.url, item.embedUrl);

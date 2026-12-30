@@ -61,9 +61,14 @@ object AppUpdater {
         return File(dir, UPDATE_APK_NAME)
     }
 
+    private fun withCacheBuster(url: String): String {
+        val sep = if (url.contains("?")) "&" else "?"
+        return "${url}${sep}t=${System.currentTimeMillis()}"
+    }
+
     private fun fetchUpdateFromUrl(urlString: String, currentCode: Long): AppUpdateInfo? {
         return try {
-            val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+            val conn = (URL(withCacheBuster(urlString)).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8000
                 readTimeout = 8000
                 useCaches = false
@@ -128,7 +133,7 @@ object AppUpdater {
         val temp = File(target.parentFile, "$UPDATE_APK_NAME.part")
         if (temp.exists()) temp.delete()
 
-        val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+        val conn = (URL(withCacheBuster(apkUrl)).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000
             readTimeout = 30000
             instanceFollowRedirects = true

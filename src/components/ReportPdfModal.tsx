@@ -182,18 +182,18 @@ export function ReportPdfModal({
             onClick={onClose}
             disabled={busy}
             aria-label="Close"
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[#475569] hover:bg-[#F1F5F9] dark:hover:bg-[#262626] shrink-0"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#475569] dark:text-[#A3A3A3] hover:bg-[#F1F5F9] dark:hover:bg-[#262626] shrink-0 active:scale-95 transition-transform"
           >
             <Icon name="close" className="text-[19px]" />
           </button>
         </header>
 
         <div className="rounded-xl bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] p-3 mb-4">
-          <span className="font-mono text-[11px] font-semibold text-primary dark:text-[#B4C5FF] block">
+          <span className="font-mono text-[11px] font-semibold text-primary dark:text-[#60A5FA] block">
             {curDept} L{curLevel}T{curTerm} • {curSubjectCode} • {formatCategoryLabel(curCategory)}
           </span>
           <p className="text-sm font-semibold text-[#0F172A] dark:text-white mt-0.5 line-clamp-2">
-            {target.title}
+            {matchedResource?.title || target.title}
           </p>
         </div>
 

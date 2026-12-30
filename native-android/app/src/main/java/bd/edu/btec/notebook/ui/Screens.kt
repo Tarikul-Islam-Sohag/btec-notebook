@@ -235,7 +235,7 @@ fun HomeScreen(
                             }
                         }
                         TextButton(onClick = { onNavigateTab(AppTab.NOTES) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                            Text("View All", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = BtecColors.BrandPurple)
+                            Text("View All", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -351,7 +351,13 @@ fun HomeScreen(
                 Text("Files (${matchedResources.size})", fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
 
-            if (matchedResources.isEmpty()) {
+            if (loading && matchedResources.isEmpty()) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            } else if (matchedResources.isEmpty()) {
                 item {
                     EmptyStateCard(
                         icon = Icons.Outlined.SearchOff,
@@ -894,6 +900,7 @@ fun BloodScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -923,7 +930,7 @@ fun BloodScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Box(
                                     modifier = Modifier.size(7.dp).clip(CircleShape)
-                                        .background(if (donor.available) BtecColors.Success else MaterialTheme.colorScheme.onSurfaceVariant),
+                                        .background(if (donor.available) (if (darkMode) Color(0xFF22C55E) else BtecColors.Success) else MaterialTheme.colorScheme.onSurfaceVariant),
                                 )
                                 Text(donor.contactNumber, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                             }

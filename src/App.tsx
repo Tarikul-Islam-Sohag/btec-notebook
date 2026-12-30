@@ -200,7 +200,9 @@ export default function App() {
 
   const loadPublicData = useCallback(async (forceRefresh = false) => {
     setLoadError(null);
-    if (!forceRefresh) {
+    if (forceRefresh) {
+      clearPublicCache();
+    } else {
       const cached = readPublicCache();
       if (cached) {
         setDepartments(cached.departments);
@@ -1004,7 +1006,7 @@ export default function App() {
                 </p>
                 <a
                   href={desktopCallbackUrl}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-brand-blue hover:bg-brand-purple text-white font-label text-sm font-semibold transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-primary hover:bg-primary-hover text-white font-label text-sm font-semibold transition-colors"
                 >
                   <Icon name="open_in_new" className="text-[18px]" />
                   <span>Open BTEC NOTEBOOK App</span>
@@ -1290,7 +1292,7 @@ export default function App() {
                     }
                     setDesktopUpdate(null);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-purple text-white text-sm font-semibold shadow-sm transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-sm transition-colors"
                 >
                   <Icon name="download" className="text-[18px]" />
                   <span>Download Update</span>

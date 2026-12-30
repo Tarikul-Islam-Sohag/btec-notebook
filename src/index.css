@@ -185,3 +185,109 @@ input[type='search']::-webkit-search-decoration {
   height: 0;
   display: none;
 }
+
+/* Subtle 60fps GPU-composited UI & Download Animations (transform/opacity/stroke-dashoffset only) */
+@keyframes btecFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes btecModalPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes btecDlBounce {
+  0%, 100% {
+    transform: translate3d(0, -1px, 0);
+  }
+  50% {
+    transform: translate3d(0, 2px, 0);
+  }
+}
+
+@keyframes btecDlSpin {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+@keyframes btecDlCheckDraw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes btecDlPop {
+  0% {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.btec-fade-up {
+  animation: btecFadeUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.btec-modal-pop {
+  animation: btecModalPop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.btec-dl-arrow-anim {
+  animation: btecDlBounce 900ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.btec-dl-ring-spin {
+  transform-origin: center;
+  animation: btecDlSpin 950ms linear infinite;
+}
+
+.btec-dl-check-pop {
+  animation: btecDlPop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.btec-dl-check-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: btecDlCheckDraw 320ms 60ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btec-fade-up,
+  .btec-modal-pop,
+  .btec-dl-arrow-anim,
+  .btec-dl-ring-spin,
+  .btec-dl-check-pop,
+  .btec-dl-check-path {
+    animation: none !important;
+  }
+  .btec-dl-check-path {
+    stroke-dashoffset: 0 !important;
+  }
+}

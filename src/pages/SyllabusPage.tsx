@@ -134,6 +134,7 @@ export function SyllabusPage({ syllabus, searchQuery, loading }: SyllabusPagePro
                           subjectCode: item.subjectCode,
                           platform: 'Drive',
                           url: item.url,
+                          embedUrl: `/download/syllabus/BTEC-Syllabus-${item.department}-L${item.level}-T${item.term}.pdf`,
                           category: 'Syllabus',
                           pageCount: resolvePageCount(
                             item.url,
@@ -142,7 +143,7 @@ export function SyllabusPage({ syllabus, searchQuery, loading }: SyllabusPagePro
                         });
                         setViewerItem(item);
                       }}
-                      className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl font-label text-sm font-semibold transition-all disabled:opacity-40 ${
+                      className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl font-label text-sm font-semibold transition-transform duration-150 active:scale-[0.98] disabled:opacity-40 ${
                         item ? DEPT_PASTEL[selectedDept] : 'bg-[#F1F5F9] dark:bg-[#1A1A1A]'
                       } hover:opacity-90`}
                     >
@@ -152,9 +153,10 @@ export function SyllabusPage({ syllabus, searchQuery, loading }: SyllabusPagePro
                       </span>
                       <span className="inline-flex items-center gap-1 shrink-0">
                         {(() => {
+                          if (!item) return null;
                           const key = `${selectedDept}-L${level}-T${term}`;
                           const badge = formatPageBadge(
-                            resolvePageCount(item?.url || '', item?.pageCount ?? SYLLABUS_PAGE_COUNTS[key])
+                            resolvePageCount(item.url, item.pageCount ?? SYLLABUS_PAGE_COUNTS[key])
                           );
                           return badge ? (
                             <span className="font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-black/50">

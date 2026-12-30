@@ -1,4 +1,5 @@
 import type { Platform } from '../types';
+import { extractDriveFileId } from './openViewer';
 
 export interface PinnedFileItem {
   title: string;
@@ -14,19 +15,35 @@ export interface PinnedFileItem {
 const KEY = 'btec_pinned_pdfs';
 const EVENT = 'btec-pinned-updated';
 
+export function canonicalPdfKey(url: string): string {
+  const driveId = extractDriveFileId(url);
+  return driveId ? `drive:${driveId}` : url.trim();
+}
+
 export function loadPinnedFiles(): PinnedFileItem[] {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((x) => x && typeof x.url === 'string') : [];
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: PinnedFileItem[] = [];
+    for (const x of parsed) {
+      if (!x || typeof x.url !== 'string') continue;
+      const k = canonicalPdfKey(x.url);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(x);
+    }
+    return out;
   } catch {
     return [];
   }
 }
 
 export function isFilePinned(url: string): boolean {
-  return loadPinnedFiles().some((x) => x.url === url);
+  const targetKey = canonicalPdfKey(url);
+  return loadPinnedFiles().some((x) => canonicalPdfKey(x.url) === targetKey);
 }
 
 export function togglePinnedFile(item: Omit<PinnedFileItem, 'pinnedAt'>): {
@@ -34,9 +51,10 @@ export function togglePinnedFile(item: Omit<PinnedFileItem, 'pinnedAt'>): {
   items: PinnedFileItem[];
 } {
   const current = loadPinnedFiles();
-  const exists = current.some((x) => x.url === item.url);
+  const targetKey = canonicalPdfKey(item.url);
+  const exists = current.some((x) => canonicalPdfKey(x.url) === targetKey);
   const next = exists
-    ? current.filter((x) => x.url !== item.url)
+    ? current.filter((x) => canonicalPdfKey(x.url) !== targetKey)
     : [{ ...item, pinnedAt: new Date().toISOString() }, ...current];
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));
@@ -48,7 +66,8 @@ export function togglePinnedFile(item: Omit<PinnedFileItem, 'pinnedAt'>): {
 }
 
 export function unpinFile(url: string): PinnedFileItem[] {
-  const next = loadPinnedFiles().filter((x) => x.url !== url);
+  const targetKey = canonicalPdfKey(url);
+  const next = loadPinnedFiles().filter((x) => canonicalPdfKey(x.url) !== targetKey);
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));
     window.dispatchEvent(new Event(EVENT));
@@ -59,6 +78,13 @@ export function unpinFile(url: string): PinnedFileItem[] {
 }
 
 export function onPinnedUpdated(callback: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY || e.key === null) callback();
+  };
   window.addEventListener(EVENT, callback);
-  return () => window.removeEventListener(EVENT, callback);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(EVENT, callback);
+    window.removeEventListener('storage', onStorage);
+  };
 }

@@ -407,7 +407,13 @@ async function createWindow() {
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
     // Only keep loopback origin inside mainWindow so preload IPC is never exposed to external pages
-    if (!url.startsWith(baseUrl)) {
+    let sameOrigin = false;
+    try {
+      sameOrigin = new URL(url).origin === new URL(baseUrl).origin;
+    } catch {
+      sameOrigin = false;
+    }
+    if (!sameOrigin) {
       event.preventDefault();
       if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     }

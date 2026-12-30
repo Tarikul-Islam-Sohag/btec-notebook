@@ -432,11 +432,12 @@ class BtecRepository {
         when (report.action) {
             "remove" -> moveToTrash("resources", targetResource.id)
             "rename" -> {
-                if (report.suggestedTitle.isNotBlank()) {
-                    db.collection("resources").document(targetResource.id)
-                        .update("title", report.suggestedTitle.trim().take(200))
-                        .await()
+                if (report.suggestedTitle.isBlank()) {
+                    throw IllegalStateException("Report has an empty suggested name.")
                 }
+                db.collection("resources").document(targetResource.id)
+                    .update("title", report.suggestedTitle.trim().take(200))
+                    .await()
             }
             "move" -> {
                 val updates = hashMapOf<String, Any>(

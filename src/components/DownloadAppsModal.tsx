@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icons';
+import { DownloadIconAnim, type DownloadAnimState } from './DownloadIconAnim';
 
 interface VersionInfo {
   versionName: string;
@@ -16,20 +17,44 @@ interface DownloadAppsModalProps {
 }
 
 const DEFAULT_VERSION: VersionInfo = {
-  versionName: '2.17.1',
-  versionCode: 25,
-  desktopVersion: '2.13.0',
+  versionName: '2.26.0',
+  versionCode: 34,
+  desktopVersion: '2.28.0',
   apkUrl: '/download/btec-notebook.apk',
-  desktopUrl: 'https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/latest',
+  desktopUrl: '/download/BTEC-NOTEBOOK-Setup.exe',
 };
 
 export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
   const [info, setInfo] = useState<VersionInfo>(DEFAULT_VERSION);
+  const [dlStates, setDlStates] = useState<Record<'apk' | 'setup' | 'portable', DownloadAnimState>>({
+    apk: 'idle',
+    setup: 'idle',
+    portable: 'idle',
+  });
+  const timersRef = useRef<number[]>([]);
+
+  const triggerDownloadAnim = (key: 'apk' | 'setup' | 'portable') => {
+    setDlStates((prev) => ({ ...prev, [key]: 'downloading' }));
+    const t1 = window.setTimeout(() => {
+      setDlStates((prev) => ({ ...prev, [key]: 'done' }));
+    }, 1100);
+    const t2 = window.setTimeout(() => {
+      setDlStates((prev) => ({ ...prev, [key]: 'idle' }));
+    }, 3400);
+    timersRef.current.push(t1, t2);
+  };
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     let active = true;
-    fetch('/download/version.json', { cache: 'no-cache' })
+    fetch(`/download/version.json?t=${Date.now()}`, { cache: 'no-cache' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: VersionInfo | null) => {
         if (active && data) {
@@ -70,7 +95,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-2xl overflow-hidden"
+        className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] shadow-2xl overflow-hidden btec-modal-pop"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -92,7 +117,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close download modal"
-            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors"
+            className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors active:scale-95"
           >
             <Icon name="close" className="text-[18px]" />
           </button>
@@ -116,17 +141,22 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
                   </span>
                 </div>
                 <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
-                  Android 7.0+ • ~15 MB • Built-in PDF reader & offline cache
+                  Android 7.0+ • ~23 MB • Built-in PDF reader & offline cache
                 </p>
               </div>
             </div>
             <a
               href="/download/btec-notebook.apk"
               download="BTEC-NOTEBOOK.apk"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-colors"
+              onClick={() => triggerDownloadAnim('apk')}
+              className={`group inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-transform duration-150 active:scale-95 ${
+                dlStates.apk === 'done'
+                  ? 'bg-teal-600'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
             >
-              <Icon name="download" className="text-[18px]" />
-              <span>APK</span>
+              <DownloadIconAnim state={dlStates.apk} size={18} />
+              <span>{dlStates.apk === 'done' ? 'Started' : dlStates.apk === 'downloading' ? 'Saving' : 'APK'}</span>
             </a>
           </div>
 
@@ -142,7 +172,7 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
                     Windows App (PC)
                   </h3>
                   <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300 font-mono text-[10px] font-semibold">
-                    v{info.desktopVersion || '2.13.0'}
+                    v{info.desktopVersion || DEFAULT_VERSION.desktopVersion}
                   </span>
                 </div>
                 <p className="text-xs text-[#64748B] dark:text-[#9CA3AF] mt-0.5">
@@ -150,9 +180,13 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
                   <a
                     href="/download/BTEC-NOTEBOOK-Portable.exe"
                     download="BTEC-NOTEBOOK-Portable.exe"
-                    className="font-semibold text-brand-blue dark:text-[#93C5FD] hover:underline"
+                    onClick={() => triggerDownloadAnim('portable')}
+                    className="inline-flex items-center gap-1 font-semibold text-primary dark:text-[#60A5FA] hover:underline"
                   >
-                    Portable (.exe)
+                    <span>Portable (.exe)</span>
+                    {dlStates.portable !== 'idle' && (
+                      <DownloadIconAnim state={dlStates.portable} size={13} />
+                    )}
                   </a>
                 </p>
               </div>
@@ -160,10 +194,15 @@ export function DownloadAppsModal({ open, onClose }: DownloadAppsModalProps) {
             <a
               href="/download/BTEC-NOTEBOOK-Setup.exe"
               download="BTEC-NOTEBOOK-Setup.exe"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-purple text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-colors"
+              onClick={() => triggerDownloadAnim('setup')}
+              className={`group inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-white font-label text-xs sm:text-sm font-semibold shrink-0 shadow-sm transition-transform duration-150 active:scale-95 ${
+                dlStates.setup === 'done'
+                  ? 'bg-teal-600'
+                  : 'bg-primary hover:bg-primary-hover'
+              }`}
             >
-              <Icon name="download" className="text-[18px]" />
-              <span>EXE</span>
+              <DownloadIconAnim state={dlStates.setup} size={18} />
+              <span>{dlStates.setup === 'done' ? 'Started' : dlStates.setup === 'downloading' ? 'Saving' : 'EXE'}</span>
             </a>
           </div>
 

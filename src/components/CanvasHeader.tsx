@@ -37,8 +37,10 @@ export function CanvasHeader({
   onOpenDownloads,
   signingIn,
 }: CanvasHeaderProps) {
-  function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const input = e.currentTarget.querySelector('input');
+    if (input instanceof HTMLInputElement) input.blur();
   }
 
   return (

@@ -55,7 +55,8 @@ export function NotesPage({
   const resCountByCode = useMemo(() => {
     const map = new Map<string, number>();
     for (const r of resources) {
-      map.set(r.subjectCode, (map.get(r.subjectCode) ?? 0) + 1);
+      const k = `${r.department}::${r.subjectCode}`;
+      map.set(k, (map.get(k) ?? 0) + 1);
     }
     return map;
   }, [resources]);
@@ -75,8 +76,8 @@ export function NotesPage({
             s.term === selectedTerm
         );
     return list.sort((a, b) => {
-      const aHas = (resCountByCode.get(a.code) ?? 0) > 0 ? 1 : 0;
-      const bHas = (resCountByCode.get(b.code) ?? 0) > 0 ? 1 : 0;
+      const aHas = (resCountByCode.get(`${a.department}::${a.code}`) ?? 0) > 0 ? 1 : 0;
+      const bHas = (resCountByCode.get(`${b.department}::${b.code}`) ?? 0) > 0 ? 1 : 0;
       return bHas - aHas || a.code.localeCompare(b.code);
     });
   }, [subjects, selectedDept, selectedLevel, selectedTerm, trimmed, resCountByCode]);
@@ -84,7 +85,7 @@ export function NotesPage({
   const subjectResources = useMemo(() => {
     if (!openedSubject) return [];
     return resources
-      .filter((r) => r.subjectCode === openedSubject.code)
+      .filter((r) => r.department === openedSubject.department && r.subjectCode === openedSubject.code)
       .sort((a, b) => b.uploadDate.localeCompare(a.uploadDate));
   }, [resources, openedSubject]);
 
@@ -103,12 +104,15 @@ export function NotesPage({
   // Dedicated full-page Subject Detail View
   if (openedSubject) {
     return (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 btec-fade-up">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setOpenedSubject(null)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] font-label text-xs font-semibold hover:border-primary transition-colors"
+            onClick={() => {
+              setOpenedSubject(null);
+              setActiveCategory('All');
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#0F172A] dark:text-[#FFFFFF] font-label text-xs font-semibold hover:border-primary transition-colors active:scale-95"
           >
             <Icon name="arrow_back" className="text-[17px]" />
             <span>Back to Notes</span>
@@ -322,7 +326,7 @@ export function NotesPage({
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
             {visibleSubjects.map((subj) => {
-              const fileCount = resCountByCode.get(subj.code) ?? 0;
+              const fileCount = resCountByCode.get(`${subj.department}::${subj.code}`) ?? 0;
               return (
                 <button
                   key={subj.id}

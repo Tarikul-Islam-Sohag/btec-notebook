@@ -273,58 +273,60 @@ export function HomePage({
             ) : (
               <div className="flex flex-col gap-2.5">
                 {recentViewed.map((item) => (
-                  <a
+                  <div
                     key={item.url}
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      if (openInAppPdf(item.title, item.url)) {
-                        e.preventDefault();
-                      }
-                    }}
-                    className="flex items-center gap-3.5 p-3 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-brand-purple/50 transition-colors shadow-sm"
+                    className="flex items-center gap-2 p-2.5 sm:p-3 rounded-2xl bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] hover:border-primary/50 transition-colors shadow-sm btec-fade-up"
                   >
-                    <div className="w-12 h-12 rounded-xl bg-card-lavender dark:bg-[#2563EB]/20 text-brand-purple dark:text-[#60A5FA] flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight text-center px-1">
-                      <span className="truncate max-w-full">{item.subjectCode || 'DOC'}</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-title font-bold text-sm text-[#0F172A] dark:text-white truncate">
-                        {item.title}
-                      </h3>
-                      <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">
-                        {formatCategoryLabel(item.category || 'Academic Note')}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {formatPageBadge(resolvePageCount(item.url, item.pageCount)) && (
-                        <span className="px-2 py-1 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1] font-mono text-[10px] font-semibold">
-                          {formatPageBadge(resolvePageCount(item.url, item.pageCount))}
-                        </span>
-                      )}
-                      <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold">
-                        PDF
-                      </span>
-                      <button
-                        type="button"
-                        title="Report PDF"
-                        aria-label="Report PDF"
-                        onClick={(e) => {
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        if (openInAppPdf(item.title, item.url, item.embedUrl)) {
                           e.preventDefault();
-                          e.stopPropagation();
-                          openReportPdf({
-                            title: item.title,
-                            url: item.url,
-                            subjectCode: item.subjectCode || 'UNKNOWN',
-                            category: (item.category as ResourceCategory) || 'Class Notes',
-                          });
-                        }}
-                        className="w-7 h-7 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 text-[#64748B] dark:text-[#A3A3A3]"
-                      >
-                        <Icon name="flag" className="text-[16px]" />
-                      </button>
-                    </div>
-                  </a>
+                        }
+                      }}
+                      className="flex items-center gap-3.5 flex-1 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+                    >
+                      <div className="w-12 h-12 rounded-xl bg-card-lavender dark:bg-[#2563EB]/20 text-brand-purple dark:text-[#60A5FA] flex flex-col items-center justify-center shrink-0 font-mono font-bold text-[10px] leading-tight text-center px-1">
+                        <span className="truncate max-w-full">{item.subjectCode || 'DOC'}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-title font-bold text-sm text-[#0F172A] dark:text-white truncate">
+                          {item.title}
+                        </h3>
+                        <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">
+                          {formatCategoryLabel(item.category || 'Academic Note')}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {formatPageBadge(resolvePageCount(item.url, item.pageCount)) && (
+                          <span className="px-2 py-1 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1] font-mono text-[10px] font-semibold">
+                            {formatPageBadge(resolvePageCount(item.url, item.pageCount))}
+                          </span>
+                        )}
+                        <span className="px-2.5 py-1 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[10px] font-bold">
+                          {item.platform === 'Telegram' ? 'TG' : 'PDF'}
+                        </span>
+                      </div>
+                    </a>
+                    <button
+                      type="button"
+                      title="Report PDF"
+                      aria-label="Report PDF"
+                      onClick={() =>
+                        openReportPdf({
+                          title: item.title,
+                          url: item.url,
+                          subjectCode: item.subjectCode || 'UNKNOWN',
+                          category: (item.category as ResourceCategory) || 'Class Notes',
+                        })
+                      }
+                      className="w-8 h-8 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/15 text-[#64748B] dark:text-[#A3A3A3] shrink-0 active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      <Icon name="flag" className="text-[16px]" />
+                    </button>
+                  </div>
                 ))}
               </div>
             )}

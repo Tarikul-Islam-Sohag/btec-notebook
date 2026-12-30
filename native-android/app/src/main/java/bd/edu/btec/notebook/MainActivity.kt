@@ -212,7 +212,12 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
 
     fun openExternal(url: String) {
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            val uri = Uri.parse(url)
+            if (uri.scheme != "http" && uri.scheme != "https") {
+                scope.launch { snackbarHostState.showSnackbar("Unsupported link scheme.") }
+                return
+            }
+            val intent = Intent(Intent.ACTION_VIEW, uri)
             context.startActivity(intent)
         } catch (_: Exception) {
             scope.launch { snackbarHostState.showSnackbar("No app found to open this link.") }
@@ -222,6 +227,10 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
     fun callNumber(phone: String) {
         try {
             val clean = phone.filter { it.isDigit() || it == '+' }
+            if (clean.isEmpty()) {
+                scope.launch { snackbarHostState.showSnackbar("Invalid phone number.") }
+                return
+            }
             context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$clean")))
         } catch (_: Exception) {
             scope.launch { snackbarHostState.showSnackbar("Could not open dialer.") }
@@ -401,7 +410,7 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         )
 
         val isDriveFile = extractDriveFileId(url) != null
-        val isPdfUrl = url.lowercase().endsWith(".pdf")
+        val isPdfUrl = Regex("\\.pdf(\\?.*)?$", RegexOption.IGNORE_CASE).containsMatchIn(url)
         if (isDriveFile || isPdfUrl) {
             pdfTarget = PdfViewerTarget(
                 title = label,
@@ -1154,7 +1163,7 @@ private fun loadRecentlyViewed(prefs: android.content.SharedPreferences): List<R
 
 private fun saveRecentlyViewed(prefs: android.content.SharedPreferences, items: List<RecentlyViewedItem>) {
     val arr = JSONArray()
-    items.take(15).forEach { item ->
+    items.take(10).forEach { item ->
         arr.put(
             JSONObject().apply {
                 put("title", item.title)
