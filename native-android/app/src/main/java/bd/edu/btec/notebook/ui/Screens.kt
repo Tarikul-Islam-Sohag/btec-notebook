@@ -275,7 +275,7 @@ fun HomeScreen(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (darkMode) Color(0xFFC6BFFF) else BtecColors.BrandPurple,
+                                    color = if (darkMode) Color(0xFF60A5FA) else BtecColors.BrandPurple,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
