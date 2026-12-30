@@ -1,7 +1,7 @@
 {
   "versionCode": 30,
   "versionName": "2.22.0",
-  "desktopVersion": "2.25.0",
+  "desktopVersion": "2.26.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
   "changelog": "Android v2.22.0: Preserves exact scroll position & filters when pressing Back from a PDF or Subject view (and across tab switches) by keeping lists mounted beneath full-screen overlays.",

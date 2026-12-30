@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type TouchEvent as ReactTouchEvent,
+} from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -17,23 +26,58 @@ interface PdfViewerModalProps {
   onClose: () => void;
 }
 
-type ReadingTheme = 'light' | 'night' | 'sepia';
-type ViewMode = 'vertical' | 'horizontal';
-type SidebarTab = 'thumbnails' | 'outline' | 'bookmarks' | 'notes';
-type AnnotationTool = 'none' | 'highlight' | 'underline' | 'strikethrough';
+type ReadingTheme = 'light' | 'sepia' | 'night';
+type ViewMode = 'single' | 'continuous' | 'dual';
+type SidebarTab = 'toc' | 'bookmarks' | 'thumbnails' | 'notes' | 'search' | 'info';
+type ToolMode =
+  | 'hand'
+  | 'select'
+  | 'snapshot'
+  | 'highlight'
+  | 'underline'
+  | 'strikethrough'
+  | 'draw'
+  | 'text';
 type FitMode = 'width' | 'page';
+type MenuId = 'file' | 'edit' | 'view' | 'annotate' | 'tools' | 'help' | 'zoom' | 'settings' | null;
 
-interface StrokeAnnotation {
-  id: string;
-  page: number;
-  tool: Exclude<AnnotationTool, 'none'>;
-  color: string;
-  /** Normalized 0..1 coordinates relative to page box */
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-}
+type PdfAnnotation =
+  | {
+      id: string;
+      kind: 'highlight' | 'underline' | 'strikethrough';
+      page: number;
+      color: string;
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+    }
+  | {
+      id: string;
+      kind: 'draw';
+      page: number;
+      color: string;
+      points: { x: number; y: number }[];
+    }
+  | {
+      id: string;
+      kind: 'text';
+      page: number;
+      color: string;
+      x: number;
+      y: number;
+      text: string;
+    }
+  | {
+      id: string;
+      kind: 'signature';
+      page: number;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      dataUrl: string;
+    };
 
 interface StickyNote {
   id: string;
@@ -54,12 +98,22 @@ interface SearchMatch {
   indexInPage: number;
 }
 
-const HIGHLIGHT_COLORS = [
-  { id: 'yellow', label: 'Amber', hex: '#FDE68A' },
-  { id: 'mint', label: 'Mint', hex: '#A7F3D0' },
-  { id: 'sky', label: 'Sky', hex: '#BAE6FD' },
-  { id: 'rose', label: 'Rose', hex: '#FECDD3' },
-];
+// Exact 5 highlight swatches from Stitch design (uploads/image-1a491d.png)
+const HIGHLIGHT_SWATCHES = [
+  { id: 'red', label: 'Red', hex: '#FF0000' },
+  { id: 'yellow', label: 'Yellow', hex: '#FFFF00' },
+  { id: 'crimson', label: 'Crimson', hex: '#A31616' },
+  { id: 'green', label: 'Green', hex: '#00FF00' },
+  { id: 'cyan', label: 'Cyan', hex: '#00FFFF' },
+] as const;
+
+const ZOOM_PRESETS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 2.5, 3.5];
+
+const BTEC_DOC_LOGO_DATA_URI =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534.55 641.72"><path fill="#d1d1d1" d="M409.34 178.24c-28.64-.38-51.34-22.44-53.05-50.55l.05-127.41 178 177.98-125-.02Z"/><path fill="#fff" d="M409.02 213.77c-25.13 0-47.78-10.89-64.7-28.96-14.34-16.11-23.43-36.06-23.46-58.08L320.69 0 90.88.02C59.27.02 30.77 15.16 13.89 41.77 5.52 54.96.01 69.96.01 86.16v468.22c0 46.5 41.15 87.11 88.4 87.14l355.48.2c48.68.03 90.48-38.88 90.51-88.58l.15-339.29-125.53-.08ZM123.4 249.61l126.82-.05c9.47 0 16.29 7.93 16.95 16.53.6 7.9-5.35 18.84-15.52 18.85l-127.85.2c-9.8.01-16.69-9.06-16.86-17.59-.18-8.79 6.58-17.94 16.46-17.94ZM338.41 481.89c-.55 9.69-7.89 17.18-18.57 17.18l-196.05-.11c-9.81 0-16.69-9.03-16.8-17.63-.11-8.67 6.54-17.9 16.44-17.9h198.58c10.75-.01 17.5 9.79 16.4 18.46ZM410.96 392.1H123.82c-9.78 0-16.71-9.26-16.85-17.67-.15-8.7 6.59-17.94 16.49-17.95l284.09-.16c11-.01 19.02 6.23 19.92 16.7.72 8.43-6.17 19.08-16.51 19.08Z"/></svg>',
+  );
 
 function storageKey(prefix: string, id: string): string {
   let hash = 0;
@@ -86,25 +140,52 @@ function writeJson<T>(key: string, value: T): void {
   }
 }
 
+function migrateAnnotations(raw: unknown): PdfAnnotation[] {
+  if (!Array.isArray(raw)) return [];
+  const out: PdfAnnotation[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.kind === 'string') {
+      out.push(item as PdfAnnotation);
+    } else if (
+      (obj.tool === 'highlight' || obj.tool === 'underline' || obj.tool === 'strikethrough') &&
+      typeof obj.page === 'number'
+    ) {
+      out.push({
+        id: String(obj.id || `${Date.now()}-${Math.random()}`),
+        kind: obj.tool,
+        page: obj.page,
+        color: String(obj.color || '#FFFF00'),
+        x1: Number(obj.x1 || 0),
+        y1: Number(obj.y1 || 0),
+        x2: Number(obj.x2 || 0),
+        y2: Number(obj.y2 || 0),
+      });
+    }
+  }
+  return out;
+}
+
 function themeFilter(theme: ReadingTheme): string {
   switch (theme) {
     case 'night':
-      return 'invert(0.92) hue-rotate(180deg) contrast(0.92) brightness(0.92)';
+      return 'invert(0.92) hue-rotate(180deg) contrast(0.93) brightness(0.92)';
     case 'sepia':
-      return 'sepia(0.38) contrast(0.96) brightness(0.98)';
+      return 'sepia(0.36) contrast(0.97) brightness(0.98)';
     default:
       return 'none';
   }
 }
 
-function themeCanvasBg(theme: ReadingTheme): string {
+function workspaceBg(theme: ReadingTheme): string {
   switch (theme) {
     case 'night':
-      return '#050505';
+      return '#13121B';
     case 'sepia':
-      return '#F4ECE1';
+      return '#F1E8DA';
     default:
-      return '#F1F5F9';
+      return '#F4F5F7';
   }
 }
 
@@ -116,8 +197,10 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const annotKey = useMemo(() => storageKey('annots', docId), [docId]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
+  const scrollAreaRef = useRef<HTMLElement | null>(null);
+  const scrubberTrackRef = useRef<HTMLDivElement | null>(null);
   const pageRefs = useRef<Map<number, HTMLDivElement>>(new Map());
+  const panStartRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const pinchStartRef = useRef<{
     dist: number;
     zoom: number;
@@ -129,27 +212,33 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
+  const [pageAspect, setPageAspect] = useState(1.414);
   const [loading, setLoading] = useState(true);
   const [loadProgress, setLoadProgress] = useState(0);
   const [useIframeFallback, setUseIframeFallback] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
-  const [resumedToast, setResumedToast] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [zoom, setZoom] = useState(1.1);
+  const [zoom, setZoom] = useState(1.0);
   const [fitMode, setFitMode] = useState<FitMode>('width');
   const [rotation, setRotation] = useState(0);
-  const [viewMode, setViewMode] = useState<ViewMode>('vertical');
-  const [readingTheme, setReadingTheme] = useState<ReadingTheme>('light');
+  const [viewMode, setViewMode] = useState<ViewMode>('continuous');
+  const [readingTheme, setReadingTheme] = useState<ReadingTheme>(() =>
+    document.documentElement.classList.contains('dark') ? 'night' : 'light',
+  );
   const [immersive, setImmersive] = useState(false);
   const [chromeVisible, setChromeVisible] = useState(true);
+  const [activeMenu, setActiveMenu] = useState<MenuId>(null);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('thumbnails');
   const [outline, setOutline] = useState<OutlineNode[]>([]);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+
+  // Active tool & swatch
+  const [tool, setTool] = useState<ToolMode>('hand');
+  const [activeColor, setActiveColor] = useState<string>('#FFFF00');
 
   // Search state
   const [searchOpen, setSearchOpen] = useState(false);
@@ -159,39 +248,32 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const pageTextCache = useRef<Map<number, string>>(new Map());
 
-  // Annotations, bookmarks & notes
+  // Persistent bookmarks, pin, notes, annotations with Undo/Redo
   const [bookmarks, setBookmarks] = useState<number[]>(() => readJson(bookmarkKey, []));
-  const [pinned, setPinned] = useState<boolean>(() => isFilePinned(externalUrl || embedUrl));
+  const [pinned, setPinned] = useState<boolean>(() => isFilePinned(docId));
   const [notes, setNotes] = useState<StickyNote[]>(() => readJson(noteKey, []));
-  const [annotations, setAnnotations] = useState<StrokeAnnotation[]>(() => readJson(annotKey, []));
-  const [annotBarOpen, setAnnotBarOpen] = useState(false);
-  const [annotTool, setAnnotTool] = useState<AnnotationTool>('none');
-  const [annotColor, setAnnotColor] = useState(HIGHLIGHT_COLORS[0].hex);
+  const [annotations, setAnnotations] = useState<PdfAnnotation[]>(() =>
+    migrateAnnotations(readJson<unknown>(annotKey, [])),
+  );
+  const [undoStack, setUndoStack] = useState<PdfAnnotation[][]>([]);
+  const [redoStack, setRedoStack] = useState<PdfAnnotation[][]>([]);
 
-  // Sticky note composer
+  // Modals
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
+  const [signModalOpen, setSignModalOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [textDraft, setTextDraft] = useState<{ page: number; x: number; y: number; value: string } | null>(null);
 
-  // Close internal PDF reader overlays on mobile Back before closing the reader itself
-  const hasInternalOverlay =
-    moreMenuOpen || noteModalOpen || searchOpen || annotBarOpen || sidebarOpen;
-  useBackHandler(hasInternalOverlay, () => {
-    if (moreMenuOpen) setMoreMenuOpen(false);
-    else if (noteModalOpen) setNoteModalOpen(false);
-    else if (searchOpen) setSearchOpen(false);
-    else if (annotBarOpen) {
-      setAnnotBarOpen(false);
-      setAnnotTool('none');
-    } else if (sidebarOpen) {
-      setSidebarOpen(false);
-    }
-  });
+  // Scrubber drag state
+  const [scrubbing, setScrubbing] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
 
-  // Native text selection quick actions
+  // Text selection quick actions
   const [selectedText, setSelectedText] = useState('');
 
-  // Track container width for Fit to Width / Fit to Page
-  const [viewportSize, setViewportSize] = useState({ width: 800, height: 600 });
+  // Viewport tracking for crisp responsive Fit-Width / Fit-Page
+  const [viewportSize, setViewportSize] = useState({ width: 960, height: 680 });
 
   useEffect(() => {
     const el = scrollAreaRef.current;
@@ -205,12 +287,78 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     return () => ro.disconnect();
   }, [sidebarOpen, immersive, loading]);
 
+  // Close internal overlays on Back before closing reader itself
+  const hasInternalOverlay =
+    activeMenu !== null ||
+    noteModalOpen ||
+    signModalOpen ||
+    shortcutsOpen ||
+    textDraft !== null ||
+    searchOpen ||
+    sidebarOpen;
+  useBackHandler(hasInternalOverlay, () => {
+    if (activeMenu !== null) setActiveMenu(null);
+    else if (textDraft !== null) setTextDraft(null);
+    else if (signModalOpen) setSignModalOpen(false);
+    else if (noteModalOpen) setNoteModalOpen(false);
+    else if (shortcutsOpen) setShortcutsOpen(false);
+    else if (searchOpen) setSearchOpen(false);
+    else if (sidebarOpen) setSidebarOpen(false);
+  });
+
+  const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     setToast(msg);
-    window.setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2400);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2400);
   }, []);
 
-  // Load PDF document with progress
+  const commitAnnotation = useCallback((ann: PdfAnnotation) => {
+    setAnnotations((prev) => {
+      setUndoStack((u) => [...u.slice(-29), prev]);
+      setRedoStack([]);
+      return [...prev, ann];
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setUndoStack((prevUndo) => {
+      if (prevUndo.length === 0) return prevUndo;
+      const previous = prevUndo[prevUndo.length - 1];
+      setAnnotations((curr) => {
+        setRedoStack((r) => [...r.slice(-29), curr]);
+        return previous;
+      });
+      showToast('Undone');
+      return prevUndo.slice(0, -1);
+    });
+  }, [showToast]);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((prevRedo) => {
+      if (prevRedo.length === 0) return prevRedo;
+      const next = prevRedo[prevRedo.length - 1];
+      setAnnotations((curr) => {
+        setUndoStack((u) => [...u.slice(-29), curr]);
+        return next;
+      });
+      showToast('Redone');
+      return prevRedo.slice(0, -1);
+    });
+  }, [showToast]);
+
+  const clearPageAnnotations = useCallback(() => {
+    setAnnotations((prev) => {
+      const next = prev.filter((a) => a.page !== currentPage);
+      if (next.length === prev.length) return prev;
+      setUndoStack((u) => [...u.slice(-29), prev]);
+      setRedoStack([]);
+      showToast(`Cleared annotations on page ${currentPage}`);
+      return next;
+    });
+  }, [currentPage, showToast]);
+
+  // Load PDF document via Electron IPC (CORS-free) -> proxy -> direct
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -218,16 +366,15 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     setUseIframeFallback(false);
     pageTextCache.current.clear();
 
-    // Extract Google Drive ID from either embedUrl or externalUrl
     const driveMatch =
       embedUrl.match(/\/proxy-drive-pdf\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
       (externalUrl || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
       (externalUrl || '').match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{10,})/) ||
       embedUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/);
     const driveId = driveMatch ? driveMatch[1] : null;
-    const hasDesktopPdfIpc = typeof window !== 'undefined' && typeof window.btecDesktop?.fetchPdfBytes === 'function';
+    const hasDesktopPdfIpc =
+      typeof window !== 'undefined' && typeof window.btecDesktop?.fetchPdfBytes === 'function';
 
-    // On Web (no desktop IPC / proxy), Google Drive preview links block direct CORS fetch in pdfjs
     if (/^https:\/\/(drive|docs)\.google\.com\//i.test(embedUrl) && !hasDesktopPdfIpc) {
       setPdfDoc(null);
       setNumPages(0);
@@ -240,17 +387,18 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     const abortCtrl = new AbortController();
 
     const loadPdf = async (): Promise<PDFDocumentProxy> => {
-      // 1. Best path on Windows Desktop: fetch raw PDF bytes in Electron main process (zero CORS, handles Drive virus-scan forms)
-      if (hasDesktopPdfIpc && (driveId || /^https?:\/\//i.test(embedUrl) || /^https?:\/\//i.test(externalUrl))) {
+      if (
+        hasDesktopPdfIpc &&
+        (driveId || /^https?:\/\//i.test(embedUrl) || /^https?:\/\//i.test(externalUrl))
+      ) {
         if (!cancelled) setLoadProgress(20);
-        const ipcTarget = driveId
-          ? `https://drive.google.com/file/d/${driveId}/view`
-          : embedUrl;
+        const ipcTarget = driveId ? `https://drive.google.com/file/d/${driveId}/view` : embedUrl;
         try {
           const ipcRes = await window.btecDesktop!.fetchPdfBytes!({ url: ipcTarget });
           if (ipcRes?.ok && ipcRes.bytes && ipcRes.bytes.byteLength > 0) {
             if (!cancelled) setLoadProgress(100);
-            const data = ipcRes.bytes instanceof Uint8Array ? ipcRes.bytes : new Uint8Array(ipcRes.bytes);
+            const data =
+              ipcRes.bytes instanceof Uint8Array ? ipcRes.bytes : new Uint8Array(ipcRes.bytes);
             activeTask = pdfjsLib.getDocument({ data });
             return activeTask.promise;
           }
@@ -260,7 +408,6 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         }
       }
 
-      // 2. Local CORS-free proxy stream (even if embedUrl was a stale drive.google.com/.../preview link)
       const proxyFetchUrl = embedUrl.includes('/proxy-drive-pdf')
         ? embedUrl
         : driveId && hasDesktopPdfIpc
@@ -268,9 +415,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
           : null;
       if (proxyFetchUrl) {
         const res = await fetch(proxyFetchUrl, { signal: abortCtrl.signal });
-        if (!res.ok) {
-          throw new Error(`Proxy HTTP ${res.status}`);
-        }
+        if (!res.ok) throw new Error(`Proxy HTTP ${res.status}`);
         const total = Number(res.headers.get('content-length') || 0);
         const reader = res.body?.getReader();
         let bytes: Uint8Array;
@@ -317,24 +462,30 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
 
     loadPdf()
       .then(async (doc) => {
-        if (cancelled) {
-          return;
-        }
+        if (cancelled) return;
         setPdfDoc(doc);
         setNumPages(doc.numPages);
         saveCachedPageCount(docId, doc.numPages);
 
-        // Restore last read page
+        // Compute page 1 aspect ratio for smooth placeholder sizing
+        try {
+          const p1 = await doc.getPage(1);
+          const vp1 = p1.getViewport({ scale: 1 });
+          if (vp1.width > 0 && !cancelled) {
+            setPageAspect(vp1.height / vp1.width);
+          }
+        } catch {
+          // keep default A4 aspect
+        }
+
         const saved = readJson<number>(pageKey, 1);
         const startPage = Math.max(1, Math.min(doc.numPages, saved || 1));
         setCurrentPage(startPage);
         setPageInput(String(startPage));
         if (startPage > 1) {
-          setResumedToast(`Resumed from page ${startPage}`);
-          window.setTimeout(() => setResumedToast(null), 2600);
+          showToast(`Resumed from page ${startPage}`);
         }
 
-        // Load PDF Table of Contents / Outline
         try {
           const rawOutline = await doc.getOutline();
           if (rawOutline && rawOutline.length > 0 && !cancelled) {
@@ -345,9 +496,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                 try {
                   if (typeof item.dest === 'string') {
                     const dest = await doc.getDestination(item.dest);
-                    if (dest && dest[0]) {
-                      pageNum = (await doc.getPageIndex(dest[0])) + 1;
-                    }
+                    if (dest && dest[0]) pageNum = (await doc.getPageIndex(dest[0])) + 1;
                   } else if (Array.isArray(item.dest) && item.dest[0]) {
                     pageNum = (await doc.getPageIndex(item.dest[0])) + 1;
                   }
@@ -363,7 +512,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
             if (!cancelled) setOutline(parsed);
           }
         } catch {
-          // Outline optional
+          // optional outline
         }
 
         setLoading(false);
@@ -385,40 +534,54 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       abortCtrl.abort();
       activeTask?.destroy().catch(() => undefined);
     };
-  }, [embedUrl, externalUrl, pageKey]);
+  }, [embedUrl, externalUrl, docId, pageKey, showToast]);
 
-  // Persist state only after loading completes so page 1 never overwrites saved page
+  // Persistence
   useEffect(() => {
     if (!loading && numPages > 0) writeJson(pageKey, currentPage);
   }, [currentPage, numPages, loading, pageKey]);
+  useEffect(() => writeJson(bookmarkKey, bookmarks), [bookmarks, bookmarkKey]);
+  useEffect(() => writeJson(noteKey, notes), [notes, noteKey]);
+  useEffect(() => writeJson(annotKey, annotations), [annotations, annotKey]);
+  useEffect(() => setPageInput(String(currentPage)), [currentPage]);
 
-  useEffect(() => {
-    writeJson(bookmarkKey, bookmarks);
-  }, [bookmarks, bookmarkKey]);
-
-  useEffect(() => {
-    writeJson(noteKey, notes);
-  }, [notes, noteKey]);
-
-  useEffect(() => {
-    writeJson(annotKey, annotations);
-  }, [annotations, annotKey]);
-
-  // Keep page input synced
-  useEffect(() => {
-    setPageInput(String(currentPage));
-  }, [currentPage]);
+  const goToPage = useCallback(
+    (page: number) => {
+      const clamped = Math.max(1, Math.min(numPages || 1, Math.round(page)));
+      setCurrentPage(clamped);
+      if (viewMode === 'continuous') {
+        window.requestAnimationFrame(() => {
+          pageRefs.current.get(clamped)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+    },
+    [numPages, viewMode],
+  );
 
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const inInput =
+        document.activeElement?.tagName === 'INPUT' ||
+        document.activeElement?.tagName === 'TEXTAREA';
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setSearchOpen(true);
         setChromeVisible(true);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inInput) {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inInput) {
+        e.preventDefault();
+        handleRedo();
       } else if (e.key === 'Escape') {
-        if (moreMenuOpen) setMoreMenuOpen(false);
+        if (activeMenu !== null) setActiveMenu(null);
+        else if (textDraft !== null) setTextDraft(null);
+        else if (signModalOpen) setSignModalOpen(false);
         else if (noteModalOpen) setNoteModalOpen(false);
+        else if (shortcutsOpen) setShortcutsOpen(false);
         else if (immersive) {
           setImmersive(false);
           setChromeVisible(true);
@@ -426,35 +589,44 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         } else {
           onClose();
         }
-      } else if (viewMode === 'horizontal' && !searchOpen && !noteModalOpen) {
-        if (e.key === 'ArrowRight') setCurrentPage((p) => Math.min(numPages, p + 1));
-        if (e.key === 'ArrowLeft') setCurrentPage((p) => Math.max(1, p - 1));
+      } else if (!inInput && viewMode !== 'continuous') {
+        const step = viewMode === 'dual' ? 2 : 1;
+        if (e.key === 'ArrowRight') goToPage(currentPage + step);
+        if (e.key === 'ArrowLeft') goToPage(currentPage - step);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [immersive, moreMenuOpen, noteModalOpen, numPages, onClose, searchOpen, viewMode]);
+  }, [
+    activeMenu,
+    currentPage,
+    goToPage,
+    handleRedo,
+    handleUndo,
+    immersive,
+    noteModalOpen,
+    onClose,
+    shortcutsOpen,
+    signModalOpen,
+    textDraft,
+    viewMode,
+  ]);
 
-  // PC Ctrl + Mouse Wheel (and trackpad pinch) zoom in/out with cursor-centered scroll
+  // Smooth Ctrl + Mouse Wheel cursor-centered zoom (50%–350%)
   useEffect(() => {
     const el = scrollAreaRef.current;
     if (!el || useIframeFallback || loading) return;
-
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       e.stopPropagation();
-
-      // Normalize deltaY for both mouse wheel ticks and smooth trackpad pinch
       const delta = -Math.sign(e.deltaY) * Math.min(0.2, Math.max(0.08, Math.abs(e.deltaY) * 0.002));
       if (delta === 0) return;
-
       const rect = el.getBoundingClientRect();
       const cursorX = e.clientX - rect.left + el.scrollLeft;
       const cursorY = e.clientY - rect.top + el.scrollTop;
-
       setZoom((prevZoom) => {
-        const nextZoom = Math.max(0.6, Math.min(3.5, Number((prevZoom + delta).toFixed(2))));
+        const nextZoom = Math.max(0.5, Math.min(3.5, Number((prevZoom + delta).toFixed(2))));
         if (nextZoom === prevZoom) return prevZoom;
         const scale = nextZoom / prevZoom;
         window.requestAnimationFrame(() => {
@@ -464,37 +636,13 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         return nextZoom;
       });
     };
-
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [useIframeFallback, loading]);
 
-  // Track native text selection for Copy & quick Search
+  // Track active page while scrolling continuously
   useEffect(() => {
-    const onSelectionChange = () => {
-      const sel = window.getSelection()?.toString().trim() ?? '';
-      setSelectedText(sel.length > 0 && sel.length < 300 ? sel : '');
-    };
-    document.addEventListener('selectionchange', onSelectionChange);
-    return () => document.removeEventListener('selectionchange', onSelectionChange);
-  }, []);
-
-  const goToPage = useCallback(
-    (page: number) => {
-      const clamped = Math.max(1, Math.min(numPages || 1, Math.round(page)));
-      setCurrentPage(clamped);
-      if (viewMode === 'vertical') {
-        window.requestAnimationFrame(() => {
-          pageRefs.current.get(clamped)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      }
-    },
-    [numPages, viewMode],
-  );
-
-  // Detect active page while scrolling vertically
-  useEffect(() => {
-    if (viewMode !== 'vertical' || numPages === 0) return;
+    if (viewMode !== 'continuous' || numPages === 0 || scrubbing) return;
     const root = scrollAreaRef.current;
     if (!root) return;
     const observer = new IntersectionObserver(
@@ -512,13 +660,23 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         }
         if (bestRatio > 0) setCurrentPage(bestPage);
       },
-      { root, threshold: [0.25, 0.5, 0.75] },
+      { root, threshold: [0.2, 0.45, 0.7] },
     );
     pageRefs.current.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, [viewMode, numPages, currentPage, loading]);
+  }, [viewMode, numPages, currentPage, loading, scrubbing]);
 
-  // Search text across all pages
+  // Native text selection tracking
+  useEffect(() => {
+    const onSelectionChange = () => {
+      const sel = window.getSelection()?.toString().trim() ?? '';
+      setSelectedText(sel.length > 0 && sel.length < 300 ? sel : '');
+    };
+    document.addEventListener('selectionchange', onSelectionChange);
+    return () => document.removeEventListener('selectionchange', onSelectionChange);
+  }, []);
+
+  // Search across PDF text
   const runSearch = useCallback(
     async (query: string) => {
       const q = query.trim().toLowerCase();
@@ -548,13 +706,9 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
         let start = 0;
         let idx = lower.indexOf(q, start);
         while (idx !== -1 && matches.length < 200) {
-          const snippetStart = Math.max(0, idx - 24);
-          const snippetEnd = Math.min(text.length, idx + q.length + 24);
-          matches.push({
-            page: p,
-            snippet: text.slice(snippetStart, snippetEnd),
-            indexInPage: idx,
-          });
+          const s = Math.max(0, idx - 26);
+          const e = Math.min(text.length, idx + q.length + 26);
+          matches.push({ page: p, snippet: text.slice(s, e), indexInPage: idx });
           start = idx + q.length;
           idx = lower.indexOf(q, start);
         }
@@ -562,11 +716,10 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       setSearchMatches(matches);
       setActiveMatchIdx(0);
       setSearching(false);
-      if (matches.length > 0) {
-        goToPage(matches[0].page);
-      }
+      if (matches.length > 0) goToPage(matches[0].page);
+      else showToast('No matches found');
     },
-    [pdfDoc, goToPage],
+    [pdfDoc, goToPage, showToast],
   );
 
   const cycleMatch = (dir: 1 | -1) => {
@@ -576,34 +729,63 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     goToPage(searchMatches[next].page);
   };
 
-  // Centroid-locked pinch-to-zoom on touch screens
-  const handleTouchStart = (e: React.TouchEvent) => {
+  // Hand tool smooth drag-to-pan
+  const handleCanvasMouseDown = (e: ReactMouseEvent<HTMLElement>) => {
+    if (tool !== 'hand' || e.button !== 0 || !scrollAreaRef.current) return;
+    const targetEl = e.target as HTMLElement;
+    if (targetEl.closest('button, input, textarea, a')) return;
+    panStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      left: scrollAreaRef.current.scrollLeft,
+      top: scrollAreaRef.current.scrollTop,
+    };
+    setIsPanning(true);
+  };
+
+  useEffect(() => {
+    if (!isPanning) return;
+    const onMove = (e: MouseEvent) => {
+      if (!panStartRef.current || !scrollAreaRef.current) return;
+      scrollAreaRef.current.scrollLeft = panStartRef.current.left - (e.clientX - panStartRef.current.x);
+      scrollAreaRef.current.scrollTop = panStartRef.current.top - (e.clientY - panStartRef.current.y);
+    };
+    const onUp = () => {
+      panStartRef.current = null;
+      setIsPanning(false);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [isPanning]);
+
+  // Touch pinch-to-zoom
+  const handleTouchStart = (e: ReactTouchEvent) => {
     const scroller = scrollAreaRef.current;
     if (e.touches.length === 2 && scroller) {
       const rect = scroller.getBoundingClientRect();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
       pinchStartRef.current = {
         dist: Math.hypot(dx, dy),
         zoom,
-        midX,
-        midY,
+        midX: (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left,
+        midY: (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top,
         scrollLeft: scroller.scrollLeft,
         scrollTop: scroller.scrollTop,
       };
     }
   };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
+  const handleTouchMove = (e: ReactTouchEvent) => {
     const scroller = scrollAreaRef.current;
     if (e.touches.length === 2 && pinchStartRef.current && scroller) {
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
       const start = pinchStartRef.current;
-      const nextZoom = Math.min(3.5, Math.max(0.6, Number((start.zoom * (dist / Math.max(1, start.dist))).toFixed(2))));
+      const nextZoom = Math.min(3.5, Math.max(0.5, Number((start.zoom * (Math.hypot(dx, dy) / Math.max(1, start.dist))).toFixed(2))));
       const ratio = nextZoom / Math.max(0.1, start.zoom);
       setZoom(nextZoom);
       window.requestAnimationFrame(() => {
@@ -612,10 +794,37 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       });
     }
   };
-
   const handleTouchEnd = () => {
     pinchStartRef.current = null;
   };
+
+  // Vertical page scrubber drag
+  const jumpByScrubberY = useCallback(
+    (clientY: number) => {
+      const track = scrubberTrackRef.current;
+      if (!track || numPages <= 1) return;
+      const rect = track.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
+      const target = Math.round(1 + ratio * (numPages - 1));
+      setCurrentPage(target);
+      if (viewMode === 'continuous') {
+        pageRefs.current.get(target)?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }
+    },
+    [numPages, viewMode],
+  );
+
+  useEffect(() => {
+    if (!scrubbing) return;
+    const onMove = (e: MouseEvent) => jumpByScrubberY(e.clientY);
+    const onUp = () => setScrubbing(false);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [scrubbing, jumpByScrubberY]);
 
   // Actions
   const toggleBookmark = () => {
@@ -630,54 +839,46 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     const next = !immersive;
     setImmersive(next);
     setChromeVisible(!next);
-    if (next) {
-      containerRef.current?.requestFullscreen?.().catch(() => undefined);
-    } else if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => undefined);
+    if (next) containerRef.current?.requestFullscreen?.().catch(() => undefined);
+    else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => undefined);
+  };
+
+  const toggleSidebarTab = (tab: SidebarTab) => {
+    if (sidebarOpen && sidebarTab === tab) {
+      setSidebarOpen(false);
+    } else {
+      setSidebarTab(tab);
+      setSidebarOpen(true);
     }
   };
 
   const handleDownload = async () => {
-    setMoreMenuOpen(false);
+    setActiveMenu(null);
     const fileName = `${title.replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'document'}.pdf`;
-
     if (typeof window !== 'undefined' && window.btecDesktop?.downloadFile) {
       showToast('Choose where to save PDF...');
-      const res = await window.btecDesktop.downloadFile({
-        url: externalUrl || embedUrl,
-        fileName,
-      });
-      if (res.ok) {
-        showToast(`Saved ${res.fileName || fileName}`);
-      } else if (!res.canceled) {
-        showToast(res.error || 'Download failed.');
-      }
+      const res = await window.btecDesktop.downloadFile({ url: docId, fileName });
+      if (res.ok) showToast(`Saved ${res.fileName || fileName}`);
+      else if (!res.canceled) showToast(res.error || 'Download failed.');
       return;
     }
-
     const driveMatch =
-      (externalUrl || embedUrl).match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) ||
-      (externalUrl || embedUrl).match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      docId.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,})/) || docId.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
     const downloadHref = driveMatch
       ? `https://drive.usercontent.google.com/download?id=${encodeURIComponent(driveMatch[1])}&export=download&confirm=t`
       : embedUrl;
-
-    try {
-      const a = document.createElement('a');
-      a.href = downloadHref;
-      a.download = fileName;
-      a.rel = 'noopener noreferrer';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      showToast('Downloading PDF for offline reading...');
-    } catch {
-      showToast('Could not start download.');
-    }
+    const a = document.createElement('a');
+    a.href = downloadHref;
+    a.download = fileName;
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast('Downloading PDF for offline reading...');
   };
 
   const handlePrint = () => {
-    setMoreMenuOpen(false);
+    setActiveMenu(null);
     const w = window.open(embedUrl, '_blank', 'noopener,noreferrer');
     if (w) {
       w.addEventListener('load', () => w.print(), { once: true });
@@ -688,14 +889,14 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   };
 
   const handleShare = async () => {
-    setMoreMenuOpen(false);
+    setActiveMenu(null);
     const shareUrl = externalUrl || window.location.href;
     if (navigator.share) {
       try {
         await navigator.share({ title, text: `${title} — BTEC NOTEBOOK`, url: shareUrl });
         return;
       } catch {
-        // user cancelled or unsupported
+        // cancelled
       }
     }
     try {
@@ -703,6 +904,15 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       showToast('Link copied to clipboard');
     } catch {
       showToast('Could not copy link');
+    }
+  };
+
+  const handleOpenExternal = () => {
+    setActiveMenu(null);
+    if (window.btecDesktop?.openExternalUrl) {
+      void window.btecDesktop.openExternalUrl(externalUrl);
+    } else {
+      window.open(externalUrl, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -720,14 +930,73 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
     ]);
     setNoteDraft('');
     setNoteModalOpen(false);
-    showToast(`Note saved to page ${currentPage}`);
+    showToast(`Comment saved to page ${currentPage}`);
   };
 
-  const isBookmarked = bookmarks.includes(currentPage);
-  const pageNotesCount = notes.filter((n) => n.page === currentPage).length;
+  const saveTextAnnotation = () => {
+    if (!textDraft) return;
+    const trimmed = textDraft.value.trim();
+    if (trimmed) {
+      commitAnnotation({
+        id: `${Date.now()}-${Math.random()}`,
+        kind: 'text',
+        page: textDraft.page,
+        color: activeColor === '#FFFF00' ? '#3525CD' : activeColor,
+        x: textDraft.x,
+        y: textDraft.y,
+        text: trimmed,
+      });
+      showToast('Text added to page');
+    }
+    setTextDraft(null);
+  };
 
-  const isDarkSurface = readingTheme === 'night';
+  const isNight = readingTheme === 'night';
+  const isSepia = readingTheme === 'sepia';
+  const isBookmarked = bookmarks.includes(currentPage);
   const showToolbars = !immersive || chromeVisible;
+
+  const shortTitle = title.length > 26 ? `${title.slice(0, 26)}...` : title;
+  const scrubberPct = numPages > 1 ? Math.round(((currentPage - 1) / (numPages - 1)) * 88) : 0;
+
+  // Dual page spread helper: [1], [2, 3], [4, 5], ...
+  const dualPages = useMemo(() => {
+    if (numPages <= 0) return [];
+    if (currentPage === 1) return [1];
+    const left = currentPage % 2 === 0 ? currentPage : currentPage - 1;
+    return left + 1 <= numPages ? [left, left + 1] : [left];
+  }, [currentPage, numPages]);
+
+  const shellTone = isNight
+    ? 'bg-[#13121B] text-[#E4E1EE]'
+    : isSepia
+      ? 'bg-[#F1E8DA] text-[#3B2F2F]'
+      : 'bg-[#F4F5F7] text-[#1B1B24]';
+  const chromeTone = isNight
+    ? 'bg-[#1B1B24] border-[#35343E] text-[#E4E1EE]'
+    : isSepia
+      ? 'bg-[#FAF4E8] border-[#DFD2BE] text-[#3B2F2F]'
+      : 'bg-[#F8F9FA] border-[#E5E7EB] text-[#1B1B24]';
+  const barTone = isNight
+    ? 'bg-[#1F1F28] border-[#35343E] text-[#E4E1EE]'
+    : isSepia
+      ? 'bg-[#FDF8EF] border-[#DFD2BE] text-[#3B2F2F]'
+      : 'bg-white border-[#E5E7EB] text-[#1B1B24]';
+  const mutedText = isNight ? 'text-[#C7C4D8]' : isSepia ? 'text-[#6B5A48]' : 'text-[#4B5563]';
+  const subtleHover = isNight
+    ? 'hover:bg-[#2A2933] hover:text-white'
+    : isSepia
+      ? 'hover:bg-[#EFE4D2]'
+      : 'hover:bg-[#F1F3F5] hover:text-[#1B1B24]';
+  const activeTint = isNight
+    ? 'bg-[#2E2A5E] text-[#E0E7FF]'
+    : 'bg-[#EEF2FF] text-[#3525CD]';
+  const dividerBg = isNight ? 'bg-[#35343E]' : isSepia ? 'bg-[#DFD2BE]' : 'bg-[#E5E7EB]';
+  const menuPanelTone = isNight
+    ? 'bg-[#1F1F28] border-[#464555] text-[#E4E1EE]'
+    : 'bg-white border-[#E5E7EB] text-[#1B1B24]';
+
+  const zoomPercent = Math.round(zoom * 100);
 
   return (
     <div
@@ -735,827 +1004,1524 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 w-screen h-screen flex flex-col p-0 m-0 bg-black"
+      className={`fixed inset-0 z-50 w-screen h-screen flex flex-col p-0 m-0 select-none overflow-hidden font-body antialiased ${shellTone}`}
     >
-      <div
-        className={`flex-1 w-full h-full flex flex-col overflow-hidden rounded-none border-0 ${
-          isDarkSurface ? 'bg-[#0A0A0A] text-white' : readingTheme === 'sepia' ? 'bg-[#F8F1E7] text-[#3B2F2F]' : 'bg-white dark:bg-[#0A0A0A] text-[#0F172A] dark:text-white'
-        }`}
-      >
-        {/* Top Bar (Clean) */}
-        {showToolbars && (
-          <header className="flex items-center justify-between gap-2 px-3 py-2 border-b border-[#E2E8F0] dark:border-[#262626] shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
+      {/* Click-outside backdrop for dropdown menus */}
+      {activeMenu && (
+        <div className="fixed inset-0 z-30" onClick={() => setActiveMenu(null)} />
+      )}
+
+      {/* 1. Top Window Header Bar */}
+      {showToolbars && (
+        <header
+          className={`flex items-center justify-between gap-2 px-3 py-1.5 border-b shrink-0 relative z-40 ${chromeTone}`}
+        >
+          {/* Left: Back + Brand Icon + Name + Desktop Menu Bar */}
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Back"
+              title="Back to BTEC NOTEBOOK (Esc)"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors duration-100 ${mutedText} ${subtleHover}`}
+            >
+              <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M19 12H5" />
+                <path d="m12 19-7-7 7-7" />
+              </svg>
+            </button>
+
+            <div className={`h-4 w-px ${dividerBg}`} aria-hidden="true" />
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="w-7 h-7 rounded-md bg-[#4F46E5] text-white flex items-center justify-center shadow-sm p-1">
+                <img src={BTEC_DOC_LOGO_DATA_URI} alt="" className="w-4 h-4 object-contain" />
+              </div>
+              <span className="font-headline font-semibold text-[13px] tracking-tight hidden sm:inline">
+                BTEC PDF Reader
+              </span>
+            </div>
+
+            <nav aria-label="Reader menu" className="hidden lg:flex items-center gap-0.5 ml-1 relative">
+              {(['file', 'edit', 'view', 'annotate', 'tools', 'help'] as const).map((id) => (
+                <div key={id} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMenu((m) => (m === id ? null : id))}
+                    className={`px-2 py-1 rounded-md text-[12px] font-medium capitalize transition-colors duration-100 ${
+                      activeMenu === id ? activeTint : `${mutedText} ${subtleHover}`
+                    }`}
+                  >
+                    {id}
+                  </button>
+                  {activeMenu === id && (
+                    <div
+                      className={`absolute left-0 top-9 z-50 w-52 rounded-lg border shadow-xl py-1 text-[12.5px] ${menuPanelTone}`}
+                    >
+                      {id === 'file' && (
+                        <>
+                          <MenuBtn icon="download" label="Download Offline" onClick={handleDownload} hover={subtleHover} />
+                          <MenuBtn icon="print" label="Print PDF" onClick={handlePrint} hover={subtleHover} />
+                          <MenuBtn icon="share" label="Share Link" onClick={handleShare} hover={subtleHover} />
+                          <MenuBtn icon="open_in_new" label="Open in Google Drive" onClick={handleOpenExternal} hover={subtleHover} />
+                          <div className={`my-1 h-px ${dividerBg}`} />
+                          <MenuBtn icon="close" label="Close Document" onClick={() => { setActiveMenu(null); onClose(); }} hover={subtleHover} />
+                        </>
+                      )}
+                      {id === 'edit' && (
+                        <>
+                          <MenuBtn icon="undo" label="Undo (Ctrl+Z)" disabled={undoStack.length === 0} onClick={() => { setActiveMenu(null); handleUndo(); }} hover={subtleHover} />
+                          <MenuBtn icon="redo" label="Redo (Ctrl+Y)" disabled={redoStack.length === 0} onClick={() => { setActiveMenu(null); handleRedo(); }} hover={subtleHover} />
+                          <MenuBtn icon="find_in_page" label="Find Text (Ctrl+F)" onClick={() => { setActiveMenu(null); setSearchOpen(true); }} hover={subtleHover} />
+                          <div className={`my-1 h-px ${dividerBg}`} />
+                          <MenuBtn icon="delete" label="Clear Page Markings" danger onClick={() => { setActiveMenu(null); clearPageAnnotations(); }} hover={subtleHover} />
+                        </>
+                      )}
+                      {id === 'view' && (
+                        <>
+                          <MenuBtn icon="article" label="Single Page" active={viewMode === 'single'} onClick={() => { setActiveMenu(null); setViewMode('single'); }} hover={subtleHover} />
+                          <MenuBtn icon="view_agenda" label="Continuous Scroll" active={viewMode === 'continuous'} onClick={() => { setActiveMenu(null); setViewMode('continuous'); }} hover={subtleHover} />
+                          <MenuBtn icon="chrome_reader_mode" label="Dual Page Spread" active={viewMode === 'dual'} onClick={() => { setActiveMenu(null); setViewMode('dual'); }} hover={subtleHover} />
+                          <div className={`my-1 h-px ${dividerBg}`} />
+                          <MenuBtn icon="fit_screen" label="Fit Width" active={fitMode === 'width'} onClick={() => { setActiveMenu(null); setFitMode('width'); setZoom(1.0); }} hover={subtleHover} />
+                          <MenuBtn icon="aspect_ratio" label="Fit Page" active={fitMode === 'page'} onClick={() => { setActiveMenu(null); setFitMode('page'); setZoom(0.92); }} hover={subtleHover} />
+                          <MenuBtn icon="rotate_right" label="Rotate 90°" onClick={() => { setActiveMenu(null); setRotation((r) => (r + 90) % 360); }} hover={subtleHover} />
+                          <div className={`my-1 h-px ${dividerBg}`} />
+                          <MenuBtn icon="light_mode" label="Light Theme" active={readingTheme === 'light'} onClick={() => { setActiveMenu(null); setReadingTheme('light'); }} hover={subtleHover} />
+                          <MenuBtn icon="auto_stories" label="Sepia Theme" active={readingTheme === 'sepia'} onClick={() => { setActiveMenu(null); setReadingTheme('sepia'); }} hover={subtleHover} />
+                          <MenuBtn icon="dark_mode" label="Dark Theme" active={readingTheme === 'night'} onClick={() => { setActiveMenu(null); setReadingTheme('night'); }} hover={subtleHover} />
+                          <div className={`my-1 h-px ${dividerBg}`} />
+                          <MenuBtn icon="fullscreen" label="Toggle Fullscreen" onClick={() => { setActiveMenu(null); toggleImmersive(); }} hover={subtleHover} />
+                        </>
+                      )}
+                      {id === 'annotate' && (
+                        <>
+                          <MenuBtn icon="pan_tool" label="Hand (Pan)" active={tool === 'hand'} onClick={() => { setActiveMenu(null); setTool('hand'); }} hover={subtleHover} />
+                          <MenuBtn icon="text_select_start" label="Select Text" active={tool === 'select'} onClick={() => { setActiveMenu(null); setTool('select'); }} hover={subtleHover} />
+                          <MenuBtn icon="screenshot_region" label="Snapshot Area" active={tool === 'snapshot'} onClick={() => { setActiveMenu(null); setTool('snapshot'); }} hover={subtleHover} />
+                          <div className={`my-1 h-px ${dividerBg}`} />
+                          <MenuBtn icon="ink_highlighter" label="Highlight" active={tool === 'highlight'} onClick={() => { setActiveMenu(null); setTool('highlight'); }} hover={subtleHover} />
+                          <MenuBtn icon="format_underlined" label="Underline" active={tool === 'underline'} onClick={() => { setActiveMenu(null); setTool('underline'); }} hover={subtleHover} />
+                          <MenuBtn icon="strikethrough_s" label="Strikethrough" active={tool === 'strikethrough'} onClick={() => { setActiveMenu(null); setTool('strikethrough'); }} hover={subtleHover} />
+                          <MenuBtn icon="draw" label="Freehand Draw" active={tool === 'draw'} onClick={() => { setActiveMenu(null); setTool('draw'); }} hover={subtleHover} />
+                          <MenuBtn icon="title" label="Add Text" active={tool === 'text'} onClick={() => { setActiveMenu(null); setTool('text'); }} hover={subtleHover} />
+                          <MenuBtn icon="comment" label="Add Comment" onClick={() => { setActiveMenu(null); setNoteModalOpen(true); }} hover={subtleHover} />
+                          <MenuBtn icon="signature" label="Fill & Sign" onClick={() => { setActiveMenu(null); setSignModalOpen(true); }} hover={subtleHover} />
+                        </>
+                      )}
+                      {id === 'tools' && (
+                        <>
+                          <MenuBtn
+                            icon="push_pin"
+                            label={pinned ? 'Unpin PDF' : 'Pin to Saved'}
+                            onClick={() => {
+                              setActiveMenu(null);
+                              const res = togglePinnedFile({
+                                title,
+                                subjectCode: 'PDF',
+                                platform: 'Drive',
+                                url: docId,
+                                embedUrl,
+                                category: 'Pinned PDF',
+                              });
+                              setPinned(res.pinned);
+                              showToast(res.pinned ? 'Pinned to Saved' : 'Removed from Saved');
+                            }}
+                            hover={subtleHover}
+                          />
+                          <MenuBtn icon="bookmark" label={isBookmarked ? 'Remove Bookmark' : 'Bookmark Page'} onClick={() => { setActiveMenu(null); toggleBookmark(); }} hover={subtleHover} />
+                          <MenuBtn icon="flag" label="Report PDF / Suggest Fix" onClick={() => { setActiveMenu(null); openReportPdf({ title, url: docId, subjectCode: 'PDF' }); }} hover={subtleHover} />
+                          <MenuBtn icon="info" label="Document Info" onClick={() => { setActiveMenu(null); toggleSidebarTab('info'); }} hover={subtleHover} />
+                        </>
+                      )}
+                      {id === 'help' && (
+                        <>
+                          <MenuBtn icon="keyboard" label="Keyboard Shortcuts" onClick={() => { setActiveMenu(null); setShortcutsOpen(true); }} hover={subtleHover} />
+                          <MenuBtn icon="flag" label="Report Issue with PDF" onClick={() => { setActiveMenu(null); openReportPdf({ title, url: docId, subjectCode: 'PDF' }); }} hover={subtleHover} />
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </nav>
+          </div>
+
+          {/* Center: Document Tab Bar + Search Pill */}
+          <div className="flex items-center gap-2 min-w-0 flex-1 justify-center">
+            <div
+              role="tablist"
+              aria-label="Open documents"
+              className={`hidden md:inline-flex items-center gap-1 p-1 rounded-lg ${
+                isNight ? 'bg-[#2A2933]' : isSepia ? 'bg-[#EAE0CE]' : 'bg-[#F1F3F5]'
+              }`}
+            >
               <button
                 type="button"
+                role="tab"
+                aria-selected="false"
                 onClick={onClose}
-                aria-label="Back"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#F1F5F9] dark:bg-[#1A1A1A] hover:bg-[#E2E8F0] dark:hover:bg-[#262626] transition-colors shrink-0"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors duration-100 ${mutedText} ${subtleHover}`}
               >
-                <Icon name="arrow_back" className="text-[20px]" />
+                <Icon name="home" className="text-[14px]" />
+                <span>Start</span>
               </button>
-              <div className="min-w-0">
-                <h2 className="font-headline font-bold text-sm truncate">{title}</h2>
-                {numPages > 0 && (
-                  <p className="text-[11px] font-mono text-[#64748B] dark:text-[#A3A3A3]">
-                    Page {currentPage} / {numPages} • {Math.round(zoom * 100)}%
-                  </p>
-                )}
+              <div
+                role="tab"
+                aria-selected="true"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] font-medium shadow-sm border max-w-[190px] xl:max-w-[250px] ${
+                  isNight
+                    ? 'bg-[#1B1B24] border-[#464555] text-white'
+                    : 'bg-white border-[#E5E7EB] text-[#1B1B24]'
+                }`}
+              >
+                <Icon name="description" className="text-[14px] text-[#4F46E5] shrink-0" />
+                <span className="truncate">{shortTitle} (PDF)</span>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close document tab"
+                  className="text-[#6B7280] hover:text-[#1B1B24] dark:hover:text-white shrink-0"
+                >
+                  <Icon name="close" className="text-[13px]" />
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0 relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchOpen((v) => !v);
-                }}
-                aria-label="Find in document"
-                title="Find in document (Ctrl+F)"
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors ${
-                  searchOpen
-                    ? 'bg-primary text-white'
-                    : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1A1A1A]'
-                }`}
-              >
-                <Icon name="search" className="text-[20px]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  const res = togglePinnedFile({
-                    title,
-                    subjectCode: 'PDF',
-                    platform: 'Drive',
-                    url: externalUrl || embedUrl,
-                    embedUrl,
-                    category: 'Pinned PDF',
-                  });
-                  setPinned(res.pinned);
-                  showToast(res.pinned ? 'Pinned to Saved' : 'Removed from Saved');
-                }}
-                aria-label={pinned ? 'Unpin PDF' : 'Pin PDF'}
-                title={pinned ? 'Unpin from Saved' : 'Pin to Saved'}
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors ${
-                  pinned
-                    ? 'text-primary bg-primary/10'
-                    : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1A1A1A]'
-                }`}
-              >
-                <Icon name="push_pin" filled={pinned} className="text-[19px]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleBookmark}
-                aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark page'}
-                title="Bookmark current page"
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors ${
-                  isBookmarked
-                    ? 'text-amber-500 bg-amber-500/10'
-                    : 'hover:bg-[#F1F5F9] dark:hover:bg-[#1A1A1A]'
-                }`}
-              >
-                <Icon name={isBookmarked ? 'bookmark' : 'bookmark_border'} filled={isBookmarked} className="text-[20px]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMoreMenuOpen((v) => !v)}
-                aria-label="More actions"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full hover:bg-[#F1F5F9] dark:hover:bg-[#1A1A1A] transition-colors"
-              >
-                <Icon name="more_vert" className="text-[20px]" />
-              </button>
-
-              {moreMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setMoreMenuOpen(false)} />
-                  <div className="absolute right-0 top-11 z-20 w-56 rounded-2xl bg-white dark:bg-[#141414] border border-[#E2E8F0] dark:border-[#262626] shadow-xl py-1.5 text-sm">
-                    <button
-                      type="button"
-                      onClick={handleDownload}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F]"
-                    >
-                      <Icon name="download" className="text-[18px] text-primary" />
-                      <span>Download for Offline</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handlePrint}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F]"
-                    >
-                      <Icon name="print" className="text-[18px]" />
-                      <span>Print PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleShare}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F]"
-                    >
-                      <Icon name="share" className="text-[18px]" />
-                      <span>Share link</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMoreMenuOpen(false);
-                        openReportPdf({
-                          title,
-                          url: externalUrl || embedUrl,
-                          subjectCode: 'PDF',
-                        });
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F] text-amber-600 dark:text-amber-400"
-                    >
-                      <Icon name="flag" className="text-[18px]" />
-                      <span>Report PDF / Suggest Fix</span>
-                    </button>
-                    <div className="my-1 border-t border-[#E2E8F0] dark:border-[#262626]" />
-                    <a
-                      href={externalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setMoreMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F] text-primary dark:text-blue-400"
-                    >
-                      <Icon name="open_in_new" className="text-[18px]" />
-                      <span>Open in Google Drive</span>
-                    </a>
-                  </div>
-                </>
-              )}
-            </div>
-          </header>
-        )}
-
-        {/* Secondary Controls Toolbar */}
-        {showToolbars && !useIframeFallback && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-[#E2E8F0] dark:border-[#262626] overflow-x-auto no-scrollbar shrink-0 bg-[#F8FAFC] dark:bg-[#0F0F0F]">
-            {/* Sidebar toggle */}
-            <button
-              type="button"
-              onClick={() => setSidebarOpen((v) => !v)}
-              title="Thumbnails, Outline & Bookmarks"
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors ${
-                sidebarOpen
-                  ? 'bg-primary text-white'
-                  : 'bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626]'
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setSearchOpen(true);
+                void runSearch(searchQuery);
+              }}
+              className={`flex items-center w-32 sm:w-36 xl:w-52 h-8 px-3 rounded-full border transition-colors duration-100 focus-within:border-[#3525CD] ${
+                isNight
+                  ? 'bg-[#13121B] border-[#464555] text-[#E4E1EE]'
+                  : 'bg-white border-[#E5E7EB] text-[#1B1B24]'
               }`}
             >
-              <Icon name="dock_to_right" className="text-[16px]" />
-              <span className="hidden md:inline">Panel</span>
-            </button>
+              <Icon name="search" className="text-[14px] text-[#6B7280] mr-2 shrink-0" />
+              <input
+                type="search"
+                aria-label="Search PDF"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => {
+                  if (!useIframeFallback) setSearchOpen(true);
+                }}
+                placeholder="Search"
+                className="w-full bg-transparent border-none p-0 text-[12.5px] outline-none placeholder:text-[#6B7280]"
+              />
+            </form>
+          </div>
 
-            <div className="w-px h-5 bg-[#E2E8F0] dark:bg-[#262626] mx-0.5 shrink-0" />
-
-            {/* Zoom & Fit controls */}
+          {/* Right: Pin, Bookmark, Settings/Theme Popover, Close */}
+          <div className="flex items-center gap-1 shrink-0 relative">
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
-              aria-label="Zoom out"
-              className="w-8 h-8 inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shrink-0"
+              onClick={() => {
+                const res = togglePinnedFile({
+                  title,
+                  subjectCode: 'PDF',
+                  platform: 'Drive',
+                  url: docId,
+                  embedUrl,
+                  category: 'Pinned PDF',
+                });
+                setPinned(res.pinned);
+                showToast(res.pinned ? 'Pinned to Saved' : 'Removed from Saved');
+              }}
+              title={pinned ? 'Unpin from Saved' : 'Pin to Saved'}
+              aria-label="Pin PDF"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-full transition-colors duration-100 ${
+                pinned ? activeTint : `${mutedText} ${subtleHover}`
+              }`}
             >
-              <Icon name="remove" className="text-[16px]" />
+              <Icon name="push_pin" filled={pinned} className="text-[17px]" />
             </button>
-            <span className="text-xs font-mono font-semibold w-11 text-center shrink-0">
-              {Math.round(zoom * 100)}%
-            </span>
+
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.min(3.5, Number((z + 0.15).toFixed(2))))}
-              aria-label="Zoom in"
-              className="w-8 h-8 inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shrink-0"
+              onClick={toggleBookmark}
+              title={isBookmarked ? 'Remove bookmark' : 'Bookmark current page'}
+              aria-label="Bookmark page"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-full transition-colors duration-100 ${
+                isBookmarked ? 'text-amber-500 bg-amber-500/10' : `${mutedText} ${subtleHover}`
+              }`}
             >
-              <Icon name="add" className="text-[16px]" />
+              <Icon name={isBookmarked ? 'bookmark' : 'bookmark_border'} filled={isBookmarked} className="text-[18px]" />
             </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setActiveMenu((m) => (m === 'settings' ? null : 'settings'))}
+                title="Reading theme & actions"
+                aria-label="Settings"
+                className={`inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors duration-100 ${
+                  activeMenu === 'settings' ? activeTint : `${mutedText} ${subtleHover}`
+                }`}
+              >
+                <Icon name="settings" className="text-[18px]" />
+              </button>
+              {activeMenu === 'settings' && (
+                <div className={`absolute right-0 top-9 z-50 w-56 rounded-xl border shadow-xl p-2 space-y-2 text-[12px] ${menuPanelTone}`}>
+                  <div>
+                    <p className={`px-2 pb-1 text-[10.5px] font-semibold uppercase tracking-wide ${mutedText}`}>
+                      Reading Theme
+                    </p>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['light', 'sepia', 'night'] as ReadingTheme[]).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setReadingTheme(m)}
+                          className={`py-1.5 rounded-md font-semibold capitalize transition-colors ${
+                            readingTheme === m ? 'bg-[#3525CD] text-white' : subtleHover
+                          }`}
+                        >
+                          {m === 'night' ? 'Dark' : m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className={`h-px ${dividerBg}`} />
+                  <MenuBtn icon="download" label="Download Offline" onClick={handleDownload} hover={subtleHover} />
+                  <MenuBtn icon="share" label="Share Link" onClick={handleShare} hover={subtleHover} />
+                  <MenuBtn
+                    icon="flag"
+                    label="Report PDF / Fix"
+                    onClick={() => {
+                      setActiveMenu(null);
+                      openReportPdf({ title, url: docId, subjectCode: 'PDF' });
+                    }}
+                    hover={subtleHover}
+                  />
+                  <MenuBtn icon="open_in_new" label="Open in Google Drive" onClick={handleOpenExternal} hover={subtleHover} />
+                </div>
+              )}
+            </div>
+
+            <div className={`h-4 w-px mx-0.5 ${dividerBg}`} aria-hidden="true" />
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close reader"
+              title="Close PDF Reader"
+              className={`inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors duration-100 hover:bg-[#FFDAD6] hover:text-[#93000A] ${mutedText}`}
+            >
+              <Icon name="close" className="text-[18px]" />
+            </button>
+          </div>
+        </header>
+      )}
+
+      {/* 2. Primary Toolbar (Single streamlined row matching Stitch) */}
+      {showToolbars && !useIframeFallback && (
+        <div
+          role="toolbar"
+          aria-label="PDF tools"
+          className={`flex items-center justify-between gap-2 px-3 py-1 border-b overflow-x-auto no-scrollbar shrink-0 relative z-30 ${barTone}`}
+        >
+          {/* Left Group: Navigation + Annotation tools + 5 Stitch swatches */}
+          <div className="flex items-center gap-1 shrink-0">
+            <ToolPill active={tool === 'hand'} icon="pan_tool" label="Hand" onClick={() => setTool('hand')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+            <ToolPill active={tool === 'select'} icon="text_select_start" label="Select Text" onClick={() => setTool('select')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+            <ToolPill active={tool === 'snapshot'} icon="screenshot_region" label="Snapshot" onClick={() => setTool('snapshot')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+
+            <div className={`h-5 w-px mx-1 ${dividerBg}`} aria-hidden="true" />
+
+            {/* Highlight pill with exact 5 Stitch swatches */}
+            <div
+              className={`inline-flex items-center gap-1 pr-2 rounded-full border ${
+                isNight ? 'bg-[#1B1B24] border-[#35343E]' : isSepia ? 'bg-[#FAF4E8] border-[#DFD2BE]' : 'bg-[#F8F9FA] border-[#E5E7EB]'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => setTool('highlight')}
+                aria-pressed={tool === 'highlight'}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors duration-100 ${
+                  tool === 'highlight' ? activeTint : `${mutedText} ${subtleHover}`
+                }`}
+              >
+                <Icon name="ink_highlighter" className="text-[14px]" />
+                <span
+                  className="w-2.5 h-2.5 rounded-full border border-[#D1D5DB] shrink-0"
+                  style={{ backgroundColor: activeColor }}
+                />
+                <span>Highlight</span>
+              </button>
+              <div className={`h-3.5 w-px ${dividerBg}`} aria-hidden="true" />
+              <div className="flex items-center gap-1" role="group" aria-label="Highlight colors">
+                {HIGHLIGHT_SWATCHES.map((sw) => {
+                  const selected = activeColor === sw.hex;
+                  return (
+                    <button
+                      key={sw.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveColor(sw.hex);
+                        if (tool !== 'highlight' && tool !== 'draw' && tool !== 'text') {
+                          setTool('highlight');
+                        }
+                      }}
+                      title={`${sw.label} (${sw.hex})`}
+                      aria-label={`${sw.label} highlight`}
+                      aria-pressed={selected}
+                      className={`w-3.5 h-3.5 rounded-full border border-black/20 transition-transform duration-100 hover:scale-110 ${
+                        selected ? 'ring-2 ring-[#3525CD] ring-offset-1 scale-110' : ''
+                      }`}
+                      style={{ backgroundColor: sw.hex }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            <ToolPill active={tool === 'text'} icon="title" label="Add Text" onClick={() => setTool('text')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+            <ToolPill active={false} icon="comment" label="Comment" onClick={() => setNoteModalOpen(true)} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+            <ToolPill active={tool === 'draw'} icon="draw" label="Draw" onClick={() => setTool('draw')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+            <ToolPill active={false} icon="signature" label="Fill & Sign" onClick={() => setSignModalOpen(true)} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+          </div>
+
+          {/* Right Group: Undo/Redo, Zoom dropdown, Page Fit, Rotate, Find, Print */}
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo"
+              className={`w-8 h-8 rounded-full inline-flex items-center justify-center disabled:opacity-35 transition-colors duration-100 ${mutedText} ${subtleHover}`}
+            >
+              <Icon name="undo" className="text-[17px]" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={redoStack.length === 0}
+              title="Redo (Ctrl+Y)"
+              aria-label="Redo"
+              className={`w-8 h-8 rounded-full inline-flex items-center justify-center disabled:opacity-35 transition-colors duration-100 ${mutedText} ${subtleHover}`}
+            >
+              <Icon name="redo" className="text-[17px]" />
+            </button>
+
+            <div className={`h-4 w-px mx-1 ${dividerBg}`} aria-hidden="true" />
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setActiveMenu((m) => (m === 'zoom' ? null : 'zoom'))}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[12px] font-mono font-medium tabular-nums transition-colors duration-100 ${
+                  isNight ? 'bg-[#1B1B24] border-[#35343E]' : 'bg-[#F8F9FA] border-[#E5E7EB]'
+                } ${subtleHover}`}
+              >
+                <span>{zoomPercent}%</span>
+                <Icon name="expand_more" className="text-[14px] opacity-60" />
+              </button>
+              {activeMenu === 'zoom' && (
+                <div className={`absolute right-0 top-9 z-50 w-28 rounded-lg border shadow-xl py-1 text-[12px] font-mono ${menuPanelTone}`}>
+                  {ZOOM_PRESETS.map((z) => (
+                    <button
+                      key={z}
+                      type="button"
+                      onClick={() => {
+                        setZoom(z);
+                        setActiveMenu(null);
+                      }}
+                      className={`w-full px-3 py-1.5 text-left tabular-nums ${
+                        Math.round(z * 100) === zoomPercent ? activeTint : subtleHover
+                      }`}
+                    >
+                      {Math.round(z * 100)}%
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => {
                 const next: FitMode = fitMode === 'width' ? 'page' : 'width';
                 setFitMode(next);
-                setZoom(next === 'width' ? 1.0 : 0.82);
+                setZoom(next === 'width' ? 1.0 : 0.92);
+                showToast(next === 'width' ? 'Fit to Width' : 'Fit to Page');
               }}
-              title={fitMode === 'width' ? 'Switch to Fit Page' : 'Switch to Fit Width'}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shrink-0"
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-medium transition-colors duration-100 ${mutedText} ${subtleHover}`}
             >
-              <Icon name={fitMode === 'width' ? 'fit_screen' : 'aspect_ratio'} className="text-[16px]" />
-              <span className="hidden lg:inline">{fitMode === 'width' ? 'Fit Width' : 'Fit Page'}</span>
+              <Icon name={fitMode === 'width' ? 'fit_screen' : 'aspect_ratio'} className="text-[15px]" />
+              <span className="hidden lg:inline">{fitMode === 'width' ? 'Page Fit' : 'Fit Width'}</span>
             </button>
 
-            <div className="w-px h-5 bg-[#E2E8F0] dark:bg-[#262626] mx-0.5 shrink-0" />
-
-            {/* View mode: Vertical Scroll vs Horizontal Page Flip */}
-            <button
-              type="button"
-              onClick={() => setViewMode((m) => (m === 'vertical' ? 'horizontal' : 'vertical'))}
-              title="Toggle vertical scroll / horizontal page flip"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shrink-0"
-            >
-              <Icon name={viewMode === 'vertical' ? 'view_agenda' : 'auto_stories'} className="text-[16px]" />
-              <span className="hidden sm:inline">{viewMode === 'vertical' ? 'Scroll' : 'Flip'}</span>
-            </button>
-
-            {/* 90° Rotation */}
             <button
               type="button"
               onClick={() => setRotation((r) => (r + 90) % 360)}
               title="Rotate 90°"
-              aria-label="Rotate page 90 degrees"
-              className="w-8 h-8 inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shrink-0"
+              aria-label="Rotate page"
+              className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition-colors duration-100 ${mutedText} ${subtleHover}`}
             >
               <Icon name="rotate_right" className="text-[17px]" />
             </button>
-
-            {/* Reading Theme switcher */}
-            <div className="inline-flex items-center rounded-xl bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] p-0.5 shrink-0">
-              {(['light', 'sepia', 'night'] as ReadingTheme[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setReadingTheme(mode)}
-                  title={`${mode[0].toUpperCase() + mode.slice(1)} reading theme`}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold capitalize transition-colors ${
-                    readingTheme === mode
-                      ? 'bg-primary text-white'
-                      : 'text-[#64748B] dark:text-[#A3A3A3]'
-                  }`}
-                >
-                  {mode === 'night' ? 'Dark' : mode}
-                </button>
-              ))}
-            </div>
-
-            <div className="w-px h-5 bg-[#E2E8F0] dark:bg-[#262626] mx-0.5 shrink-0" />
-
-            {/* Annotation Toolbar Toggle */}
             <button
               type="button"
-              onClick={() => {
-                setAnnotBarOpen((v) => !v);
-                if (annotBarOpen) setAnnotTool('none');
-              }}
-              title="Annotate PDF"
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors ${
-                annotBarOpen
-                  ? 'bg-amber-400/25 text-amber-800 dark:text-amber-300 border border-amber-400/50'
-                  : 'bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626]'
+              onClick={() => setSearchOpen((v) => !v)}
+              title="Find in document (Ctrl+F)"
+              aria-label="Find in page"
+              className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition-colors duration-100 ${
+                searchOpen ? activeTint : `${mutedText} ${subtleHover}`
               }`}
             >
-              <Icon name="edit" className="text-[16px]" />
-              <span className="hidden sm:inline">Annotate</span>
+              <Icon name="find_in_page" className="text-[17px]" />
             </button>
-
-            {/* Sticky Note button */}
             <button
               type="button"
-              onClick={() => setNoteModalOpen(true)}
-              title="Add sticky note to page"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shrink-0"
+              onClick={handlePrint}
+              title="Print document"
+              aria-label="Print"
+              className={`w-8 h-8 rounded-full inline-flex items-center justify-center transition-colors duration-100 ${mutedText} ${subtleHover}`}
             >
-              <Icon name="sticky_note_2" className="text-[16px] text-teal-600 dark:text-teal-400" />
-              <span className="hidden sm:inline">Note{pageNotesCount > 0 ? ` (${pageNotesCount})` : ''}</span>
-            </button>
-
-            {/* Full Screen / Immersive toggle */}
-            <button
-              type="button"
-              onClick={toggleImmersive}
-              title={immersive ? 'Exit full screen' : 'Full screen immersive mode'}
-              aria-label="Toggle full screen"
-              className="w-8 h-8 inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shrink-0 ml-auto"
-            >
-              <Icon name={immersive ? 'fullscreen_exit' : 'fullscreen'} className="text-[18px]" />
+              <Icon name="print" className="text-[17px]" />
             </button>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Collapsible Find in Document Bar */}
-        {showToolbars && searchOpen && !useIframeFallback && (
-          <div className="flex items-center gap-2 px-3 py-2 border-b border-[#E2E8F0] dark:border-[#262626] bg-white dark:bg-[#0D0D0D] shrink-0">
-            <Icon name="search" className="text-[18px] text-[#64748B]" />
-            <input
-              type="text"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  if (searchMatches.length > 0 && e.shiftKey) cycleMatch(-1);
-                  else if (searchMatches.length > 0) cycleMatch(1);
-                  else void runSearch(searchQuery);
+      {/* Collapsible Find Bar */}
+      {showToolbars && searchOpen && !useIframeFallback && (
+        <div className={`flex items-center gap-2 px-3 py-1.5 border-b shrink-0 z-20 ${barTone}`}>
+          <Icon name="search" className="text-[16px] text-[#6B7280]" />
+          <input
+            type="text"
+            autoFocus
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                if (searchMatches.length > 0 && e.shiftKey) cycleMatch(-1);
+                else if (searchMatches.length > 0) cycleMatch(1);
+                else void runSearch(searchQuery);
+              }
+            }}
+            placeholder="Find text in document..."
+            className="flex-1 min-w-0 bg-transparent text-[13px] outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => void runSearch(searchQuery)}
+            className="px-3 py-1 rounded-md bg-[#3525CD] hover:bg-[#4F46E5] text-white text-[12px] font-semibold"
+          >
+            {searching ? '...' : 'Find'}
+          </button>
+          <span className="text-[12px] font-mono tabular-nums text-[#6B7280]">
+            {searchMatches.length > 0 ? `${activeMatchIdx + 1}/${searchMatches.length}` : '0'}
+          </span>
+          <button
+            type="button"
+            onClick={() => cycleMatch(-1)}
+            disabled={searchMatches.length === 0}
+            aria-label="Previous match"
+            className={`w-7 h-7 rounded-md inline-flex items-center justify-center disabled:opacity-35 ${subtleHover}`}
+          >
+            <Icon name="keyboard_arrow_up" className="text-[16px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => cycleMatch(1)}
+            disabled={searchMatches.length === 0}
+            aria-label="Next match"
+            className={`w-7 h-7 rounded-md inline-flex items-center justify-center disabled:opacity-35 ${subtleHover}`}
+          >
+            <Icon name="keyboard_arrow_down" className="text-[16px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchOpen(false);
+              setSearchQuery('');
+              setSearchMatches([]);
+            }}
+            aria-label="Close find"
+            className={`w-7 h-7 rounded-md inline-flex items-center justify-center ${subtleHover}`}
+          >
+            <Icon name="close" className="text-[16px]" />
+          </button>
+        </div>
+      )}
+
+      {/* Selected Text Quick Action Banner */}
+      {selectedText && (
+        <div className="flex items-center justify-between gap-2 px-3 py-1 bg-[#EEF2FF] text-[#3525CD] border-b border-[#E0E7FF] text-[12px] shrink-0">
+          <span className="truncate font-medium">Selected: “{selectedText}”</span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(selectedText);
+                  showToast('Copied text');
+                } catch {
+                  showToast('Copy failed');
                 }
               }}
-              placeholder="Find text in PDF..."
-              className="flex-1 min-w-0 bg-transparent text-sm outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => void runSearch(searchQuery)}
-              className="px-2.5 py-1 rounded-lg bg-primary text-white text-xs font-semibold shrink-0"
+              className="px-2.5 py-0.5 rounded-full bg-[#3525CD] text-white font-semibold"
             >
-              {searching ? '...' : 'Find'}
-            </button>
-            <span className="text-xs font-mono text-[#64748B] shrink-0">
-              {searchMatches.length > 0 ? `${activeMatchIdx + 1}/${searchMatches.length}` : '0'}
-            </span>
-            <button
-              type="button"
-              onClick={() => cycleMatch(-1)}
-              disabled={searchMatches.length === 0}
-              aria-label="Previous match"
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F] disabled:opacity-40"
-            >
-              <Icon name="keyboard_arrow_up" className="text-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => cycleMatch(1)}
-              disabled={searchMatches.length === 0}
-              aria-label="Next match"
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F] disabled:opacity-40"
-            >
-              <Icon name="keyboard_arrow_down" className="text-[18px]" />
+              Copy
             </button>
             <button
               type="button"
               onClick={() => {
-                setSearchOpen(false);
-                setSearchQuery('');
-                setSearchMatches([]);
+                setSearchQuery(selectedText);
+                setSearchOpen(true);
+                void runSearch(selectedText);
               }}
-              aria-label="Close search"
-              className="w-7 h-7 inline-flex items-center justify-center rounded-lg hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F]"
+              className="px-2.5 py-0.5 rounded-full bg-white border border-[#C7D2FE] font-semibold"
             >
-              <Icon name="close" className="text-[18px]" />
+              Find All
             </button>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Collapsible Annotation Toolbar */}
-        {showToolbars && annotBarOpen && !useIframeFallback && (
-          <div className="flex items-center gap-2 px-3 py-1.5 border-b border-[#E2E8F0] dark:border-[#262626] bg-amber-50/70 dark:bg-[#14120B] overflow-x-auto no-scrollbar shrink-0">
-            <span className="text-[11px] font-semibold text-[#64748B] shrink-0">Draw on page:</span>
-            {(
-              [
-                { id: 'highlight', label: 'Highlight', icon: 'ink_highlighter' },
-                { id: 'underline', label: 'Underline', icon: 'format_underlined' },
-                { id: 'strikethrough', label: 'Strike', icon: 'strikethrough_s' },
-                { id: 'none', label: 'Select text', icon: 'ads_click' },
-              ] as const
-            ).map((tool) => (
-              <button
-                key={tool.id}
-                type="button"
-                onClick={() => setAnnotTool(tool.id)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 transition-colors ${
-                  annotTool === tool.id
-                    ? 'bg-primary text-white'
-                    : 'bg-white dark:bg-[#1F1F1F] border border-[#E2E8F0] dark:border-[#2E2E2E]'
-                }`}
+      {/* Active Tool Helper Pill (Snapshot / Add Text / Draw) */}
+      {(tool === 'snapshot' || tool === 'text' || tool === 'draw') && showToolbars && !useIframeFallback && (
+        <div className="flex items-center justify-center gap-2 px-3 py-1 bg-[#3525CD] text-white text-[11.5px] font-medium shrink-0">
+          <span>
+            {tool === 'snapshot'
+              ? 'Drag a rectangle over any PDF region to copy & save PNG snapshot.'
+              : tool === 'text'
+                ? 'Click anywhere on a PDF page to place a text annotation.'
+                : 'Drag across any page to draw freehand. Use Ctrl+Z to undo.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setTool('hand')}
+            className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] font-semibold"
+          >
+            Done
+          </button>
+        </div>
+      )}
+
+      {/* 3. Main Body: Left Icon Rail + Optional Drawer + Central Canvas + Right Vertical Scrubber */}
+      <div className="flex-1 flex items-stretch min-h-0 relative">
+        {useIframeFallback ? (
+          <iframe
+            src={(() => {
+              if (embedUrl.includes('/proxy-drive-pdf')) {
+                const m = embedUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+                if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
+              }
+              return embedUrl;
+            })()}
+            title={title}
+            className="w-full h-full bg-white border-0"
+          />
+        ) : (
+          <>
+            {/* Left Ultra-Slim Icon Rail (w-12 matching Stitch) */}
+            {showToolbars && (
+              <aside
+                aria-label="Document panels"
+                className={`w-12 shrink-0 border-r flex flex-col items-center py-3 gap-2 z-20 ${barTone}`}
               >
-                <Icon name={tool.icon} className="text-[15px]" />
-                <span>{tool.label}</span>
-              </button>
-            ))}
-
-            <div className="flex items-center gap-1 ml-1 shrink-0">
-              {HIGHLIGHT_COLORS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setAnnotColor(c.hex)}
-                  aria-label={c.label}
-                  className={`w-5 h-5 rounded-full border-2 ${
-                    annotColor === c.hex ? 'border-primary scale-110' : 'border-transparent'
-                  }`}
-                  style={{ backgroundColor: c.hex }}
+                <RailBtn active={sidebarOpen && sidebarTab === 'toc'} icon="toc" label="Table of Contents" onClick={() => toggleSidebarTab('toc')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+                <RailBtn active={sidebarOpen && sidebarTab === 'bookmarks'} icon="bookmark" label="Bookmarks" onClick={() => toggleSidebarTab('bookmarks')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+                <RailBtn active={sidebarOpen && sidebarTab === 'thumbnails'} icon="auto_awesome_motion" label="Pages & Thumbnails" onClick={() => toggleSidebarTab('thumbnails')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+                <RailBtn active={sidebarOpen && sidebarTab === 'notes'} icon="chat_bubble_outline" label="Comments & Notes" badge={notes.length} onClick={() => toggleSidebarTab('notes')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+                <RailBtn
+                  active={false}
+                  icon="flag"
+                  label="Report PDF / Suggest Fix"
+                  onClick={() => openReportPdf({ title, url: docId, subjectCode: 'PDF' })}
+                  activeTint={activeTint}
+                  muted="text-amber-600 dark:text-amber-400"
+                  hover={subtleHover}
                 />
-              ))}
-            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setAnnotations((prev) => prev.filter((a) => a.page !== currentPage));
-                showToast(`Cleared annotations on page ${currentPage}`);
-              }}
-              className="ml-auto px-2.5 py-1 rounded-full text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 shrink-0"
-            >
-              Clear page
-            </button>
-          </div>
-        )}
+                <div className={`w-6 h-px my-1 ${dividerBg}`} aria-hidden="true" />
 
-        {/* Native Text Selection quick actions pill */}
-        {selectedText && (
-          <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-primary/10 border-b border-primary/20 text-xs shrink-0">
-            <span className="truncate font-medium">Selected: “{selectedText}”</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(selectedText);
-                    showToast('Copied selected text');
-                  } catch {
-                    showToast('Copy failed');
-                  }
-                }}
-                className="px-2.5 py-1 rounded-full bg-primary text-white font-semibold"
+                <RailBtn active={sidebarOpen && sidebarTab === 'search'} icon="search" label="Search Results" onClick={() => { setSearchOpen(true); toggleSidebarTab('search'); }} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+                <RailBtn active={sidebarOpen && sidebarTab === 'info'} icon="info" label="Document Info" onClick={() => toggleSidebarTab('info')} activeTint={activeTint} muted={mutedText} hover={subtleHover} />
+              </aside>
+            )}
+
+            {/* Collapsible Side Drawer */}
+            {sidebarOpen && showToolbars && (
+              <aside
+                className={`w-64 sm:w-72 border-r flex flex-col shrink-0 z-20 absolute inset-y-0 left-12 md:static shadow-xl md:shadow-none ${barTone}`}
               >
-                Copy
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery(selectedText);
-                  setSearchOpen(true);
-                  void runSearch(selectedText);
-                }}
-                className="px-2.5 py-1 rounded-full bg-white dark:bg-[#1F1F1F] border border-[#E2E8F0] dark:border-[#333] font-semibold"
-              >
-                Search PDF
-              </button>
-            </div>
-          </div>
-        )}
+                <div className={`flex items-center justify-between px-3 py-2.5 border-b text-[12px] font-semibold ${dividerBg ? '' : ''} ${isNight ? 'border-[#35343E]' : 'border-[#E5E7EB]'}`}>
+                  <span className="capitalize">
+                    {sidebarTab === 'toc'
+                      ? 'Table of Contents'
+                      : sidebarTab === 'thumbnails'
+                        ? `Pages (${numPages})`
+                        : sidebarTab === 'bookmarks'
+                          ? `Bookmarks (${bookmarks.length})`
+                          : sidebarTab === 'notes'
+                            ? `Comments (${notes.length})`
+                            : sidebarTab === 'search'
+                              ? `Matches (${searchMatches.length})`
+                              : 'Document Info'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSidebarOpen(false)}
+                    aria-label="Collapse panel"
+                    className={`w-6 h-6 rounded inline-flex items-center justify-center ${subtleHover}`}
+                  >
+                    <Icon name="close" className="text-[15px]" />
+                  </button>
+                </div>
 
-        {/* Main Workspace: Collapsible Sidebar + PDF Canvas */}
-        <div className="flex-1 flex min-h-0 relative">
-          {useIframeFallback ? (
-            <iframe
-              src={(() => {
-                if (embedUrl.includes('/proxy-drive-pdf')) {
-                  const m = embedUrl.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
-                  if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
-                }
-                return embedUrl;
-              })()}
-              title={title}
-              className="w-full h-full bg-white border-0"
-            />
-          ) : (
-            <>
-              {/* Collapsible Drawer/Sidebar */}
-              {sidebarOpen && showToolbars && (
-                <aside className="w-64 sm:w-72 border-r border-[#E2E8F0] dark:border-[#262626] bg-white dark:bg-[#0D0D0D] flex flex-col shrink-0 z-20 absolute inset-y-0 left-0 md:static shadow-xl md:shadow-none">
-                  <div className="grid grid-cols-4 border-b border-[#E2E8F0] dark:border-[#262626] text-[11px] font-semibold">
-                    {(
-                      [
-                        { id: 'thumbnails', label: 'Pages' },
-                        { id: 'outline', label: 'TOC' },
-                        { id: 'bookmarks', label: 'Saved' },
-                        { id: 'notes', label: 'Notes' },
-                      ] as const
-                    ).map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setSidebarTab(tab.id)}
-                        className={`py-2.5 transition-colors border-b-2 ${
-                          sidebarTab === tab.id
-                            ? 'border-primary text-primary'
-                            : 'border-transparent text-[#64748B] dark:text-[#A3A3A3]'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex-1 overflow-y-auto p-3 space-y-2">
-                    {sidebarTab === 'thumbnails' && pdfDoc && (
-                      <div className="grid grid-cols-2 gap-2.5">
-                        {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => (
-                          <PdfThumbnail
-                            key={p}
-                            pdfDoc={pdfDoc}
-                            pageNumber={p}
-                            active={currentPage === p}
-                            bookmarked={bookmarks.includes(p)}
-                            onSelect={() => {
-                              goToPage(p);
-                              if (window.innerWidth < 768) setSidebarOpen(false);
-                            }}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    {sidebarTab === 'outline' && (
-                      outline.length === 0 ? (
-                        <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] text-center py-6">
-                          No embedded Table of Contents in this PDF.
-                        </p>
-                      ) : (
-                        <OutlineList
-                          nodes={outline}
-                          onSelect={(p) => {
+                <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                  {sidebarTab === 'thumbnails' && pdfDoc && (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => (
+                        <PdfThumbnail
+                          key={p}
+                          pdfDoc={pdfDoc}
+                          pageNumber={p}
+                          active={currentPage === p}
+                          bookmarked={bookmarks.includes(p)}
+                          onSelect={() => {
                             goToPage(p);
                             if (window.innerWidth < 768) setSidebarOpen(false);
                           }}
                         />
-                      )
-                    )}
+                      ))}
+                    </div>
+                  )}
 
-                    {sidebarTab === 'bookmarks' && (
-                      bookmarks.length === 0 ? (
-                        <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] text-center py-6">
-                          No bookmarks yet. Tap the bookmark icon on any page to save it here.
-                        </p>
-                      ) : (
-                        bookmarks.map((p) => (
-                          <div
-                            key={p}
-                            className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#171717] border border-[#E2E8F0] dark:border-[#262626]"
+                  {sidebarTab === 'toc' && (
+                    outline.length === 0 ? (
+                      <p className={`text-[12px] text-center py-6 ${mutedText}`}>
+                        No embedded Table of Contents in this PDF.
+                      </p>
+                    ) : (
+                      <OutlineList
+                        nodes={outline}
+                        onSelect={(p) => {
+                          goToPage(p);
+                          if (window.innerWidth < 768) setSidebarOpen(false);
+                        }}
+                      />
+                    )
+                  )}
+
+                  {sidebarTab === 'bookmarks' && (
+                    bookmarks.length === 0 ? (
+                      <p className={`text-[12px] text-center py-6 ${mutedText}`}>
+                        No bookmarks yet. Click the bookmark icon on any page.
+                      </p>
+                    ) : (
+                      bookmarks.map((p) => (
+                        <div
+                          key={p}
+                          className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border ${
+                            isNight ? 'bg-[#1B1B24] border-[#35343E]' : 'bg-[#F8F9FA] border-[#E5E7EB]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => goToPage(p)}
+                            className="flex items-center gap-2 text-[12px] font-semibold flex-1 text-left"
                           >
-                            <button
-                              type="button"
-                              onClick={() => goToPage(p)}
-                              className="flex items-center gap-2 text-xs font-semibold flex-1 text-left"
-                            >
-                              <Icon name="bookmark" filled className="text-[16px] text-amber-500" />
-                              <span>Page {p}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setBookmarks((prev) => prev.filter((x) => x !== p))}
-                              className="text-[#64748B] hover:text-rose-500"
-                              aria-label="Remove bookmark"
-                            >
-                              <Icon name="delete" className="text-[16px]" />
-                            </button>
-                          </div>
-                        ))
-                      )
-                    )}
+                            <Icon name="bookmark" filled className="text-[16px] text-amber-500" />
+                            <span>Page {p}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBookmarks((prev) => prev.filter((x) => x !== p))}
+                            className="text-[#6B7280] hover:text-rose-500"
+                            aria-label="Remove bookmark"
+                          >
+                            <Icon name="delete" className="text-[15px]" />
+                          </button>
+                        </div>
+                      ))
+                    )
+                  )}
 
-                    {sidebarTab === 'notes' && (
-                      notes.length === 0 ? (
-                        <p className="text-xs text-[#64748B] dark:text-[#A3A3A3] text-center py-6">
-                          No sticky notes yet. Tap “Note” in the toolbar to attach one.
+                  {sidebarTab === 'notes' && (
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setNoteModalOpen(true)}
+                        className="w-full py-2 rounded-lg bg-[#3525CD] hover:bg-[#4F46E5] text-white text-[12px] font-semibold"
+                      >
+                        + Add Comment on Page {currentPage}
+                      </button>
+                      {notes.length === 0 ? (
+                        <p className={`text-[12px] text-center py-4 ${mutedText}`}>
+                          No comments attached yet.
                         </p>
                       ) : (
                         notes.map((n) => (
                           <div
                             key={n.id}
-                            className="p-2.5 rounded-xl bg-amber-50 dark:bg-[#1A180F] border border-amber-200 dark:border-amber-900/50 space-y-1"
+                            className="p-2.5 rounded-lg bg-amber-50 dark:bg-[#231F14] border border-amber-200 dark:border-amber-900/50 space-y-1 text-[#1B1B24] dark:text-[#E4E1EE]"
                           >
                             <div className="flex items-center justify-between text-[11px] font-semibold">
                               <button
                                 type="button"
                                 onClick={() => goToPage(n.page)}
-                                className="text-primary hover:underline"
+                                className="text-[#3525CD] dark:text-[#C3C0FF] hover:underline"
                               >
                                 Page {n.page} • {n.createdAt}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setNotes((prev) => prev.filter((x) => x.id !== n.id))}
-                                className="text-[#64748B] hover:text-rose-500"
+                                className="text-[#6B7280] hover:text-rose-500"
                                 aria-label="Delete note"
                               >
-                                <Icon name="delete" className="text-[15px]" />
+                                <Icon name="delete" className="text-[14px]" />
                               </button>
                             </div>
-                            <p className="text-xs leading-relaxed whitespace-pre-wrap">{n.text}</p>
+                            <p className="text-[12px] leading-relaxed whitespace-pre-wrap">{n.text}</p>
                           </div>
                         ))
-                      )
-                    )}
-                  </div>
-                </aside>
-              )}
-
-              {/* Scrollable PDF Viewport */}
-              <div
-                ref={scrollAreaRef}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-                onClick={(e) => {
-                  if (immersive && e.target === scrollAreaRef.current) {
-                    setChromeVisible((v) => !v);
-                  }
-                }}
-                style={{ backgroundColor: themeCanvasBg(readingTheme) }}
-                className="flex-1 overflow-auto p-3 sm:p-6 relative"
-              >
-                {loading && (
-                  <div className="max-w-2xl mx-auto space-y-4 py-8">
-                    <div className="h-2 rounded-full bg-[#E2E8F0] dark:bg-[#262626] overflow-hidden">
-                      <div
-                        className="h-full bg-primary transition-all duration-200"
-                        style={{ width: `${Math.max(12, loadProgress)}%` }}
-                      />
+                      )}
                     </div>
-                    <p className="text-center text-xs font-mono text-[#64748B] dark:text-[#A3A3A3]">
-                      Loading PDF{loadProgress > 0 ? ` (${loadProgress}%)` : '...'}
-                    </p>
-                    <div className="aspect-[3/4] w-full rounded-xl bg-white/70 dark:bg-[#141414] animate-pulse border border-[#E2E8F0] dark:border-[#262626]" />
-                  </div>
-                )}
+                  )}
 
-                {!loading && pdfDoc && (
-                  viewMode === 'vertical' ? (
-                    <div className="flex flex-col items-center gap-4">
-                      {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => (
-                        <div
-                          key={p}
-                          data-page={p}
-                          ref={(node) => {
-                            if (node) pageRefs.current.set(p, node);
-                            else pageRefs.current.delete(p);
-                          }}
-                        >
-                          <PdfPageCanvas
-                            pdfDoc={pdfDoc}
-                            pageNumber={p}
-                            zoom={zoom}
-                            fitMode={fitMode}
-                            rotation={rotation}
-                            viewportWidth={viewportSize.width - 32}
-                            viewportHeight={viewportSize.height - 32}
-                            readingTheme={readingTheme}
-                            searchQuery={searchOpen ? searchQuery : ''}
-                            annotTool={annotTool}
-                            annotColor={annotColor}
-                            annotations={annotations.filter((a) => a.page === p)}
-                            onAddAnnotation={(ann) => setAnnotations((prev) => [...prev, ann])}
-                            onPageTap={() => {
-                              if (immersive) setChromeVisible((v) => !v);
-                            }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center min-h-full gap-3">
-                      <div className="flex items-center justify-center gap-3 w-full">
+                  {sidebarTab === 'search' && (
+                    searchMatches.length === 0 ? (
+                      <p className={`text-[12px] text-center py-6 ${mutedText}`}>
+                        Use the search bar above to find text across all {numPages} pages.
+                      </p>
+                    ) : (
+                      searchMatches.map((m, idx) => (
                         <button
+                          key={`${m.page}-${m.indexInPage}-${idx}`}
                           type="button"
-                          onClick={() => goToPage(currentPage - 1)}
-                          disabled={currentPage <= 1}
-                          aria-label="Previous page"
-                          className="w-10 h-10 rounded-full bg-white/90 dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shadow flex items-center justify-center disabled:opacity-30 shrink-0"
+                          onClick={() => {
+                            setActiveMatchIdx(idx);
+                            goToPage(m.page);
+                          }}
+                          className={`w-full text-left p-2 rounded-lg border text-[11.5px] transition-colors ${
+                            idx === activeMatchIdx
+                              ? 'border-[#3525CD] bg-[#EEF2FF] text-[#1B1B24]'
+                              : isNight
+                                ? 'border-[#35343E] bg-[#1B1B24]'
+                                : 'border-[#E5E7EB] bg-[#F8F9FA]'
+                          }`}
                         >
-                          <Icon name="chevron_left" className="text-[22px]" />
+                          <span className="font-mono font-semibold text-[#3525CD] dark:text-[#C3C0FF]">
+                            Page {m.page}
+                          </span>
+                          <p className="line-clamp-2 mt-0.5 opacity-85">…{m.snippet}…</p>
                         </button>
-                        <PdfPageCanvas
-                          pdfDoc={pdfDoc}
-                          pageNumber={currentPage}
-                          zoom={zoom}
-                          fitMode={fitMode}
-                          rotation={rotation}
-                          viewportWidth={viewportSize.width - 120}
-                          viewportHeight={viewportSize.height - 48}
-                          readingTheme={readingTheme}
-                          searchQuery={searchOpen ? searchQuery : ''}
-                          annotTool={annotTool}
-                          annotColor={annotColor}
-                          annotations={annotations.filter((a) => a.page === currentPage)}
-                          onAddAnnotation={(ann) => setAnnotations((prev) => [...prev, ann])}
-                          onPageTap={() => {
-                            if (immersive) setChromeVisible((v) => !v);
-                          }}
-                        />
+                      ))
+                    )
+                  )}
+
+                  {sidebarTab === 'info' && (
+                    <div className="space-y-2.5 text-[12px]">
+                      <InfoRow label="Title" value={title} muted={mutedText} />
+                      <InfoRow label="Total Pages" value={`${numPages}`} muted={mutedText} />
+                      <InfoRow label="Current Progress" value={`${numPages > 0 ? Math.round((currentPage / numPages) * 100) : 0}% (Page ${currentPage})`} muted={mutedText} />
+                      <InfoRow label="Rotation" value={`${rotation}°`} muted={mutedText} />
+                      <InfoRow label="Bookmarks" value={`${bookmarks.length}`} muted={mutedText} />
+                      <InfoRow label="Markings" value={`${annotations.length}`} muted={mutedText} />
+                      <InfoRow label="Comments" value={`${notes.length}`} muted={mutedText} />
+                      <div className="pt-2 space-y-1.5">
                         <button
                           type="button"
-                          onClick={() => goToPage(currentPage + 1)}
-                          disabled={currentPage >= numPages}
-                          aria-label="Next page"
-                          className="w-10 h-10 rounded-full bg-white/90 dark:bg-[#1A1A1A] border border-[#E2E8F0] dark:border-[#262626] shadow flex items-center justify-center disabled:opacity-30 shrink-0"
+                          onClick={handleDownload}
+                          className="w-full py-2 rounded-lg bg-[#3525CD] hover:bg-[#4F46E5] text-white font-semibold"
                         >
-                          <Icon name="chevron_right" className="text-[22px]" />
+                          Download PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleOpenExternal}
+                          className={`w-full py-2 rounded-lg border font-semibold ${isNight ? 'border-[#464555]' : 'border-[#E5E7EB]'} ${subtleHover}`}
+                        >
+                          Open in Google Drive
                         </button>
                       </div>
                     </div>
-                  )
-                )}
+                  )}
+                </div>
+              </aside>
+            )}
 
-                {/* Resumed & action toast pills */}
-                {(resumedToast || toast) && (
-                  <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-primary text-white text-xs font-semibold shadow-lg pointer-events-none">
-                    {toast || resumedToast}
+            {/* Central PDF Document Workspace */}
+            <main
+              ref={scrollAreaRef}
+              onMouseDown={handleCanvasMouseDown}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onClick={(e) => {
+                if (immersive && e.target === scrollAreaRef.current) setChromeVisible((v) => !v);
+              }}
+              style={{
+                backgroundColor: workspaceBg(readingTheme),
+                cursor: tool === 'hand' ? (isPanning ? 'grabbing' : 'grab') : undefined,
+              }}
+              className="flex-1 overflow-auto relative px-4 sm:px-6 pt-5 pb-20 no-scrollbar"
+            >
+              {loading && (
+                <div className="max-w-2xl mx-auto space-y-4 py-10">
+                  <div className="h-1.5 rounded-full bg-[#E2E5E9] dark:bg-[#2A2933] overflow-hidden">
+                    <div
+                      className="h-full bg-[#3525CD] transition-all duration-200"
+                      style={{ width: `${Math.max(12, loadProgress)}%` }}
+                    />
                   </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
+                  <p className={`text-center text-[12px] font-mono ${mutedText}`}>
+                    Loading PDF{loadProgress > 0 ? ` (${loadProgress}%)` : '...'}
+                  </p>
+                  <div className="aspect-[3/4] w-full rounded bg-white/70 dark:bg-[#1B1B24] animate-pulse border border-[#E5E7EB] dark:border-[#35343E]" />
+                </div>
+              )}
 
-        {/* Compact Go-to-Page Stepper Pill */}
-        {showToolbars && !useIframeFallback && numPages > 0 && (
-          <footer className="flex items-center justify-center px-3 py-1.5 border-t border-[#E2E8F0] dark:border-[#262626] bg-white dark:bg-[#0D0D0D] shrink-0">
-            <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-primary/10">
-              <button
-                type="button"
-                onClick={() => goToPage(currentPage - 1)}
-                disabled={currentPage <= 1}
-                aria-label="Previous page"
-                className="w-7 h-7 rounded-full hover:bg-primary/15 flex items-center justify-center disabled:opacity-30 shrink-0"
-              >
-                <Icon name="chevron_left" className="text-[18px]" />
-              </button>
+              {!loading && pdfDoc && viewMode === 'continuous' && (
+                <div className="flex flex-col items-center gap-5 min-h-full">
+                  {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => (
+                    <div
+                      key={p}
+                      data-page={p}
+                      ref={(node) => {
+                        if (node) pageRefs.current.set(p, node);
+                        else pageRefs.current.delete(p);
+                      }}
+                    >
+                      <PdfPageCanvas
+                        pdfDoc={pdfDoc}
+                        scrollRoot={scrollAreaRef.current}
+                        pageNumber={p}
+                        pageAspect={pageAspect}
+                        zoom={zoom}
+                        fitMode={fitMode}
+                        rotation={rotation}
+                        viewportWidth={viewportSize.width - 48}
+                        viewportHeight={viewportSize.height - 88}
+                        readingTheme={readingTheme}
+                        searchQuery={searchOpen ? searchQuery : ''}
+                        tool={tool}
+                        activeColor={activeColor}
+                        annotations={annotations.filter((a) => a.page === p)}
+                        onAddAnnotation={commitAnnotation}
+                        onRequestText={(x, y) => setTextDraft({ page: p, x, y, value: '' })}
+                        onSnapshotToast={showToast}
+                        onPageTap={() => {
+                          if (immersive) setChromeVisible((v) => !v);
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const parsed = parseInt(pageInput, 10);
-                  if (!Number.isNaN(parsed)) goToPage(parsed);
-                }}
-                className="flex items-center gap-1 shrink-0 px-1"
+              {!loading && pdfDoc && viewMode !== 'continuous' && (
+                <div className="flex items-center justify-center min-h-full gap-4">
+                  <button
+                    type="button"
+                    onClick={() => goToPage(currentPage - (viewMode === 'dual' ? 2 : 1))}
+                    disabled={currentPage <= 1}
+                    aria-label="Previous page"
+                    className={`w-10 h-10 rounded-full border shadow-sm flex items-center justify-center disabled:opacity-30 shrink-0 ${barTone}`}
+                  >
+                    <Icon name="chevron_left" className="text-[22px]" />
+                  </button>
+
+                  <div className="flex items-start justify-center gap-4">
+                    {(viewMode === 'dual' ? dualPages : [currentPage]).map((p) => (
+                      <PdfPageCanvas
+                        key={p}
+                        pdfDoc={pdfDoc}
+                        scrollRoot={null}
+                        pageNumber={p}
+                        pageAspect={pageAspect}
+                        zoom={zoom}
+                        fitMode={fitMode}
+                        rotation={rotation}
+                        viewportWidth={
+                          viewMode === 'dual' && dualPages.length === 2
+                            ? (viewportSize.width - 160) / 2
+                            : viewportSize.width - 130
+                        }
+                        viewportHeight={viewportSize.height - 88}
+                        readingTheme={readingTheme}
+                        searchQuery={searchOpen ? searchQuery : ''}
+                        tool={tool}
+                        activeColor={activeColor}
+                        annotations={annotations.filter((a) => a.page === p)}
+                        onAddAnnotation={commitAnnotation}
+                        onRequestText={(x, y) => setTextDraft({ page: p, x, y, value: '' })}
+                        onSnapshotToast={showToast}
+                        onPageTap={() => {
+                          if (immersive) setChromeVisible((v) => !v);
+                        }}
+                      />
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => goToPage(currentPage + (viewMode === 'dual' ? 2 : 1))}
+                    disabled={currentPage >= numPages || (viewMode === 'dual' && dualPages.includes(numPages))}
+                    aria-label="Next page"
+                    className={`w-10 h-10 rounded-full border shadow-sm flex items-center justify-center disabled:opacity-30 shrink-0 ${barTone}`}
+                  >
+                    <Icon name="chevron_right" className="text-[22px]" />
+                  </button>
+                </div>
+              )}
+            </main>
+
+            {/* Right-Side Vertical Page Scrubber & Scrollbar Rail (matching Stitch) */}
+            {showToolbars && numPages > 0 && (
+              <aside
+                aria-label="Page scrubber"
+                className={`w-7 shrink-0 border-l flex flex-col items-center justify-between py-2 gap-1 z-20 ${chromeTone}`}
               >
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={pageInput}
-                  onChange={(e) => setPageInput(e.target.value)}
-                  onBlur={() => {
-                    const parsed = parseInt(pageInput, 10);
-                    if (!Number.isNaN(parsed)) goToPage(parsed);
-                    else setPageInput(String(currentPage));
+                <button
+                  type="button"
+                  onClick={() => goToPage(currentPage - 1)}
+                  aria-label="Previous page"
+                  className={`w-5 h-5 rounded inline-flex items-center justify-center ${mutedText} ${subtleHover}`}
+                >
+                  <Icon name="keyboard_arrow_up" className="text-[14px]" />
+                </button>
+                <div
+                  ref={scrubberTrackRef}
+                  role="slider"
+                  aria-label="Document scroll position"
+                  aria-valuemin={1}
+                  aria-valuemax={numPages}
+                  aria-valuenow={currentPage}
+                  tabIndex={0}
+                  onMouseDown={(e) => {
+                    setScrubbing(true);
+                    jumpByScrubberY(e.clientY);
                   }}
-                  aria-label="Go to page"
-                  className="w-10 px-1 py-0.5 text-center rounded-md bg-white dark:bg-[#1A1A1A] border border-primary/25 text-xs font-mono font-bold text-primary outline-none focus:border-primary"
-                />
-                <span className="text-xs font-mono font-semibold text-primary/80">/ {numPages}</span>
-              </form>
+                  className={`flex-1 w-1.5 rounded-full relative cursor-pointer my-1 ${
+                    isNight ? 'bg-[#35343E]' : 'bg-[#E2E5E9]'
+                  }`}
+                >
+                  <div
+                    className="w-1.5 h-12 rounded-full bg-[#6B7280] hover:bg-[#3525CD] transition-colors absolute left-0"
+                    style={{ top: `${scrubberPct}%` }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => goToPage(currentPage + 1)}
+                  aria-label="Next page"
+                  className={`w-5 h-5 rounded inline-flex items-center justify-center ${mutedText} ${subtleHover}`}
+                >
+                  <Icon name="keyboard_arrow_down" className="text-[14px]" />
+                </button>
+              </aside>
+            )}
 
+            {/* 4. Floating Sticky Bottom Pill Pair (matching Stitch) */}
+            {showToolbars && numPages > 0 && (
+              <div
+                className={`pointer-events-none fixed bottom-3 z-30 flex items-center justify-between px-4 sm:px-6 ${
+                  sidebarOpen ? 'left-12 md:left-[336px] right-7' : 'left-12 right-7'
+                }`}
+              >
+                {/* Bottom-left: Page Navigation Pill */}
+                <div className={`pointer-events-auto inline-flex items-center gap-1 px-2 py-1 rounded-full border shadow-md backdrop-blur-md ${isNight ? 'bg-[#1F1F28]/95 border-[#35343E] text-[#E4E1EE]' : isSepia ? 'bg-[#FDF8EF]/95 border-[#DFD2BE] text-[#3B2F2F]' : 'bg-white/95 border-[#E5E7EB] text-[#1B1B24]'}`}>
+                  <button
+                    type="button"
+                    onClick={() => goToPage(currentPage - (viewMode === 'dual' ? 2 : 1))}
+                    disabled={currentPage <= 1}
+                    aria-label="Previous page"
+                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center disabled:opacity-30 ${mutedText} ${subtleHover}`}
+                  >
+                    <Icon name="chevron_left" className="text-[16px]" />
+                  </button>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const p = parseInt(pageInput, 10);
+                      if (!Number.isNaN(p)) goToPage(p);
+                    }}
+                    className="flex items-center gap-1 px-1"
+                  >
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label="Current page"
+                      value={pageInput}
+                      onChange={(e) => setPageInput(e.target.value)}
+                      onBlur={() => {
+                        const p = parseInt(pageInput, 10);
+                        if (!Number.isNaN(p)) goToPage(p);
+                        else setPageInput(String(currentPage));
+                      }}
+                      className={`w-9 text-center rounded bg-transparent border border-transparent focus:border-[#3525CD] font-mono text-[12px] font-medium tabular-nums outline-none`}
+                    />
+                    <span className={`font-mono text-[12px] tabular-nums ${mutedText}`}>
+                      / {numPages}
+                    </span>
+                  </form>
+                  <button
+                    type="button"
+                    onClick={() => goToPage(currentPage + (viewMode === 'dual' ? 2 : 1))}
+                    disabled={currentPage >= numPages}
+                    aria-label="Next page"
+                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center disabled:opacity-30 ${mutedText} ${subtleHover}`}
+                  >
+                    <Icon name="chevron_right" className="text-[16px]" />
+                  </button>
+                </div>
+
+                {/* Bottom-right: View Mode Icons + Zoom Slider + Fullscreen */}
+                <div className={`pointer-events-auto inline-flex items-center gap-2 px-3 py-1 rounded-full border shadow-md backdrop-blur-md ${isNight ? 'bg-[#1F1F28]/95 border-[#35343E] text-[#E4E1EE]' : isSepia ? 'bg-[#FDF8EF]/95 border-[#DFD2BE] text-[#3B2F2F]' : 'bg-white/95 border-[#E5E7EB] text-[#1B1B24]'}`}>
+                  <div className="flex items-center gap-0.5" role="group" aria-label="View mode">
+                    {(
+                      [
+                        { id: 'single', icon: 'article', label: 'Single page view' },
+                        { id: 'continuous', icon: 'view_agenda', label: 'Continuous scroll view' },
+                        { id: 'dual', icon: 'chrome_reader_mode', label: 'Dual page view' },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setViewMode(m.id)}
+                        title={m.label}
+                        aria-label={m.label}
+                        aria-pressed={viewMode === m.id}
+                        className={`w-6 h-6 rounded-full inline-flex items-center justify-center transition-colors duration-100 ${
+                          viewMode === m.id ? activeTint : `${mutedText} ${subtleHover}`
+                        }`}
+                      >
+                        <Icon name={m.icon} className="text-[15px]" />
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className={`h-4 w-px hidden sm:block ${dividerBg}`} aria-hidden="true" />
+
+                  <div className="hidden sm:flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.1).toFixed(2))))}
+                      aria-label="Zoom out"
+                      className={`w-6 h-6 rounded-full inline-flex items-center justify-center ${mutedText} ${subtleHover}`}
+                    >
+                      <Icon name="remove" className="text-[15px]" />
+                    </button>
+                    <input
+                      type="range"
+                      min={50}
+                      max={200}
+                      step={5}
+                      value={Math.min(200, Math.max(50, zoomPercent))}
+                      onChange={(e) => setZoom(Number(e.target.value) / 100)}
+                      aria-label="Zoom percentage"
+                      className="w-20 h-1 bg-[#E2E5E9] dark:bg-[#35343E] rounded-full appearance-none cursor-pointer accent-[#3525CD]"
+                    />
+                    <span className="font-mono text-[11.5px] tabular-nums w-10 text-center">
+                      {zoomPercent}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setZoom((z) => Math.min(3.5, Number((z + 0.1).toFixed(2))))}
+                      aria-label="Zoom in"
+                      className={`w-6 h-6 rounded-full inline-flex items-center justify-center ${mutedText} ${subtleHover}`}
+                    >
+                      <Icon name="add" className="text-[15px]" />
+                    </button>
+                  </div>
+
+                  <div className={`h-4 w-px ${dividerBg}`} aria-hidden="true" />
+
+                  <button
+                    type="button"
+                    onClick={toggleImmersive}
+                    title={immersive ? 'Exit full screen' : 'Full screen'}
+                    aria-label="Toggle full screen"
+                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center ${mutedText} ${subtleHover}`}
+                  >
+                    <Icon name={immersive ? 'fullscreen_exit' : 'fullscreen'} className="text-[16px]" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Toast Pill */}
+            {toast && (
+              <div className="fixed bottom-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-[#3525CD] text-white text-[12px] font-semibold shadow-lg pointer-events-none">
+                {toast}
+              </div>
+            )}
+
+            {/* Floating exit button when immersive toolbar is hidden */}
+            {immersive && !chromeVisible && (
               <button
                 type="button"
-                onClick={() => goToPage(currentPage + 1)}
-                disabled={currentPage >= numPages}
-                aria-label="Next page"
-                className="w-7 h-7 rounded-full hover:bg-primary/15 flex items-center justify-center disabled:opacity-30 shrink-0"
+                onClick={() => setChromeVisible(true)}
+                className="fixed top-3 right-3 z-50 px-3 py-1.5 rounded-full bg-black/65 text-white text-[12px] font-semibold backdrop-blur-sm"
               >
-                <Icon name="chevron_right" className="text-[18px]" />
+                Show Toolbar
               </button>
-            </div>
-          </footer>
+            )}
+          </>
         )}
+      </div>
 
-        {/* Sticky Note Modal */}
-        {noteModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#141414] border border-[#E2E8F0] dark:border-[#262626] p-4 space-y-3 shadow-2xl">
-              <div className="flex items-center justify-between">
-                <h3 className="font-headline font-bold text-sm">Sticky Note — Page {currentPage}</h3>
-                <button
-                  type="button"
-                  onClick={() => setNoteModalOpen(false)}
-                  className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white"
-                >
-                  <Icon name="close" className="text-[18px]" />
-                </button>
-              </div>
-              <textarea
-                rows={4}
-                autoFocus
-                value={noteDraft}
-                onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder="Write a quick reminder or formula note..."
-                className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#333] bg-[#F8FAFC] dark:bg-[#0A0A0A] p-3 text-sm outline-none focus:border-primary"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNoteModalOpen(false)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={addNote}
-                  className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold"
-                >
-                  Save Note
-                </button>
-              </div>
+      {/* Add Text Box Modal */}
+      {textDraft && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className={`w-full max-w-sm rounded-xl border p-4 space-y-3 shadow-2xl ${menuPanelTone}`}>
+            <h3 className="font-headline font-semibold text-sm">Add Text — Page {textDraft.page}</h3>
+            <textarea
+              rows={3}
+              autoFocus
+              value={textDraft.value}
+              onChange={(e) => setTextDraft({ ...textDraft, value: e.target.value })}
+              placeholder="Type text to stamp onto this page..."
+              className="w-full rounded-lg border border-[#D1D5DB] dark:border-[#464555] bg-transparent p-2.5 text-sm outline-none focus:border-[#3525CD]"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setTextDraft(null)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${subtleHover}`}>
+                Cancel
+              </button>
+              <button type="button" onClick={saveTextAnnotation} className="px-4 py-1.5 rounded-lg bg-[#3525CD] text-white text-xs font-semibold">
+                Add Text
+              </button>
             </div>
           </div>
-        )}
+        </div>
+      )}
+
+      {/* Comment / Sticky Note Modal */}
+      {noteModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className={`w-full max-w-sm rounded-xl border p-4 space-y-3 shadow-2xl ${menuPanelTone}`}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline font-semibold text-sm">Comment — Page {currentPage}</h3>
+              <button type="button" onClick={() => setNoteModalOpen(false)} className={`w-7 h-7 rounded inline-flex items-center justify-center ${subtleHover}`}>
+                <Icon name="close" className="text-[16px]" />
+              </button>
+            </div>
+            <textarea
+              rows={4}
+              autoFocus
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder="Write a formula reminder, question, or summary..."
+              className="w-full rounded-lg border border-[#D1D5DB] dark:border-[#464555] bg-transparent p-2.5 text-sm outline-none focus:border-[#3525CD]"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setNoteModalOpen(false)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${subtleHover}`}>
+                Cancel
+              </button>
+              <button type="button" onClick={addNote} className="px-4 py-1.5 rounded-lg bg-[#3525CD] text-white text-xs font-semibold">
+                Save Comment
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fill & Sign Modal */}
+      {signModalOpen && (
+        <SignaturePadModal
+          tone={menuPanelTone}
+          hover={subtleHover}
+          onClose={() => setSignModalOpen(false)}
+          onInsert={(dataUrl) => {
+            commitAnnotation({
+              id: `${Date.now()}-sig`,
+              kind: 'signature',
+              page: currentPage,
+              x: 0.3,
+              y: 0.72,
+              w: 0.28,
+              h: 0.1,
+              dataUrl,
+            });
+            setSignModalOpen(false);
+            showToast(`Signature placed on page ${currentPage}`);
+          }}
+        />
+      )}
+
+      {/* Keyboard Shortcuts Modal */}
+      {shortcutsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={() => setShortcutsOpen(false)}>
+          <div className={`w-full max-w-sm rounded-xl border p-4 space-y-2.5 shadow-2xl ${menuPanelTone}`} onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline font-semibold text-sm">Keyboard Shortcuts</h3>
+              <button type="button" onClick={() => setShortcutsOpen(false)} className={`w-7 h-7 rounded inline-flex items-center justify-center ${subtleHover}`}>
+                <Icon name="close" className="text-[16px]" />
+              </button>
+            </div>
+            <div className="space-y-1.5 text-[12px]">
+              <ShortcutRow k="Ctrl + Wheel" v="Smooth zoom in / out" />
+              <ShortcutRow k="Ctrl + F" v="Find text in document" />
+              <ShortcutRow k="Ctrl + Z / Y" v="Undo / Redo annotation" />
+              <ShortcutRow k="← / →" v="Prev / Next page (Single & Dual)" />
+              <ShortcutRow k="Esc" v="Close overlay or exit reader" />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ToolPill({
+  active,
+  icon,
+  label,
+  onClick,
+  activeTint,
+  muted,
+  hover,
+}: {
+  active: boolean;
+  icon: string;
+  label: string;
+  onClick: () => void;
+  activeTint: string;
+  muted: string;
+  hover: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium whitespace-nowrap transition-colors duration-100 ${
+        active ? activeTint : `${muted} ${hover}`
+      }`}
+    >
+      <Icon name={icon} className="text-[14px]" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function RailBtn({
+  active,
+  icon,
+  label,
+  badge,
+  onClick,
+  activeTint,
+  muted,
+  hover,
+}: {
+  active: boolean;
+  icon: string;
+  label: string;
+  badge?: number;
+  onClick: () => void;
+  activeTint: string;
+  muted: string;
+  hover: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      className={`relative inline-flex items-center justify-center w-9 h-9 rounded-md transition-colors duration-100 ${
+        active ? activeTint : `${muted} ${hover}`
+      }`}
+    >
+      <Icon name={icon} className="text-[18px]" />
+      {badge && badge > 0 ? (
+        <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-3.5 px-1 rounded-full bg-[#3525CD] text-white text-[9px] font-bold flex items-center justify-center">
+          {badge > 9 ? '9+' : badge}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+function MenuBtn({
+  icon,
+  label,
+  onClick,
+  hover,
+  active,
+  disabled,
+  danger,
+}: {
+  icon: string;
+  label: string;
+  onClick: () => void;
+  hover: string;
+  active?: boolean;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-left disabled:opacity-35 transition-colors duration-100 ${
+        danger ? 'text-rose-600 dark:text-rose-400' : ''
+      } ${hover}`}
+    >
+      <Icon name={icon} className={`text-[15px] ${active ? 'text-[#3525CD] dark:text-[#C3C0FF]' : 'opacity-75'}`} />
+      <span className={`flex-1 truncate ${active ? 'font-semibold text-[#3525CD] dark:text-[#C3C0FF]' : ''}`}>
+        {label}
+      </span>
+      {active && <Icon name="check" className="text-[14px] text-[#3525CD] dark:text-[#C3C0FF]" />}
+    </button>
+  );
+}
+
+function InfoRow({ label, value, muted }: { label: string; value: string; muted: string }) {
+  return (
+    <div>
+      <p className={`text-[10.5px] font-semibold uppercase tracking-wide ${muted}`}>{label}</p>
+      <p className="font-medium break-words mt-0.5">{value}</p>
+    </div>
+  );
+}
+
+function ShortcutRow({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <kbd className="px-2 py-0.5 rounded bg-[#F1F3F5] dark:bg-[#2A2933] border border-[#E5E7EB] dark:border-[#464555] font-mono text-[11px]">
+        {k}
+      </kbd>
+      <span className="opacity-85 text-right">{v}</span>
+    </div>
+  );
+}
+
+function SignaturePadModal({
+  tone,
+  hover,
+  onClose,
+  onInsert,
+}: {
+  tone: string;
+  hover: string;
+  onClose: () => void;
+  onInsert: (dataUrl: string) => void;
+}) {
+  const padRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingRef = useRef(false);
+  const [hasInk, setHasInk] = useState(false);
+
+  const getPt = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (e.currentTarget.width / Math.max(1, r.width)),
+      y: (e.clientY - r.top) * (e.currentTarget.height / Math.max(1, r.height)),
+    };
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+      <div className={`w-full max-w-md rounded-xl border p-4 space-y-3 shadow-2xl ${tone}`}>
+        <div className="flex items-center justify-between">
+          <h3 className="font-headline font-semibold text-sm">Fill &amp; Sign — Draw Signature</h3>
+          <button type="button" onClick={onClose} className={`w-7 h-7 rounded inline-flex items-center justify-center ${hover}`}>
+            <Icon name="close" className="text-[16px]" />
+          </button>
+        </div>
+        <canvas
+          ref={padRef}
+          width={420}
+          height={150}
+          className="w-full h-36 bg-white rounded-lg border border-dashed border-[#CBD5E1] touch-none cursor-crosshair"
+          onPointerDown={(e) => {
+            const ctx = padRef.current?.getContext('2d');
+            if (!ctx) return;
+            const pt = getPt(e);
+            drawingRef.current = true;
+            ctx.strokeStyle = '#1B1B24';
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(pt.x, pt.y);
+          }}
+          onPointerMove={(e) => {
+            if (!drawingRef.current) return;
+            const ctx = padRef.current?.getContext('2d');
+            if (!ctx) return;
+            const pt = getPt(e);
+            ctx.lineTo(pt.x, pt.y);
+            ctx.stroke();
+            if (!hasInk) setHasInk(true);
+          }}
+          onPointerUp={() => {
+            drawingRef.current = false;
+          }}
+          onPointerLeave={() => {
+            drawingRef.current = false;
+          }}
+        />
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              const c = padRef.current;
+              c?.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+              setHasInk(false);
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${hover}`}
+          >
+            Clear
+          </button>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${hover}`}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!hasInk}
+              onClick={() => {
+                if (padRef.current) onInsert(padRef.current.toDataURL('image/png'));
+              }}
+              className="px-4 py-1.5 rounded-lg bg-[#3525CD] text-white text-xs font-semibold disabled:opacity-40"
+            >
+              Insert Signature
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-function OutlineList({ nodes, onSelect, depth = 0 }: { nodes: OutlineNode[]; onSelect: (page: number) => void; depth?: number }) {
+function OutlineList({
+  nodes,
+  onSelect,
+  depth = 0,
+}: {
+  nodes: OutlineNode[];
+  onSelect: (page: number) => void;
+  depth?: number;
+}) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-0.5">
       {nodes.map((node, idx) => (
         <div key={`${node.title}-${idx}`}>
           <button
             type="button"
             onClick={() => onSelect(node.page)}
             style={{ paddingLeft: `${8 + depth * 12}px` }}
-            className="w-full flex items-center justify-between gap-2 py-1.5 pr-2 rounded-lg text-left text-xs hover:bg-[#F1F5F9] dark:hover:bg-[#1F1F1F]"
+            className="w-full flex items-center justify-between gap-2 py-1.5 pr-2 rounded-md text-left text-[12px] hover:bg-[#F1F3F5] dark:hover:bg-[#2A2933]"
           >
             <span className="truncate">{node.title}</span>
-            <span className="font-mono text-[10px] text-[#64748B] shrink-0">{node.page}</span>
+            <span className="font-mono text-[10.5px] opacity-60 shrink-0 tabular-nums">{node.page}</span>
           </button>
           {node.items.length > 0 && <OutlineList nodes={node.items} onSelect={onSelect} depth={depth + 1} />}
         </div>
@@ -1578,34 +2544,58 @@ function PdfThumbnail({
   onSelect: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const holderRef = useRef<HTMLButtonElement | null>(null);
+  const [visible, setVisible] = useState(pageNumber <= 12);
 
   useEffect(() => {
+    if (visible || !holderRef.current) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '200px 0px' },
+    );
+    io.observe(holderRef.current);
+    return () => io.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
     let cancelled = false;
-    pdfDoc.getPage(pageNumber).then((page) => {
-      if (cancelled || !canvasRef.current) return;
-      const vp = page.getViewport({ scale: 0.25 });
-      const canvas = canvasRef.current;
-      canvas.width = Math.max(1, Math.floor(vp.width));
-      canvas.height = Math.max(1, Math.floor(vp.height));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      page.render({ canvasContext: ctx, viewport: vp }).promise.catch(() => undefined);
-    }).catch(() => undefined);
+    pdfDoc
+      .getPage(pageNumber)
+      .then((page) => {
+        if (cancelled || !canvasRef.current) return;
+        const vp = page.getViewport({ scale: 0.24 });
+        const canvas = canvasRef.current;
+        canvas.width = Math.max(1, Math.floor(vp.width));
+        canvas.height = Math.max(1, Math.floor(vp.height));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        page.render({ canvasContext: ctx, viewport: vp }).promise.catch(() => undefined);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [pdfDoc, pageNumber]);
+  }, [pdfDoc, pageNumber, visible]);
 
   return (
     <button
+      ref={holderRef}
       type="button"
       onClick={onSelect}
-      className={`p-1 rounded-xl border-2 transition-all relative ${
-        active ? 'border-primary bg-primary/5' : 'border-[#E2E8F0] dark:border-[#262626] hover:border-primary/50'
+      className={`p-1 rounded-lg border-2 transition-all relative ${
+        active
+          ? 'border-[#3525CD] bg-[#EEF2FF] dark:bg-[#2E2A5E]'
+          : 'border-[#E5E7EB] dark:border-[#35343E] hover:border-[#4F46E5]/50'
       }`}
     >
-      <canvas ref={canvasRef} className="w-full h-auto rounded-lg bg-white block" />
-      <div className="flex items-center justify-center gap-1 mt-1 text-[10px] font-mono font-semibold">
+      <canvas ref={canvasRef} className="w-full h-auto min-h-[100px] rounded bg-white block" />
+      <div className="flex items-center justify-center gap-1 mt-1 text-[10.5px] font-mono font-medium tabular-nums">
         <span>{pageNumber}</span>
         {bookmarked && <Icon name="bookmark" filled className="text-[11px] text-amber-500" />}
       </div>
@@ -1615,7 +2605,9 @@ function PdfThumbnail({
 
 interface PdfPageCanvasProps {
   pdfDoc: PDFDocumentProxy;
+  scrollRoot: HTMLElement | null;
   pageNumber: number;
+  pageAspect: number;
   zoom: number;
   fitMode: FitMode;
   rotation: number;
@@ -1623,16 +2615,20 @@ interface PdfPageCanvasProps {
   viewportHeight: number;
   readingTheme: ReadingTheme;
   searchQuery: string;
-  annotTool: AnnotationTool;
-  annotColor: string;
-  annotations: StrokeAnnotation[];
-  onAddAnnotation: (ann: StrokeAnnotation) => void;
+  tool: ToolMode;
+  activeColor: string;
+  annotations: PdfAnnotation[];
+  onAddAnnotation: (ann: PdfAnnotation) => void;
+  onRequestText: (x: number, y: number) => void;
+  onSnapshotToast: (msg: string) => void;
   onPageTap: () => void;
 }
 
 function PdfPageCanvas({
   pdfDoc,
+  scrollRoot,
   pageNumber,
+  pageAspect,
   zoom,
   fitMode,
   rotation,
@@ -1640,19 +2636,46 @@ function PdfPageCanvas({
   viewportHeight,
   readingTheme,
   searchQuery,
-  annotTool,
-  annotColor,
+  tool,
+  activeColor,
   annotations,
   onAddAnnotation,
+  onRequestText,
+  onSnapshotToast,
   onPageTap,
 }: PdfPageCanvasProps) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const textLayerRef = useRef<HTMLDivElement | null>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
-  const [size, setSize] = useState({ width: 600, height: 800 });
-  const [draft, setDraft] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const drawPointsRef = useRef<{ x: number; y: number }[]>([]);
+
+  const estWidth = Math.max(260, Math.min(920, viewportWidth)) * zoom;
+  const estHeight = Math.round(estWidth * (rotation % 180 === 0 ? pageAspect : 1 / Math.max(0.4, pageAspect)));
+  const [size, setSize] = useState({ width: Math.round(estWidth), height: estHeight });
+  const [inView, setInView] = useState(pageNumber <= 4 || scrollRoot === null);
+  const [draftBox, setDraftBox] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const [draftPoints, setDraftPoints] = useState<{ x: number; y: number }[] | null>(null);
+
+  // Lazy-render pages near viewport for buttery 60fps smooth scrolling on huge PDFs
+  useEffect(() => {
+    if (scrollRoot === null) {
+      setInView(true);
+      return;
+    }
+    if (!wrapperRef.current) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setInView(entries.some((e) => e.isIntersecting));
+      },
+      { root: scrollRoot, rootMargin: '900px 0px' },
+    );
+    io.observe(wrapperRef.current);
+    return () => io.disconnect();
+  }, [scrollRoot]);
 
   useEffect(() => {
+    if (!inView) return;
     let cancelled = false;
     let renderTask: { cancel: () => void; promise: Promise<void> } | null = null;
 
@@ -1663,9 +2686,12 @@ function PdfPageCanvas({
         const baseVp = page.getViewport({ scale: 1, rotation });
         const fitScale =
           fitMode === 'page'
-            ? Math.min(Math.max(240, viewportWidth) / baseVp.width, Math.max(240, viewportHeight) / baseVp.height)
-            : Math.max(240, Math.min(980, viewportWidth)) / baseVp.width;
-        const scale = Math.max(0.4, fitScale * zoom);
+            ? Math.min(
+                Math.max(240, viewportWidth) / baseVp.width,
+                Math.max(240, viewportHeight) / baseVp.height,
+              )
+            : Math.max(240, Math.min(920, viewportWidth)) / baseVp.width;
+        const scale = Math.max(0.35, fitScale * zoom);
         const viewport = page.getViewport({ scale, rotation });
 
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1683,7 +2709,6 @@ function PdfPageCanvas({
         renderTask = page.render({ canvasContext: ctx, viewport });
         await renderTask.promise;
 
-        // Render selectable text layer with search highlighting
         if (!cancelled && textLayerRef.current) {
           const textLayer = textLayerRef.current;
           textLayer.innerHTML = '';
@@ -1702,9 +2727,9 @@ function PdfPageCanvas({
             span.style.lineHeight = '1';
             span.style.whiteSpace = 'pre';
             span.style.color = 'transparent';
-            span.style.cursor = annotTool === 'none' ? 'text' : 'crosshair';
+            span.style.cursor = tool === 'select' ? 'text' : 'inherit';
             if (q && item.str.toLowerCase().includes(q)) {
-              span.style.backgroundColor = 'rgba(250, 204, 21, 0.45)';
+              span.style.backgroundColor = 'rgba(255, 255, 0, 0.5)';
               span.style.borderRadius = '2px';
             }
             textLayer.appendChild(span);
@@ -1717,9 +2742,9 @@ function PdfPageCanvas({
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [pdfDoc, pageNumber, zoom, fitMode, rotation, viewportWidth, viewportHeight, searchQuery, annotTool]);
+  }, [pdfDoc, pageNumber, zoom, fitMode, rotation, viewportWidth, viewportHeight, searchQuery, tool, inView]);
 
-  const toNorm = (e: React.PointerEvent<HTMLDivElement>) => {
+  const toNorm = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     return {
       x: Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width))),
@@ -1727,10 +2752,56 @@ function PdfPageCanvas({
     };
   };
 
+  const captureSnapshot = async (x1: number, y1: number, x2: number, y2: number) => {
+    const src = canvasRef.current;
+    if (!src) return;
+    const lx = Math.min(x1, x2) * src.width;
+    const ly = Math.min(y1, y2) * src.height;
+    const sw = Math.max(10, Math.abs(x2 - x1) * src.width);
+    const sh = Math.max(10, Math.abs(y2 - y1) * src.height);
+    const out = document.createElement('canvas');
+    out.width = Math.round(sw);
+    out.height = Math.round(sh);
+    const ctx = out.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(src, lx, ly, sw, sh, 0, 0, out.width, out.height);
+
+    out.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        if (navigator.clipboard && 'ClipboardItem' in window) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          onSnapshotToast('Snapshot copied to clipboard');
+          return;
+        }
+      } catch {
+        // fallback to download
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `page-${pageNumber}-snapshot.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      onSnapshotToast('Snapshot saved as PNG');
+    }, 'image/png');
+  };
+
+  const isOverlayTool =
+    tool === 'highlight' ||
+    tool === 'underline' ||
+    tool === 'strikethrough' ||
+    tool === 'draw' ||
+    tool === 'snapshot' ||
+    tool === 'text';
+
   return (
     <div
+      ref={wrapperRef}
       style={{ width: size.width, height: size.height }}
-      className="relative bg-white rounded-lg shadow-md border border-[#E2E8F0] dark:border-[#262626] overflow-hidden shrink-0 select-text"
+      className={`relative bg-white rounded-[4px] shadow-md border overflow-hidden shrink-0 ${
+        readingTheme === 'night' ? 'border-[#35343E]' : 'border-[#E5E7EB]'
+      } ${tool === 'select' ? 'select-text' : 'select-none'}`}
       onClick={onPageTap}
     >
       <canvas
@@ -1739,78 +2810,194 @@ function PdfPageCanvas({
         className="block w-full h-full"
       />
 
-      {/* Native selectable text layer + search highlights */}
+      {/* Text Selection & Search Highlights */}
       <div
         ref={textLayerRef}
         className="absolute inset-0 overflow-hidden"
-        style={{ pointerEvents: annotTool === 'none' ? 'auto' : 'none' }}
+        style={{ pointerEvents: tool === 'select' ? 'auto' : 'none' }}
       />
 
       {/* Saved Annotations Overlay */}
       <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1 1" preserveAspectRatio="none">
-        {annotations.map((ann) =>
-          ann.tool === 'highlight' ? (
-            <rect
-              key={ann.id}
-              x={Math.min(ann.x1, ann.x2)}
-              y={Math.min(ann.y1, ann.y2)}
-              width={Math.max(0.01, Math.abs(ann.x2 - ann.x1))}
-              height={Math.max(0.018, Math.abs(ann.y2 - ann.y1))}
-              fill={ann.color}
-              fillOpacity={0.45}
-            />
-          ) : (
-            <line
-              key={ann.id}
-              x1={ann.x1}
-              y1={ann.tool === 'underline' ? Math.max(ann.y1, ann.y2) : (ann.y1 + ann.y2) / 2}
-              x2={ann.x2}
-              y2={ann.tool === 'underline' ? Math.max(ann.y1, ann.y2) : (ann.y1 + ann.y2) / 2}
-              stroke={ann.tool === 'underline' ? '#2563EB' : '#E11D48'}
-              strokeWidth={0.004}
-              strokeLinecap="round"
-            />
-          ),
-        )}
-        {draft && annotTool === 'highlight' && (
+        {annotations.map((ann) => {
+          if (ann.kind === 'highlight') {
+            return (
+              <rect
+                key={ann.id}
+                x={Math.min(ann.x1, ann.x2)}
+                y={Math.min(ann.y1, ann.y2)}
+                width={Math.max(0.01, Math.abs(ann.x2 - ann.x1))}
+                height={Math.max(0.016, Math.abs(ann.y2 - ann.y1))}
+                fill={ann.color}
+                fillOpacity={0.38}
+              />
+            );
+          }
+          if (ann.kind === 'underline' || ann.kind === 'strikethrough') {
+            return (
+              <line
+                key={ann.id}
+                x1={ann.x1}
+                y1={ann.kind === 'underline' ? Math.max(ann.y1, ann.y2) : (ann.y1 + ann.y2) / 2}
+                x2={ann.x2}
+                y2={ann.kind === 'underline' ? Math.max(ann.y1, ann.y2) : (ann.y1 + ann.y2) / 2}
+                stroke={ann.kind === 'underline' ? '#3525CD' : '#A31616'}
+                strokeWidth={0.004}
+                strokeLinecap="round"
+              />
+            );
+          }
+          if (ann.kind === 'draw' && ann.points.length > 1) {
+            return (
+              <polyline
+                key={ann.id}
+                fill="none"
+                stroke={ann.color}
+                strokeWidth={0.004}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={ann.points.map((pt) => `${pt.x},${pt.y}`).join(' ')}
+              />
+            );
+          }
+          return null;
+        })}
+
+        {draftBox && tool === 'highlight' && (
           <rect
-            x={Math.min(draft.x1, draft.x2)}
-            y={Math.min(draft.y1, draft.y2)}
-            width={Math.max(0.01, Math.abs(draft.x2 - draft.x1))}
-            height={Math.max(0.018, Math.abs(draft.y2 - draft.y1))}
-            fill={annotColor}
-            fillOpacity={0.45}
+            x={Math.min(draftBox.x1, draftBox.x2)}
+            y={Math.min(draftBox.y1, draftBox.y2)}
+            width={Math.max(0.01, Math.abs(draftBox.x2 - draftBox.x1))}
+            height={Math.max(0.016, Math.abs(draftBox.y2 - draftBox.y1))}
+            fill={activeColor}
+            fillOpacity={0.38}
+          />
+        )}
+        {draftBox && tool === 'snapshot' && (
+          <rect
+            x={Math.min(draftBox.x1, draftBox.x2)}
+            y={Math.min(draftBox.y1, draftBox.y2)}
+            width={Math.abs(draftBox.x2 - draftBox.x1)}
+            height={Math.abs(draftBox.y2 - draftBox.y1)}
+            fill="#4F46E5"
+            fillOpacity={0.14}
+            stroke="#3525CD"
+            strokeWidth={0.003}
+            strokeDasharray="0.01 0.006"
+          />
+        )}
+        {draftPoints && draftPoints.length > 1 && (
+          <polyline
+            fill="none"
+            stroke={activeColor}
+            strokeWidth={0.004}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={draftPoints.map((pt) => `${pt.x},${pt.y}`).join(' ')}
           />
         )}
       </svg>
 
-      {/* Interactive Annotation Capture Layer */}
-      {annotTool !== 'none' && (
+      {/* Placed Text Boxes & Signatures */}
+      {annotations.map((ann) => {
+        if (ann.kind === 'text') {
+          return (
+            <div
+              key={ann.id}
+              style={{
+                left: `${ann.x * 100}%`,
+                top: `${ann.y * 100}%`,
+                color: ann.color,
+              }}
+              className="absolute pointer-events-none max-w-[60%] text-[13px] font-semibold leading-snug bg-white/80 px-1.5 py-0.5 rounded shadow-sm border border-[#E5E7EB]"
+            >
+              {ann.text}
+            </div>
+          );
+        }
+        if (ann.kind === 'signature') {
+          return (
+            <img
+              key={ann.id}
+              src={ann.dataUrl}
+              alt="Signature"
+              style={{
+                left: `${ann.x * 100}%`,
+                top: `${ann.y * 100}%`,
+                width: `${ann.w * 100}%`,
+                height: `${ann.h * 100}%`,
+              }}
+              className="absolute object-contain pointer-events-none"
+            />
+          );
+        }
+        return null;
+      })}
+
+      {/* Interactive Tool Capture Overlay */}
+      {isOverlayTool && (
         <div
           className="absolute inset-0 cursor-crosshair touch-none"
           onPointerDown={(e) => {
             e.stopPropagation();
             const pt = toNorm(e);
+            if (tool === 'text') {
+              onRequestText(pt.x, pt.y);
+              return;
+            }
+            if (tool === 'draw') {
+              drawPointsRef.current = [pt];
+              setDraftPoints([pt]);
+              return;
+            }
             dragStartRef.current = pt;
-            setDraft({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
+            setDraftBox({ x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y });
           }}
           onPointerMove={(e) => {
-            if (!dragStartRef.current) return;
             const pt = toNorm(e);
-            setDraft({ x1: dragStartRef.current.x, y1: dragStartRef.current.y, x2: pt.x, y2: pt.y });
+            if (tool === 'draw' && drawPointsRef.current.length > 0) {
+              drawPointsRef.current.push(pt);
+              setDraftPoints([...drawPointsRef.current]);
+              return;
+            }
+            if (!dragStartRef.current) return;
+            setDraftBox({
+              x1: dragStartRef.current.x,
+              y1: dragStartRef.current.y,
+              x2: pt.x,
+              y2: pt.y,
+            });
           }}
           onPointerUp={(e) => {
-            if (!dragStartRef.current) return;
             const pt = toNorm(e);
-            const start = dragStartRef.current;
-            dragStartRef.current = null;
-            setDraft(null);
-            if (Math.hypot(pt.x - start.x, pt.y - start.y) > 0.015) {
+            if (tool === 'draw' && drawPointsRef.current.length > 1) {
+              const pts = [...drawPointsRef.current];
+              drawPointsRef.current = [];
+              setDraftPoints(null);
               onAddAnnotation({
                 id: `${Date.now()}-${Math.random()}`,
+                kind: 'draw',
                 page: pageNumber,
-                tool: annotTool,
-                color: annotColor,
+                color: activeColor,
+                points: pts,
+              });
+              return;
+            }
+            if (!dragStartRef.current) return;
+            const start = dragStartRef.current;
+            dragStartRef.current = null;
+            setDraftBox(null);
+            if (Math.hypot(pt.x - start.x, pt.y - start.y) <= 0.015) return;
+            if (tool === 'snapshot') {
+              void captureSnapshot(start.x, start.y, pt.x, pt.y);
+              return;
+            }
+            if (tool === 'highlight' || tool === 'underline' || tool === 'strikethrough') {
+              onAddAnnotation({
+                id: `${Date.now()}-${Math.random()}`,
+                kind: tool,
+                page: pageNumber,
+                color: activeColor,
                 x1: start.x,
                 y1: start.y,
                 x2: pt.x,
