@@ -36,6 +36,9 @@ val RESOURCE_CATEGORIES = listOf(
     "Other Resources",
 )
 
+fun formatCategoryLabel(category: String): String =
+    if (category == "Previous Questions") "Question & Solve" else category
+
 data class Department(
     val id: String = "",
     val code: String = "",
@@ -121,8 +124,7 @@ fun detectPlatform(url: String): String {
 
 fun isValidResourceUrl(raw: String): Boolean {
     val t = raw.trim()
-    return Regex("^https://(drive|docs)\\.google\\.com/.+").matches(t) ||
-        Regex("^https://(t|telegram)\\.me/.+").matches(t)
+    return Regex("^https://(drive|docs)\\.google\\.com/.+").matches(t)
 }
 
 fun nowIsoUtc(): String {

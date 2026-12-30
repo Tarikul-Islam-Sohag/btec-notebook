@@ -21,6 +21,10 @@ export const RESOURCE_CATEGORIES: ResourceCategory[] = [
   'Other Resources',
 ];
 
+export function formatCategoryLabel(category: string): string {
+  return category === 'Previous Questions' ? 'Question & Solve' : category;
+}
+
 export const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as const;
 export type BloodGroup = (typeof BLOOD_GROUPS)[number];
 

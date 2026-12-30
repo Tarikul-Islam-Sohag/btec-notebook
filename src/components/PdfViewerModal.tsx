@@ -1539,7 +1539,7 @@ function PdfThumbnail({
       canvas.height = Math.max(1, Math.floor(vp.height));
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      page.render({ canvasContext: ctx, viewport: vp, canvas }).promise.catch(() => undefined);
+      page.render({ canvasContext: ctx, viewport: vp }).promise.catch(() => undefined);
     }).catch(() => undefined);
     return () => {
       cancelled = true;
@@ -1630,7 +1630,7 @@ function PdfPageCanvas({
         if (!ctx) return;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        renderTask = page.render({ canvasContext: ctx, viewport, canvas });
+        renderTask = page.render({ canvasContext: ctx, viewport });
         await renderTask.promise;
 
         // Render selectable text layer with search highlighting

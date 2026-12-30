@@ -6,7 +6,7 @@ import type {
   ResourceItem,
   Subject,
 } from '../types';
-import { DEPT_ORDER, RESOURCE_CATEGORIES } from '../types';
+import { DEPT_ORDER, RESOURCE_CATEGORIES, formatCategoryLabel } from '../types';
 import type { ReportPdfTarget } from '../lib/openReport';
 import { Icon } from './Icons';
 
@@ -37,7 +37,7 @@ interface ReportPdfModalProps {
 
 const ACTION_OPTIONS: { id: PdfReportAction; label: string; icon: string; desc: string }[] = [
   { id: 'move', label: 'Move / Subject', icon: 'drive_file_move', desc: 'Wrong dept, semester, subject, or category' },
-  { id: 'rename', label: 'Change Topic', icon: 'edit', desc: 'Fix wrong title or topic name' },
+  { id: 'rename', label: 'Change Name', icon: 'edit', desc: 'Fix wrong file name' },
   { id: 'remove', label: 'Remove PDF', icon: 'delete', desc: 'Duplicate, broken, or unrelated file' },
 ];
 
@@ -271,7 +271,7 @@ export function ReportPdfModal({
                 className="w-full rounded-lg border border-[#CBD5E1] dark:border-[#262626] bg-white dark:bg-[#0A0A0A] px-2.5 py-2 text-xs font-semibold"
               >
                 {RESOURCE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{formatCategoryLabel(c)}</option>
                 ))}
               </select>
             </div>
@@ -280,7 +280,7 @@ export function ReportPdfModal({
           {action === 'rename' && (
             <div>
               <label className="block text-xs font-semibold text-[#0F172A] dark:text-white mb-1">
-                Suggested Title / Topic
+                Suggested Name
               </label>
               <input
                 type="text"

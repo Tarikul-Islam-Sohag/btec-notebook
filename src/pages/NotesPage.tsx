@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { DEPT_ORDER, RESOURCE_CATEGORIES, type DepartmentCode, type ResourceCategory, type ResourceItem, type Subject } from '../types';
+import { DEPT_ORDER, RESOURCE_CATEGORIES, formatCategoryLabel, type DepartmentCode, type ResourceCategory, type ResourceItem, type Subject } from '../types';
 import { DEPT_PASTEL } from '../lib/pastels';
 import { Icon } from '../components/Icons';
 import { ResourceCard } from '../components/ResourceCard';
@@ -137,7 +137,7 @@ export function NotesPage({
             {openedSubject.name}
           </h2>
           <p className="text-xs opacity-80">
-            Click any PDF or file below to open directly in Google Drive or Telegram.
+            Click any PDF or file below to open directly inside the built-in reader.
           </p>
         </section>
 
@@ -162,7 +162,7 @@ export function NotesPage({
                     : 'bg-[#F8FAFC] dark:bg-[#141414] border border-[#CBD5E1] dark:border-[#262626] text-[#475569] dark:text-[#A3A3A3] hover:border-primary'
                 }`}
               >
-                <span>{cat}</span>
+                <span>{cat === 'All' ? 'All' : formatCategoryLabel(cat)}</span>
                 {count > 0 && (
                   <span
                     className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full tabular-nums ${

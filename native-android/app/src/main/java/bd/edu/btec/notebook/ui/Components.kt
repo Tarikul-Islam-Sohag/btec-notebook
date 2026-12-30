@@ -686,7 +686,7 @@ fun AddResourceSheet(
                         FilterChip(
                             selected = category == c,
                             onClick = { category = c },
-                            label = { Text(c.substringBefore(" "), fontSize = 10.sp) },
+                            label = { Text(if (c == "Previous Questions") "Q&S" else c.substringBefore(" "), fontSize = 10.sp) },
                         )
                     }
                 }

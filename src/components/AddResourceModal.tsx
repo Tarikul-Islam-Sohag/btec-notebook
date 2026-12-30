@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { DepartmentCode, ResourceCategory, Subject } from '../types';
-import { DEPT_ORDER, RESOURCE_CATEGORIES, detectPlatform, isValidResourceUrl } from '../types';
+import { DEPT_ORDER, RESOURCE_CATEGORIES, detectPlatform, formatCategoryLabel, isValidResourceUrl } from '../types';
 import { Icon } from './Icons';
 
 interface AddResourceModalProps {
@@ -238,7 +238,7 @@ export function AddResourceModal({
                 className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3 py-2 text-sm focus:border-primary outline-none"
               >
                 {RESOURCE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{formatCategoryLabel(c)}</option>
                 ))}
               </select>
             </div>

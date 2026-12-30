@@ -703,10 +703,10 @@ private fun AdminResourceDialog(
                     Text("Subject: ${activeSubject.code} — ${activeSubject.name}", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                 }
                 OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(url, { url = it }, label = { Text("Drive / Telegram URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(url, { url = it }, label = { Text("Google Drive URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     RESOURCE_CATEGORIES.forEach { cat ->
-                        FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat, fontSize = 10.sp) })
+                        FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(formatCategoryLabel(cat), fontSize = 10.sp) })
                     }
                 }
                 OutlinedTextField(description, { description = it }, label = { Text("Description (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -718,7 +718,7 @@ private fun AdminResourceDialog(
                 enabled = !busy,
                 onClick = {
                     if (title.isBlank()) { error = "Title is required."; return@Button }
-                    if (!isValidResourceUrl(url)) { error = "Use a valid Drive or Telegram https:// link."; return@Button }
+                    if (!isValidResourceUrl(url)) { error = "Use a valid Google Drive https:// link."; return@Button }
                     if (activeSubject == null) { error = "No subject for this semester."; return@Button }
                     busy = true; error = null
                     scope.launch {
@@ -773,7 +773,7 @@ private fun AdminSyllabusDialog(
                 enabled = !busy,
                 onClick = {
                     if (code.isBlank() || subjectName.isBlank() || title.isBlank()) { error = "All fields required."; return@Button }
-                    if (!isValidResourceUrl(url)) { error = "Use a valid Drive or Telegram https:// link."; return@Button }
+                    if (!isValidResourceUrl(url)) { error = "Use a valid Google Drive https:// link."; return@Button }
                     busy = true; error = null
                     scope.launch {
                         try {

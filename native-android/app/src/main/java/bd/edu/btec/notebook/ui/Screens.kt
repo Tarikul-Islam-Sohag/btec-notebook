@@ -737,9 +737,10 @@ fun SubjectDetailScreen(
                 ) {
                     (listOf("All") + RESOURCE_CATEGORIES).forEach { cat ->
                         val count = if (cat == "All") subjResources.size else subjResources.count { it.category == cat }
+                        val catLabel = if (cat == "All") "All" else formatCategoryLabel(cat)
                         if (cat == "All" || count > 0) {
                             FilterPill(
-                                label = if (count > 0) "$cat ($count)" else cat,
+                                label = if (count > 0) "$catLabel ($count)" else catLabel,
                                 selected = activeCategory == cat,
                                 onClick = { activeCategory = cat },
                             )

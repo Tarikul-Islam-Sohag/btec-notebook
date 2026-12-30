@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Platform, ResourceCategory } from '../types';
-import { formatDisplayDate } from '../types';
+import { formatCategoryLabel, formatDisplayDate } from '../types';
 import { getResourcePastel } from '../lib/pastels';
 import { recordRecentViewed } from '../lib/recentViewed';
 import { openInAppPdf } from '../lib/openViewer';
@@ -168,7 +168,7 @@ export function ResourceCard({
         </span>
         {category && (
           <span className="font-label text-[11px] font-semibold truncate opacity-90">
-            {category}
+            {formatCategoryLabel(category)}
           </span>
         )}
       </footer>

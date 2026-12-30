@@ -16,6 +16,7 @@ import {
   DEPT_ORDER,
   RESOURCE_CATEGORIES,
   detectPlatform,
+  formatCategoryLabel,
   formatDisplayDate,
   isValidResourceUrl,
 } from '../types';
@@ -411,7 +412,7 @@ export function AdminPage({
               >
                 <option value="ALL">All Categories</option>
                 {RESOURCE_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{formatCategoryLabel(c)}</option>
                 ))}
               </select>
             )}
@@ -1337,7 +1338,7 @@ function AdminResourceModal({
         <input type="text" required maxLength={200} placeholder="File Title" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm" />
         <input type="url" required maxLength={1000} placeholder="https://drive.google.com/..." value={url} onChange={(e) => setUrl(e.target.value)} className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm" />
         <select value={category} onChange={(e) => setCategory(e.target.value as ResourceCategory)} className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3 py-2 text-sm">
-          {RESOURCE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          {RESOURCE_CATEGORIES.map((c) => <option key={c} value={c}>{formatCategoryLabel(c)}</option>)}
         </select>
         <input type="text" maxLength={600} placeholder="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-xl border border-[#CBD5E1] dark:border-[#262626] bg-[#F8FAFC] dark:bg-[#141414] px-3.5 py-2.5 text-sm" />
         {url.trim() && (

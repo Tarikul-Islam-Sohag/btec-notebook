@@ -95,7 +95,7 @@ export function QuestionbankPage({
                     : 'bg-white dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] text-[#64748B] dark:text-[#9CA3AF]'
                 }`}
               >
-                {cat === 'ALL' ? 'All Types' : cat === 'Previous Questions' ? 'Past Exams' : 'Suggestions'}
+                {cat === 'ALL' ? 'All Types' : cat === 'Previous Questions' ? 'Question & Solve' : 'Suggestions'}
               </button>
             );
           })}

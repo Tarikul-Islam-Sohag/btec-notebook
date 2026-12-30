@@ -1,9 +1,9 @@
 {
-  "versionCode": 25,
-  "versionName": "2.17.1",
-  "desktopVersion": "2.22.0",
+  "versionCode": 26,
+  "versionName": "2.18.0",
+  "desktopVersion": "2.23.0",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Desktop v2.22.0: Baked in exact total page counts for 250/279 PDFs (instant display before opening, zero wait); verified built-in pdf.js full-frame canvas reader on real Drive PDFs.",
+  "changelog": "v2.18.0 (Android) / v2.23.0 (PC): Fixed built-in pdf.js reader crash in Electron 35 (downgraded pdfjs-dist from v6 to v4.10.38 fixing Uint8Array.toHex error + disabled SW in Electron); renamed 'Change Topic' to 'Change Name'; renamed 'Previous Questions' to 'Question & Solve'; Google Drive links only.",
   "mandatory": false
 }
