@@ -22,18 +22,22 @@ const DEPT_OPTIONS: readonly { value: 'ALL' | DepartmentCode; label: string }[] 
   ...DEPT_ORDER.map((d) => ({ value: d, label: d })),
 ];
 
-const LEVEL_OPTIONS: readonly { value: number; label: string }[] = [
-  { value: 0, label: 'All Levels' },
-  { value: 1, label: 'Level 1' },
-  { value: 2, label: 'Level 2' },
-  { value: 3, label: 'Level 3' },
-  { value: 4, label: 'Level 4' },
+const LEVEL_OPTIONS: readonly { value: number; label: string; shortLabel: string }[] = [
+  { value: 0, label: 'All Levels', shortLabel: 'All' },
+  { value: 1, label: 'Level 1', shortLabel: 'L1' },
+  { value: 2, label: 'Level 2', shortLabel: 'L2' },
+  { value: 3, label: 'Level 3', shortLabel: 'L3' },
+  { value: 4, label: 'Level 4', shortLabel: 'L4' },
 ];
 
-const TYPE_OPTIONS: readonly { value: 'ALL' | 'Previous Questions' | 'Suggestions'; label: string }[] = [
-  { value: 'ALL', label: 'All Types' },
-  { value: 'Previous Questions', label: 'Question & Solve' },
-  { value: 'Suggestions', label: 'Suggestions' },
+const TYPE_OPTIONS: readonly {
+  value: 'ALL' | 'Previous Questions' | 'Suggestions';
+  label: string;
+  shortLabel: string;
+}[] = [
+  { value: 'ALL', label: 'All Types', shortLabel: 'All' },
+  { value: 'Previous Questions', label: 'Question & Solve', shortLabel: 'Questions' },
+  { value: 'Suggestions', label: 'Suggestions', shortLabel: 'Suggestions' },
 ];
 
 function normalizeQueryText(value?: string): string {
@@ -114,13 +118,14 @@ export function QuestionbankPage({
       <div className="flex flex-col gap-2">
         <nav
           aria-label="Questionbank filter options"
-          className="inline-flex flex-wrap items-center gap-2.5 p-1.5 rounded-2xl sm:rounded-full bg-white dark:bg-[#0A0A0A] border border-[#E2E8F0] dark:border-[#262626] shadow-sm w-fit max-w-full btec-fade-up"
+          className="flex flex-col gap-2 w-full sm:inline-flex sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-1.5 sm:rounded-full sm:bg-white sm:dark:bg-[#0A0A0A] sm:border sm:border-[#E2E8F0] sm:dark:border-[#262626] sm:shadow-sm sm:w-fit max-w-full btec-fade-up"
         >
           <SegmentedPillGroup
             ariaLabel="Filter by department"
             options={DEPT_OPTIONS}
             selected={deptFilter}
             onSelect={setDeptFilter}
+            fullWidthMobile
           />
 
           <SegmentedPillGroup
@@ -128,6 +133,7 @@ export function QuestionbankPage({
             options={LEVEL_OPTIONS}
             selected={levelFilter}
             onSelect={setLevelFilter}
+            fullWidthMobile
           />
 
           <SegmentedPillGroup
@@ -135,6 +141,7 @@ export function QuestionbankPage({
             options={TYPE_OPTIONS}
             selected={categoryFilter}
             onSelect={setCategoryFilter}
+            fullWidthMobile
           />
         </nav>
 
@@ -233,14 +240,26 @@ export function QuestionbankPage({
                     <span className="opacity-80">L{item.level}-T{item.term}</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-title font-bold text-sm text-[#0F172A] dark:text-white truncate">
+                    <h3 className="font-title font-bold text-[13.5px] sm:text-sm text-[#0F172A] dark:text-white line-clamp-2 sm:truncate leading-snug">
                       {item.title}
                     </h3>
-                    <p className="text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">
-                      {item.subjectCode} • {formatCategoryLabel(item.category)}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                      <p className="text-[11px] sm:text-[11.5px] text-[#64748B] dark:text-[#9CA3AF] truncate">
+                        {item.subjectCode} • {formatCategoryLabel(item.category)}
+                      </p>
+                      <span className="inline-flex sm:hidden items-center gap-1 shrink-0">
+                        {pageBadge && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1] font-mono text-[9.5px] font-semibold tabular-nums">
+                            {pageBadge}
+                          </span>
+                        )}
+                        <span className="px-1.5 py-0.5 rounded-full bg-badge-pdf-bg text-badge-pdf-text dark:bg-blue-950/70 dark:text-blue-300 font-mono text-[9.5px] font-bold">
+                          {kindLabel}
+                        </span>
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="hidden sm:flex items-center gap-1.5 shrink-0">
                     {pageBadge && (
                       <span className="px-2 py-1 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] text-[#334155] dark:text-[#CBD5E1] font-mono text-[10px] font-semibold tabular-nums">
                         {pageBadge}

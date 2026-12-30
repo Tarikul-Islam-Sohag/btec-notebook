@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 export interface PillOption<T extends string | number> {
   value: T;
   label: string;
+  shortLabel?: string;
 }
 
 interface SegmentedPillGroupProps<T extends string | number> {
@@ -10,6 +11,7 @@ interface SegmentedPillGroupProps<T extends string | number> {
   options: readonly PillOption<T>[];
   selected: T | null;
   onSelect: (value: T) => void;
+  fullWidthMobile?: boolean;
   className?: string;
 }
 
@@ -22,6 +24,7 @@ export function SegmentedPillGroup<T extends string | number>({
   options,
   selected,
   onSelect,
+  fullWidthMobile = false,
   className = '',
 }: SegmentedPillGroupProps<T>) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -69,7 +72,9 @@ export function SegmentedPillGroup<T extends string | number>({
       ref={containerRef}
       role="group"
       aria-label={ariaLabel}
-      className={`relative inline-flex items-center gap-[2px] p-[3px] rounded-full bg-[#F8FAFC] dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] max-w-full overflow-x-auto no-scrollbar ${className}`}
+      className={`relative ${
+        fullWidthMobile ? 'flex w-full sm:w-auto sm:inline-flex' : 'inline-flex'
+      } items-center gap-[2px] p-[3px] rounded-full bg-[#F8FAFC] dark:bg-[#111111] border border-[#E2E8F0] dark:border-[#262626] max-w-full overflow-x-auto no-scrollbar ${className}`}
     >
       {/* Sliding active blue capsule */}
       <span
@@ -96,13 +101,22 @@ export function SegmentedPillGroup<T extends string | number>({
             type="button"
             aria-pressed={active}
             onClick={() => onSelect(opt.value)}
-            className={`relative z-10 inline-flex items-center justify-center h-[30px] sm:h-[32px] px-3 rounded-full text-[12px] leading-none tracking-[-0.01em] whitespace-nowrap select-none cursor-pointer transition-colors duration-150 btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1 dark:focus-visible:ring-offset-[#0A0A0A] ${
+            className={`relative z-10 inline-flex items-center justify-center ${
+              fullWidthMobile ? 'flex-1 sm:flex-none px-2 sm:px-3' : 'px-3'
+            } h-[30px] sm:h-[32px] rounded-full text-[11.5px] sm:text-[12px] leading-none tracking-[-0.01em] whitespace-nowrap select-none cursor-pointer transition-colors duration-150 btec-press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-1 dark:focus-visible:ring-offset-[#0A0A0A] ${
               active
                 ? 'text-white font-semibold'
                 : 'text-[#475569] dark:text-[#A3A3A3] font-medium hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E2E8F0]/70 dark:hover:bg-white/10'
             }`}
           >
-            {opt.label}
+            {opt.shortLabel ? (
+              <>
+                <span className="sm:hidden">{opt.shortLabel}</span>
+                <span className="hidden sm:inline">{opt.label}</span>
+              </>
+            ) : (
+              opt.label
+            )}
           </button>
         );
       })}

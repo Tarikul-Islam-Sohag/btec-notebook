@@ -83,12 +83,13 @@ export function SyllabusPage({ syllabus, searchQuery, loading }: SyllabusPagePro
   return (
     <div className="flex flex-col gap-5 btec-fade-in">
       {/* Sliding Pill Department Picker */}
-      <div className="inline-flex p-1.5 rounded-full bg-white dark:bg-[#0A0A0A] border border-[#E2E8F0] dark:border-[#262626] shadow-sm w-fit btec-fade-up">
+      <div className="w-full sm:w-fit sm:inline-flex sm:p-1.5 sm:rounded-full sm:bg-white sm:dark:bg-[#0A0A0A] sm:border sm:border-[#E2E8F0] sm:dark:border-[#262626] sm:shadow-sm btec-fade-up">
         <SegmentedPillGroup
           ariaLabel="Select department"
           options={DEPT_ORDER.map((dept) => ({ value: dept, label: dept }))}
           selected={selectedDept}
           onSelect={(dept) => pickDept(dept)}
+          fullWidthMobile
         />
       </div>
 
@@ -179,23 +180,23 @@ export function SyllabusPage({ syllabus, searchQuery, loading }: SyllabusPagePro
                           });
                           setViewerItem(item);
                         }}
-                        className={`flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-3 rounded-xl font-label text-sm font-semibold btec-press disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        className={`flex items-center justify-between gap-1.5 sm:gap-2 min-h-[44px] px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-xl font-label text-[13px] sm:text-sm font-semibold btec-press disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                           item
                             ? `${DEPT_PASTEL[selectedDept]} hover:opacity-90`
                             : 'bg-[#F1F5F9] dark:bg-[#1A1A1A] text-[#64748B] dark:text-[#737373]'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2 min-w-0">
-                          <Icon name="picture_as_pdf" className="text-[18px] shrink-0" />
-                          <span>Term {termLabel}</span>
+                        <span className="inline-flex items-center gap-1.5 sm:gap-2 min-w-0">
+                          <Icon name="picture_as_pdf" className="text-[17px] sm:text-[18px] shrink-0" />
+                          <span className="whitespace-nowrap">Term {termLabel}</span>
                         </span>
                         <span className="inline-flex items-center gap-1 shrink-0">
                           {badge && (
-                            <span className="font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-black/60 dark:border dark:border-white/10 tabular-nums">
+                            <span className="font-mono text-[10px] sm:text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full bg-white/80 dark:bg-black/60 dark:border dark:border-white/10 tabular-nums">
                               {badge}
                             </span>
                           )}
-                          <Icon name="chevron_right" className="text-[17px]" />
+                          <Icon name="chevron_right" className="hidden sm:inline-block text-[17px]" />
                         </span>
                       </button>
                     );

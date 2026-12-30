@@ -346,13 +346,14 @@ export function NotesPage({
 
         <nav
           aria-label="Filter options"
-          className="inline-flex flex-wrap items-center gap-2.5 p-1.5 rounded-2xl sm:rounded-full bg-white dark:bg-[#0A0A0A] border border-[#E2E8F0] dark:border-[#262626] shadow-sm w-fit max-w-full btec-fade-up"
+          className="flex flex-col gap-2 w-full sm:inline-flex sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-1.5 sm:rounded-full sm:bg-white sm:dark:bg-[#0A0A0A] sm:border sm:border-[#E2E8F0] sm:dark:border-[#262626] sm:shadow-sm sm:w-fit max-w-full btec-fade-up"
         >
           <SegmentedPillGroup
             ariaLabel="Department"
             options={DEPT_ORDER.map((dept) => ({ value: dept, label: dept }))}
             selected={trimmed ? null : selectedDept}
             onSelect={(dept) => pickDept(dept)}
+            fullWidthMobile
           />
 
           <SegmentedPillGroup
@@ -360,6 +361,7 @@ export function NotesPage({
             options={[1, 2, 3, 4].map((lvl) => ({ value: lvl, label: `Level ${lvl}` }))}
             selected={trimmed ? null : selectedLevel}
             onSelect={(lvl) => setSelectedLevel(lvl)}
+            fullWidthMobile
           />
 
           <SegmentedPillGroup
@@ -370,6 +372,7 @@ export function NotesPage({
             ]}
             selected={trimmed ? null : selectedTerm}
             onSelect={(term) => setSelectedTerm(term)}
+            fullWidthMobile
           />
         </nav>
 

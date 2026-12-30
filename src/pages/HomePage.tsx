@@ -110,7 +110,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('notes')}
-                  className="w-full h-full bg-card-lavender dark:bg-[#0B162B] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full h-full bg-card-lavender dark:bg-[#0B162B] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-start gap-3 sm:gap-3.5 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-purple text-white flex items-center justify-center shrink-0">
@@ -130,7 +130,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('syllabus')}
-                  className="w-full h-full bg-card-sky dark:bg-[#0D1626] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full h-full bg-card-sky dark:bg-[#0D1626] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-start gap-3 sm:gap-3.5 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-blue text-white flex items-center justify-center shrink-0">
@@ -150,7 +150,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('saved')}
-                  className="w-full h-full bg-card-cream dark:bg-[#1C1709] border border-transparent dark:border-[#4A3410] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full h-full bg-card-cream dark:bg-[#1C1709] border border-transparent dark:border-[#4A3410] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-start gap-3 sm:gap-3.5 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-amber text-white flex items-center justify-center shrink-0">
@@ -170,7 +170,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('questionbank')}
-                  className="w-full h-full bg-[#E7F8EE] dark:bg-[#0B1E14] border border-transparent dark:border-[#1B4A31] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full h-full bg-[#E7F8EE] dark:bg-[#0B1E14] border border-transparent dark:border-[#1B4A31] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-start gap-3 sm:gap-3.5 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#15803D] text-white flex items-center justify-center shrink-0">
@@ -190,7 +190,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={onQuickAdd}
-                  className="w-full h-full bg-[#EFF6FF] dark:bg-[#0B162B] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full h-full bg-[#EFF6FF] dark:bg-[#0B162B] border border-transparent dark:border-[#2563EB]/40 rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-start gap-3 sm:gap-3.5 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#2563EB] text-white flex items-center justify-center shrink-0">
@@ -210,7 +210,7 @@ export function HomePage({
                 <button
                   type="button"
                   onClick={() => onNavigate('community', { communityTab: 'blood' })}
-                  className="w-full h-full bg-card-rose dark:bg-[#1F0F14] border border-transparent dark:border-[#4C1D2A] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3 sm:gap-4 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="w-full h-full bg-card-rose dark:bg-[#1F0F14] border border-transparent dark:border-[#4C1D2A] rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-start gap-3 sm:gap-3.5 text-left btec-press hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="flex items-center justify-between w-full">
                     <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-icon-coral text-white flex items-center justify-center shrink-0">
@@ -230,17 +230,17 @@ export function HomePage({
           {/* Mobile Web Only — Direct Android App Download Card */}
           {!isRunningAsApp() && (
             <section className="lg:hidden btec-fade-up">
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-[#071D17] dark:to-[#0A1A1A] border border-emerald-200/80 dark:border-emerald-900/60 shadow-sm">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                    <Icon name="android" className="text-[22px]" />
+              <div className="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-[#071D17] dark:to-[#0A1A1A] border border-emerald-200/80 dark:border-emerald-900/60 shadow-sm">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <Icon name="android" className="text-[20px]" />
                   </span>
                   <div className="min-w-0">
-                    <h3 className="font-headline font-bold text-sm text-[#0F172A] dark:text-white leading-tight truncate">
-                      Get the Android App
+                    <h3 className="font-headline font-bold text-[13.5px] text-[#0F172A] dark:text-white leading-tight">
+                      Android App
                     </h3>
-                    <p className="text-[11px] text-[#475569] dark:text-[#9CA3AF] leading-snug">
-                      Offline PDFs • ~15 MB • No ads
+                    <p className="text-[11px] text-[#475569] dark:text-[#9CA3AF] leading-snug mt-0.5">
+                      Offline PDFs • No ads
                     </p>
                   </div>
                 </div>
@@ -248,9 +248,9 @@ export function HomePage({
                   href="/download/btec-notebook.apk"
                   download="BTEC-NOTEBOOK.apk"
                   aria-label="Download BTEC NOTEBOOK Android APK"
-                  className="btec-cta-shine inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-label text-xs font-bold shrink-0 shadow-md shadow-emerald-600/25 btec-press transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  className="btec-cta-shine inline-flex items-center gap-1 min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-label text-xs font-bold shrink-0 shadow-md shadow-emerald-600/25 btec-press transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 >
-                  <Icon name="download" className="text-[17px]" filled />
+                  <Icon name="download" className="text-[16px]" filled />
                   <span>Download</span>
                 </a>
               </div>

@@ -44,26 +44,26 @@ export function CanvasHeader({
   }
 
   return (
-    <header className="flex flex-col gap-3 p-3.5 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm">
+    <header className="flex flex-col gap-2.5 sm:gap-3 px-3 py-3 sm:px-5 sm:py-4 rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm">
       {/* Row 1: Title + Right Controls */}
-      <div className="flex items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex items-center justify-between gap-1.5 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 overflow-hidden">
           <button
             type="button"
             onClick={() => onNavigate('home')}
             className="btec-press lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             aria-label="Go to Home"
           >
-            <Icon name="menu_book" className="text-[18px] sm:text-[19px]" filled />
+            <Icon name="menu_book" className="text-[17px] sm:text-[19px]" filled />
           </button>
-          <div className="min-w-0">
-            <h1 className="font-headline font-extrabold text-[13.5px] sm:text-xl uppercase tracking-tight text-white truncate leading-tight">
+          <div className="min-w-0 flex-1 overflow-hidden">
+            <h1 className="font-headline font-extrabold text-[13px] sm:text-xl uppercase tracking-tight text-white truncate leading-tight">
               {title}
             </h1>
             <p className="text-[11px] font-semibold text-white/95 truncate">
               Hello, {user?.displayName || 'Student'}
             </p>
-            <p className="font-mono text-[9px] sm:text-[10px] font-medium text-white/80 tracking-wide whitespace-nowrap">
+            <p className="font-mono text-[9.5px] sm:text-[10px] font-medium text-white/80 tracking-wide truncate">
               AE • WPE • YE • FE
             </p>
           </div>
@@ -126,10 +126,10 @@ export function CanvasHeader({
               onClick={onOpenDownloads}
               aria-label="Download Android & Windows apps"
               title="Download BTEC NOTEBOOK App (Android & Windows)"
-              className="btec-press btec-cta-shine inline-flex items-center justify-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3.5 rounded-full bg-white hover:bg-[#EFF6FF] text-[#1D4ED8] shadow-md ring-2 ring-white/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="btec-press btec-cta-shine inline-flex items-center justify-center gap-1.5 w-8 h-8 sm:w-auto sm:h-9 sm:px-3.5 rounded-full bg-white hover:bg-[#EFF6FF] text-[#1D4ED8] shadow-md ring-2 ring-white/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white shrink-0"
             >
-              <Icon name="download" className="text-[17px] sm:text-[18px]" filled />
-              <span className="font-label text-[11px] sm:text-xs font-extrabold tracking-tight whitespace-nowrap">
+              <Icon name="download" className="text-[18px]" filled />
+              <span className="hidden sm:inline font-label text-xs font-extrabold tracking-tight whitespace-nowrap">
                 Get App
               </span>
             </button>
