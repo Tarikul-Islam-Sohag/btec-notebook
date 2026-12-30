@@ -81,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import bd.edu.btec.notebook.data.DrivePdfPageCounts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -663,6 +664,9 @@ fun PdfViewerScreen(
             pfd = descriptor
             renderer = pdfRenderer
             pageCount = pdfRenderer.pageCount
+            if (pdfRenderer.pageCount > 0) {
+                DrivePdfPageCounts.save(context, target.originalUrl, pdfRenderer.pageCount)
+            }
         } catch (e: Exception) {
             errorMsg = e.message ?: "Unable to open this PDF inside the app."
         } finally {

@@ -52,9 +52,23 @@ fun PastelResourceCard(
     bgColor: Color,
     fgColor: Color,
     onClick: () -> Unit,
+    url: String = "",
+    pageCount: Int? = null,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     modifier: Modifier = Modifier,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pageCacheVersion = DrivePdfPageCounts.version
+    val resolvedPages = remember(url, pageCount, pageCacheVersion) {
+        DrivePdfPageCounts.resolve(context, url, pageCount)
+    }
+    LaunchedEffect(url, description, resolvedPages) {
+        if (resolvedPages == null && url.isNotBlank()) {
+            DrivePdfPageCounts.fetchIfMissing(context, url, description)
+        }
+    }
+    val pageLabel = remember(resolvedPages, description) { DrivePdfPageCounts.formatLabel(resolvedPages, description) }
+    val displayCategory = remember(category) { formatCategoryLabel(category) }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
@@ -110,9 +124,9 @@ fun PastelResourceCard(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
-                        if (category.isNotBlank()) {
+                        if (displayCategory.isNotBlank()) {
                             Text(
-                                text = category,
+                                text = displayCategory,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -145,9 +159,10 @@ fun PastelResourceCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (platform == "Drive") "Google Drive" else "Telegram",
+                        text = pageLabel,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace,
                         color = fgColor,
                     )
                     Text(

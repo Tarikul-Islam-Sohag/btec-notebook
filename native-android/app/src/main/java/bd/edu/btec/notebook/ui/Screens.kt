@@ -278,7 +278,16 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            val pageCacheVersion = DrivePdfPageCounts.version
+                            val recentPages = remember(item.url, pageCacheVersion) { DrivePdfPageCounts.resolve(ctx, item.url) }
+                            LaunchedEffect(item.url, recentPages) {
+                                if (recentPages == null && item.url.isNotBlank()) {
+                                    DrivePdfPageCounts.fetchIfMissing(ctx, item.url)
+                                }
+                            }
                             Column(Modifier.weight(1f)) {
+                                val recentPagesText = if (recentPages != null && recentPages > 0) " • ${DrivePdfPageCounts.formatLabel(recentPages)}" else ""
                                 Text(
                                     text = item.title,
                                     fontWeight = FontWeight.Bold,
@@ -287,7 +296,7 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = item.category.ifBlank { "Academic Note" },
+                                    text = "${formatCategoryLabel(item.category.ifBlank { "Academic Note" })}$recentPagesText",
                                     fontSize = 11.5.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -299,7 +308,7 @@ fun HomeScreen(
                                 color = if (darkMode) Color(0xFF172554) else Color(0xFFDBEAFE),
                             ) {
                                 Text(
-                                    text = if (item.platform == "Telegram") "TG" else "PDF",
+                                    text = DrivePdfPageCounts.formatCompactBadge(recentPages, item.platform),
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -347,6 +356,7 @@ fun HomeScreen(
                         platform = item.platform,
                         uploadDate = item.uploadDate,
                         category = item.category,
+                        url = item.url,
                         bgColor = bg,
                         fgColor = fg,
                         borderColor = border,
@@ -767,6 +777,7 @@ fun SubjectDetailScreen(
                         platform = item.platform,
                         uploadDate = item.uploadDate,
                         category = item.category,
+                        url = item.url,
                         bgColor = bg,
                         fgColor = fg,
                         borderColor = border,
@@ -1290,6 +1301,7 @@ fun SavedPdfsScreen(
                         platform = item.platform,
                         uploadDate = item.viewedAt,
                         category = item.category,
+                        url = item.url,
                         bgColor = bg,
                         fgColor = fg,
                         borderColor = border,
@@ -1493,6 +1505,14 @@ fun QuestionbankScreen(
                                 )
                             }
                         }
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        val pageCacheVersion = DrivePdfPageCounts.version
+                        val qbPages = remember(item.url, pageCacheVersion) { DrivePdfPageCounts.resolve(ctx, item.url) }
+                        LaunchedEffect(item.url, item.description, qbPages) {
+                            if (qbPages == null && item.url.isNotBlank()) {
+                                DrivePdfPageCounts.fetchIfMissing(ctx, item.url, item.description)
+                            }
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = item.title,
@@ -1501,8 +1521,9 @@ fun QuestionbankScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            val qbLabel = if (qbPages != null && qbPages > 0) " • ${DrivePdfPageCounts.formatLabel(qbPages)}" else ""
                             Text(
-                                text = "${item.subjectCode} • ${item.category}",
+                                text = "${item.subjectCode} • ${formatCategoryLabel(item.category)}$qbLabel",
                                 fontSize = 11.5.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -1514,7 +1535,7 @@ fun QuestionbankScreen(
                             color = if (darkMode) Color(0xFF172554) else Color(0xFFDBEAFE),
                         ) {
                             Text(
-                                text = if (item.platform == "Telegram") "TG" else "PDF",
+                                text = DrivePdfPageCounts.formatCompactBadge(qbPages, item.platform),
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
