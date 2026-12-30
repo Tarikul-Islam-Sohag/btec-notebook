@@ -52,6 +52,7 @@ type PdfAnnotation =
       x2: number;
       y2: number;
       points?: { x: number; y: number }[];
+      strokeWidth?: number;
     }
   | {
       id: string;
@@ -114,6 +115,13 @@ const DRAW_SWATCHES = [
   { id: 'red', label: 'Red', hex: '#EF4444' },
   { id: 'green', label: 'Green', hex: '#16A34A' },
   { id: 'purple', label: 'Purple', hex: '#9333EA' },
+] as const;
+
+const HIGHLIGHT_THICKNESSES = [
+  { id: 'thin', label: 'Thin', width: 0.013, dotPx: 6 },
+  { id: 'medium', label: 'Medium', width: 0.022, dotPx: 9 },
+  { id: 'thick', label: 'Thick', width: 0.034, dotPx: 12 },
+  { id: 'xl', label: 'Extra Thick', width: 0.048, dotPx: 15 },
 ] as const;
 
 /** Exact two-page rotate icon matching Mobile & Desktop PDF Reader spec */
@@ -307,6 +315,14 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
   // Active tool & swatch
   const [tool, setTool] = useState<ToolMode>('hand');
   const [activeColor, setActiveColor] = useState<string>('#FACC15');
+  const [highlightThickness, setHighlightThickness] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('btec_pdf_hl_width'));
+      return Number.isFinite(saved) && saved >= 0.01 && saved <= 0.06 ? saved : 0.022;
+    } catch {
+      return 0.022;
+    }
+  });
   const [drawColor, setDrawColor] = useState<string>('#0F172A');
   const [openColorDrawer, setOpenColorDrawer] = useState<'highlight' | 'draw' | null>(null);
 
@@ -1814,7 +1830,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                 </button>
                 <div
                   className={`inline-flex items-center gap-1.5 overflow-hidden transition-[max-width,margin,opacity] duration-200 ${
-                    openColorDrawer === 'highlight' ? 'max-w-[150px] ml-1.5 opacity-100' : 'max-w-0 ml-0 opacity-0 pointer-events-none'
+                    openColorDrawer === 'highlight' ? 'max-w-[290px] ml-1.5 opacity-100' : 'max-w-0 ml-0 opacity-0 pointer-events-none'
                   }`}
                 >
                   <span className={`w-px h-4 shrink-0 ${dividerBg}`} aria-hidden="true" />
@@ -1838,6 +1854,45 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                           }`}
                           style={{ backgroundColor: sw.hex }}
                         />
+                      );
+                    })}
+                  </div>
+                  <span className={`w-px h-4 shrink-0 ${dividerBg}`} aria-hidden="true" />
+                  <div className="inline-flex items-center gap-1 px-0.5" role="radiogroup" aria-label="Highlight thickness">
+                    {HIGHLIGHT_THICKNESSES.map((th) => {
+                      const selected = Math.abs(highlightThickness - th.width) < 0.002;
+                      return (
+                        <button
+                          key={th.id}
+                          type="button"
+                          onClick={() => {
+                            setHighlightThickness(th.width);
+                            setTool('highlight');
+                            try {
+                              localStorage.setItem('btec_pdf_hl_width', String(th.width));
+                            } catch {
+                              // ignore
+                            }
+                          }}
+                          title={`Brush thickness: ${th.label}`}
+                          aria-label={`${th.label} highlight thickness`}
+                          aria-checked={selected}
+                          role="radio"
+                          className={`w-[22px] h-[22px] rounded-full inline-flex items-center justify-center transition-colors duration-150 ${
+                            selected
+                              ? 'bg-[#2563EB]/15 ring-1.5 ring-[#2563EB]'
+                              : subtleHover
+                          }`}
+                        >
+                          <span
+                            className="rounded-full border border-black/20 block"
+                            style={{
+                              width: `${th.dotPx}px`,
+                              height: `${th.dotPx}px`,
+                              backgroundColor: activeColor,
+                            }}
+                          />
+                        </button>
                       );
                     })}
                   </div>
@@ -2553,6 +2608,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         searchQuery={searchOpen ? searchQuery : ''}
                         tool={tool}
                         activeColor={tool === 'draw' ? drawColor : activeColor}
+              highlightThickness={highlightThickness}
                         annotations={annotations.filter((a) => a.page === p)}
                         onAddAnnotation={commitAnnotation}
                         onDeleteAnnotation={deleteAnnotation}
@@ -2607,6 +2663,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                         searchQuery={searchOpen ? searchQuery : ''}
                         tool={tool}
                         activeColor={tool === 'draw' ? drawColor : activeColor}
+              highlightThickness={highlightThickness}
                         annotations={annotations.filter((a) => a.page === p)}
                         onAddAnnotation={commitAnnotation}
                         onDeleteAnnotation={deleteAnnotation}
@@ -3246,6 +3303,7 @@ interface PdfPageCanvasProps {
   searchQuery: string;
   tool: ToolMode;
   activeColor: string;
+  highlightThickness: number;
   annotations: PdfAnnotation[];
   onAddAnnotation: (ann: PdfAnnotation) => void;
   onDeleteAnnotation?: (id: string) => void;
@@ -3269,6 +3327,7 @@ function PdfPageCanvas({
   searchQuery,
   tool,
   activeColor,
+  highlightThickness,
   annotations,
   onAddAnnotation,
   onDeleteAnnotation,
@@ -3493,7 +3552,7 @@ function PdfPageCanvas({
                   d={buildSmoothSvgPath(ann.points)}
                   fill="none"
                   stroke={ann.color}
-                  strokeWidth={0.022}
+                  strokeWidth={ann.strokeWidth ?? 0.022}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeOpacity={0.42}
@@ -3548,7 +3607,7 @@ function PdfPageCanvas({
             d={buildSmoothSvgPath(draftPoints)}
             fill="none"
             stroke={activeColor}
-            strokeWidth={0.022}
+            strokeWidth={highlightThickness}
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeOpacity={0.42}
@@ -3718,6 +3777,7 @@ function PdfPageCanvas({
                     x2: pts[pts.length - 1].x,
                     y2: pts[pts.length - 1].y,
                     points: pts,
+                    strokeWidth: highlightThickness,
                   });
                 } else {
                   onAddAnnotation({

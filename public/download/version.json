@@ -1,10 +1,10 @@
 {
-  "versionCode": 41,
-  "versionName": "2.33.0",
-  "desktopVersion": "2.33.0",
-  "desktopChangelog": "Desktop v2.33.0: Updated PDF Reader rotate icon to the custom two-page rotation vector matching the Mobile PDF Viewer.",
+  "versionCode": 42,
+  "versionName": "2.34.0",
+  "desktopVersion": "2.34.0",
+  "desktopChangelog": "Desktop v2.34.0: Added 4-level Highlight brush thickness selector (Thin / Medium / Thick / Extra Thick) with live color dot preview inside the Highlight pill drawer, saved per stroke.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.33.0: Redesigned Mobile PDF Viewer matching the frosted glass spec — clean header with custom animated two-page Rotate icon, whisper-light corner pagination pill (< 35 / 70 >), 5-item bottom glass dock (Pages / Bookmark / Sleep-No Sleep / Light / Tools) with floating Tools popover, rounded 16dp page cards, and Long-Press anywhere on a PDF page to select & copy text.",
+  "changelog": "Android v2.34.0: Added 4-level Highlight brush thickness selector (Thin / Medium / Thick / Extra Thick) with live colored dot previews in the Annotation bar, persisted per highlight stroke.",
   "mandatory": false
 }

@@ -197,6 +197,7 @@ private data class PdfStrokeAnnotation(
     val x2: Float,
     val y2: Float,
     val points: List<Pair<Float, Float>> = emptyList(),
+    val strokeWidth: Float = 0.032f,
 )
 
 private val HIGHLIGHT_SWATCHES = listOf(
@@ -205,6 +206,13 @@ private val HIGHLIGHT_SWATCHES = listOf(
     0xFF991B1BL to "Dark Red",
     0xFF22C55EL to "Green",
     0xFF06B6D4L to "Cyan",
+)
+
+private val HIGHLIGHT_THICKNESSES = listOf(
+    Triple(0.018f, "Thin", 8),
+    Triple(0.032f, "Medium", 12),
+    Triple(0.048f, "Thick", 16),
+    Triple(0.068f, "Extra Thick", 20),
 )
 
 fun extractDriveFileId(url: String): String? {
@@ -668,6 +676,7 @@ private fun loadAnnotations(prefs: android.content.SharedPreferences, key: Strin
                         x2 = o.optDouble("x2", 0.0).toFloat().coerceIn(0f, 1f),
                         y2 = o.optDouble("y2", 0.0).toFloat().coerceIn(0f, 1f),
                         points = parsedPts,
+                        strokeWidth = o.optDouble("strokeWidth", 0.032).toFloat().coerceIn(0.012f, 0.09f),
                     )
                 )
             }
@@ -697,6 +706,7 @@ private fun saveAnnotations(prefs: android.content.SharedPreferences, key: Strin
                     }
                     put("points", pArr)
                 }
+                put("strokeWidth", a.strokeWidth.toDouble())
             },
         )
     }
@@ -749,6 +759,9 @@ fun PdfViewerScreen(
     var annotBarOpen by remember { mutableStateOf(false) }
     var annotTool by remember { mutableStateOf(PdfAnnotTool.NONE) }
     var annotColorHex by remember { mutableLongStateOf(HIGHLIGHT_SWATCHES[1].first) }
+    var highlightThickness by remember {
+        mutableFloatStateOf(progressPrefs.getFloat("hl_thickness", 0.032f).coerceIn(0.015f, 0.08f))
+    }
     val hostView = LocalView.current
     val haptics = LocalHapticFeedback.current
     var keepScreenOn by remember { mutableStateOf(progressPrefs.getBoolean("keep_screen_on", false)) }
@@ -1370,6 +1383,7 @@ fun PdfViewerScreen(
                                             fitPage = false,
                                             annotTool = annotTool,
                                             annotColorHex = annotColorHex,
+                                            highlightThickness = highlightThickness,
                                             annotations = annotations.filter { it.page == pNum },
                                             pdfFile = cachedFile,
                                             pdDocRef = pdDocRef,
@@ -1408,6 +1422,7 @@ fun PdfViewerScreen(
                                             fitPage = fitPage,
                                             annotTool = annotTool,
                                             annotColorHex = annotColorHex,
+                                            highlightThickness = highlightThickness,
                                             annotations = annotations.filter { it.page == pNum },
                                             pdfFile = cachedFile,
                                             pdDocRef = pdDocRef,
@@ -1935,6 +1950,56 @@ fun PdfViewerScreen(
                                                     contentDescription = "$colorName highlight color"
                                                 },
                                         ) {}
+                                    }
+                                }
+                            }
+                            if (annotTool == PdfAnnotTool.HIGHLIGHT || annotTool == PdfAnnotTool.NONE) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Size",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = chromeContent.copy(alpha = 0.65f),
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        HIGHLIGHT_THICKNESSES.forEach { (widthVal, label, dotDp) ->
+                                            val selected = abs(highlightThickness - widthVal) < 0.004f
+                                            val sizeInt = rememberBtecInteraction()
+                                            Surface(
+                                                onClick = {
+                                                    highlightThickness = widthVal
+                                                    if (annotTool == PdfAnnotTool.NONE) annotTool = PdfAnnotTool.HIGHLIGHT
+                                                    progressPrefs.edit().putFloat("hl_thickness", widthVal).apply()
+                                                },
+                                                interactionSource = sizeInt,
+                                                shape = CircleShape,
+                                                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                                                border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, chromeBorder),
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .pressScale(sizeInt, 0.9f)
+                                                    .semantics {
+                                                        role = Role.RadioButton
+                                                        contentDescription = "$label highlight thickness"
+                                                    },
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(dotDp.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(annotColorHex)),
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -3017,6 +3082,7 @@ private fun PdfPageItem(
     fitPage: Boolean,
     annotTool: PdfAnnotTool,
     annotColorHex: Long,
+    highlightThickness: Float,
     annotations: List<PdfStrokeAnnotation>,
     pdfFile: File?,
     pdDocRef: AtomicReference<PDDocument?>,
@@ -3187,7 +3253,7 @@ private fun PdfPageItem(
                         .matchParentSize()
                         .then(
                             if (annotTool != PdfAnnotTool.NONE) {
-                                Modifier.pointerInput(annotTool, annotColorHex, pageIndex, deg) {
+                                Modifier.pointerInput(annotTool, annotColorHex, highlightThickness, pageIndex, deg) {
                                     detectDragGestures(
                                         onDragStart = { offset ->
                                             if (size.width <= 0 || size.height <= 0) return@detectDragGestures
@@ -3245,6 +3311,7 @@ private fun PdfPageItem(
                                                             x2 = pagePts.last().first,
                                                             y2 = pagePts.last().second,
                                                             points = pagePts,
+                                                            strokeWidth = highlightThickness,
                                                         ),
                                                     )
                                                 }
@@ -3283,10 +3350,9 @@ private fun PdfPageItem(
                             },
                         ),
                 ) {
-                    val brushStrokeWidth = (size.width * 0.032f).coerceIn(18f, 44f)
-
-                    fun drawSmoothBrush(pts: List<Offset>, color: Color) {
+                    fun drawSmoothBrush(pts: List<Offset>, color: Color, widthNorm: Float) {
                         if (pts.size < 2) return
+                        val strokePx = (size.width * widthNorm).coerceIn(10f, 80f)
                         val path = Path().apply {
                             moveTo(pts[0].x * size.width, pts[0].y * size.height)
                             for (i in 1 until pts.size - 1) {
@@ -3301,7 +3367,7 @@ private fun PdfPageItem(
                         drawPath(
                             path = path,
                             color = color.copy(alpha = 0.38f),
-                            style = Stroke(width = brushStrokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
                         )
                     }
 
@@ -3311,6 +3377,7 @@ private fun PdfPageItem(
                                 drawSmoothBrush(
                                     a.points.map { (px, py) -> pageToViewNorm(px, py, deg) },
                                     Color(a.colorHex),
+                                    a.strokeWidth,
                                 )
                             } else {
                                 val v1 = pageToViewNorm(a.x1, a.y1, deg)
@@ -3335,7 +3402,7 @@ private fun PdfPageItem(
                         }
                     }
                     if (draftBrushPoints.size > 1 && annotTool == PdfAnnotTool.HIGHLIGHT) {
-                        drawSmoothBrush(draftBrushPoints, Color(annotColorHex))
+                        drawSmoothBrush(draftBrushPoints, Color(annotColorHex), highlightThickness)
                     }
                     val ds = draftStart
                     val de = draftEnd
