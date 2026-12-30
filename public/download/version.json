@@ -1,10 +1,10 @@
 {
-  "versionCode": 40,
-  "versionName": "2.32.0",
-  "desktopVersion": "2.32.0",
-  "desktopChangelog": "Desktop v2.32.0: New frosted Glassmorphic Annotation Toolbar with expandable Highlight & Draw color drawers, plus Photoshop-style 65% smooth brush Highlighter for effortless straight text highlighting.",
+  "versionCode": 41,
+  "versionName": "2.33.0",
+  "desktopVersion": "2.33.0",
+  "desktopChangelog": "Desktop v2.33.0: Updated PDF Reader rotate icon to the custom two-page rotation vector matching the Mobile PDF Viewer.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.32.0: Added Keep Screen On toggle in Tools, moved compact frosted-glass Page Stepper pill to bottom-right corner, matched PC 5 highlight colors, fixed inverted scroll direction when zoomed in, and upgraded Highlighter to Photoshop-style 65% smooth brush strokes.",
+  "changelog": "Android v2.33.0: Redesigned Mobile PDF Viewer matching the frosted glass spec — clean header with custom animated two-page Rotate icon, whisper-light corner pagination pill (< 35 / 70 >), 5-item bottom glass dock (Pages / Bookmark / Sleep-No Sleep / Light / Tools) with floating Tools popover, rounded 16dp page cards, and Long-Press anywhere on a PDF page to select & copy text.",
   "mandatory": false
 }

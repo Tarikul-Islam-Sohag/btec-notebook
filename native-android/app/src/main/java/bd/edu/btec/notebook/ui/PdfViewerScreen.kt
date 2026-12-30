@@ -88,10 +88,12 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -748,6 +750,7 @@ fun PdfViewerScreen(
     var annotTool by remember { mutableStateOf(PdfAnnotTool.NONE) }
     var annotColorHex by remember { mutableLongStateOf(HIGHLIGHT_SWATCHES[1].first) }
     val hostView = LocalView.current
+    val haptics = LocalHapticFeedback.current
     var keepScreenOn by remember { mutableStateOf(progressPrefs.getBoolean("keep_screen_on", false)) }
     DisposableEffect(keepScreenOn, hostView) {
         hostView.keepScreenOn = keepScreenOn
@@ -1227,17 +1230,28 @@ fun PdfViewerScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(0.dp))
-                            // Double-tap zooms directly into the tapped point (or resets to 1x)
-                            .pointerInput(target, annotTool) {
+                            // Double-tap zooms directly into the tapped point; long-press opens native text select & copy sheet!
+                            .pointerInput(target, annotTool, currentPage, cachedFile) {
                                 detectTapGestures(
                                     onTap = {
                                         if (annotTool == PdfAnnotTool.NONE) {
-                                            showChrome = !showChrome
+                                            if (toolsSheetOpen) {
+                                                toolsSheetOpen = false
+                                            } else {
+                                                showChrome = !showChrome
+                                            }
                                         }
                                     },
                                     onDoubleTap = { tapOffset ->
                                         if (zoom > 1.2f) resetZoom()
                                         else applyZoomAt(2.2f, tapOffset)
+                                    },
+                                    onLongPress = {
+                                        if (annotTool == PdfAnnotTool.NONE && cachedFile != null && pageCount > 0) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            textSheetPage = currentPage.coerceAtLeast(1)
+                                            textSheetOpen = true
+                                        }
                                     },
                                 )
                             }
@@ -1341,7 +1355,7 @@ fun PdfViewerScreen(
                                         top = 76.dp,
                                         bottom = 148.dp,
                                     ),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     items(pageCount, key = { it }) { pageIndex ->
                                         val pNum = pageIndex + 1
@@ -1482,6 +1496,11 @@ fun PdfViewerScreen(
 
                             if (pageCount > 0) {
                                 val rotateInteraction = rememberBtecInteraction()
+                                val rotateSpin by animateFloatAsState(
+                                    targetValue = rotation.toFloat(),
+                                    animationSpec = tween(durationMillis = 320, easing = BtecMotion.Emphasized),
+                                    label = "rotateIconSpin",
+                                )
                                 IconButton(
                                     onClick = {
                                         val next = (rotation + 90) % 360
@@ -1489,34 +1508,30 @@ fun PdfViewerScreen(
                                         toastMsg = if (next == 0) "Rotation reset (0°)" else "Rotated ${next}°"
                                     },
                                     interactionSource = rotateInteraction,
-                                    modifier = Modifier.size(40.dp).pressScale(rotateInteraction, 0.92f),
+                                    modifier = Modifier.size(38.dp).pressScale(rotateInteraction, 0.88f),
                                 ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Outlined.RotateRight,
-                                        "Rotate PDF",
+                                    RotatePageIcon(
                                         tint = if (rotation != 0) MaterialTheme.colorScheme.primary else chromeContent,
-                                        modifier = Modifier.size(21.dp),
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .graphicsLayer { rotationZ = rotateSpin },
                                     )
                                 }
                                 if (cachedFile != null) {
                                     val saveInteraction = rememberBtecInteraction()
-                                    Surface(
+                                    IconButton(
                                         onClick = {
                                             cachedFile?.let { savePdfForOffline(context, it, target.title) }
                                         },
                                         interactionSource = saveInteraction,
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                        modifier = Modifier.size(38.dp).pressScale(saveInteraction, 0.92f),
+                                        modifier = Modifier.size(38.dp).pressScale(saveInteraction, 0.88f),
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                Icons.Outlined.Download,
-                                                "Save PDF to device",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
+                                        Icon(
+                                            Icons.Outlined.Download,
+                                            "Save PDF to device",
+                                            tint = chromeContent,
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
                                 }
                             }
@@ -1732,7 +1747,7 @@ fun PdfViewerScreen(
             }
         }
 
-        // Compact Corner Frosted-Glass Page Stepper Pill (< (5) / 70 >) — stays in bottom-right corner even when chrome hides!
+        // Whisper-light Corner Glass Pagination Pill (< 35 / 70 >) — matches Mobile PDF Viewer spec
         AnimatedVisibility(
             visible = pageCount > 1,
             enter = BtecMotion.popEnter,
@@ -1740,43 +1755,43 @@ fun PdfViewerScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 12.dp, bottom = if (showChrome) 86.dp else 14.dp),
+                .padding(end = 14.dp, bottom = if (showChrome) 74.dp else 14.dp),
         ) {
             Surface(
                 shape = CircleShape,
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, chromeBorder),
-                modifier = Modifier.shadow(8.dp, CircleShape, clip = false),
+                border = BorderStroke(1.dp, chromeBorder.copy(alpha = 0.7f)),
+                modifier = Modifier.shadow(6.dp, CircleShape, clip = false),
             ) {
                 Row(
                     modifier = Modifier
                         .background(chromeGlassBrush, CircleShape)
-                        .padding(horizontal = 4.dp, vertical = 3.dp),
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     val prevInteraction = rememberBtecInteraction()
                     IconButton(
                         onClick = { jumpToPage(currentPage - 1) },
                         enabled = currentPage > 1,
                         interactionSource = prevInteraction,
-                        modifier = Modifier.size(28.dp).pressScale(prevInteraction, 0.9f),
+                        modifier = Modifier.size(24.dp).pressScale(prevInteraction, 0.86f),
                     ) {
                         Icon(
                             Icons.Outlined.ChevronLeft,
                             contentDescription = "Previous page",
                             tint = if (currentPage > 1) chromeContent else chromeContent.copy(alpha = 0.3f),
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                     }
 
                     val pageJumpInteraction = rememberBtecInteraction()
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier
                             .clip(CircleShape)
-                            .pressScale(pageJumpInteraction, 0.95f)
+                            .pressScale(pageJumpInteraction, 0.94f)
                             .clickable(
                                 interactionSource = pageJumpInteraction,
                                 indication = null,
@@ -1784,36 +1799,19 @@ fun PdfViewerScreen(
                                 goToPageInput = currentPage.toString()
                                 goToPageDialogOpen = true
                             }
-                            .padding(horizontal = 2.dp),
+                            .padding(horizontal = 3.dp, vertical = 2.dp),
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)),
-                            modifier = Modifier.defaultMinSize(minWidth = 26.dp, minHeight = 26.dp),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            ) {
-                                Text(
-                                    text = "$currentPage",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
                         Text(
-                            text = "/",
-                            fontSize = 12.sp,
-                            color = chromeContent.copy(alpha = 0.38f),
+                            text = "$currentPage",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = chromeContent,
                         )
                         Text(
-                            text = "$pageCount",
-                            fontSize = 12.sp,
+                            text = "/ $pageCount",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = chromeContent.copy(alpha = 0.72f),
+                            color = chromeContent.copy(alpha = 0.62f),
                         )
                     }
 
@@ -1822,13 +1820,13 @@ fun PdfViewerScreen(
                         onClick = { jumpToPage(currentPage + 1) },
                         enabled = currentPage < pageCount,
                         interactionSource = nextInteraction,
-                        modifier = Modifier.size(28.dp).pressScale(nextInteraction, 0.9f),
+                        modifier = Modifier.size(24.dp).pressScale(nextInteraction, 0.86f),
                     ) {
                         Icon(
                             Icons.Outlined.ChevronRight,
                             contentDescription = "Next page",
                             tint = if (currentPage < pageCount) chromeContent else chromeContent.copy(alpha = 0.3f),
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 }
@@ -1944,18 +1942,201 @@ fun PdfViewerScreen(
                     }
                 }
 
-                // Frosted Glass Bottom Capsule Dock (5 Clean Quick Actions)
+                // Floating Glass Tools Popover (right-aligned above the dock, matching Mobile PDF Viewer spec)
+                AnimatedVisibility(
+                    visible = toolsSheetOpen,
+                    enter = BtecMotion.popEnter,
+                    exit = BtecMotion.popExit,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, chromeBorder),
+                        modifier = Modifier
+                            .widthIn(min = 186.dp, max = 230.dp)
+                            .shadow(12.dp, RoundedCornerShape(16.dp), clip = false),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .background(chromeGlassBrush, RoundedCornerShape(16.dp))
+                                .padding(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            // 1. Annotate toggle
+                            val annotItemInt = rememberBtecInteraction()
+                            Surface(
+                                onClick = {
+                                    annotBarOpen = !annotBarOpen
+                                    if (!annotBarOpen) annotTool = PdfAnnotTool.NONE
+                                    toolsSheetOpen = false
+                                },
+                                interactionSource = annotItemInt,
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (annotBarOpen) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
+                                modifier = Modifier.fillMaxWidth().pressScale(annotItemInt, 0.97f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Edit,
+                                        null,
+                                        tint = if (annotBarOpen) MaterialTheme.colorScheme.primary else chromeContent.copy(alpha = 0.78f),
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                    Text(
+                                        "Annotate",
+                                        fontSize = 13.sp,
+                                        fontWeight = if (annotBarOpen) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (annotBarOpen) MaterialTheme.colorScheme.primary else chromeContent,
+                                    )
+                                }
+                            }
+
+                            // 2. Scroll / Flip reading mode with blue mode chip
+                            val modeItemInt = rememberBtecInteraction()
+                            Surface(
+                                onClick = {
+                                    if (pageCount > 0) {
+                                        val targetIdx = (currentPage - 1).coerceIn(0, pageCount - 1)
+                                        val nextMode = if (viewMode == PdfViewMode.VERTICAL) PdfViewMode.HORIZONTAL else PdfViewMode.VERTICAL
+                                        resetZoom()
+                                        viewMode = nextMode
+                                        scope.launch {
+                                            withFrameNanos { }
+                                            if (nextMode == PdfViewMode.HORIZONTAL) pagerState.scrollToPage(targetIdx)
+                                            else listState.scrollToItem(targetIdx)
+                                        }
+                                    }
+                                },
+                                interactionSource = modeItemInt,
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color.Transparent,
+                                modifier = Modifier.fillMaxWidth().pressScale(modeItemInt, 0.97f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                    ) {
+                                        Icon(
+                                            if (viewMode == PdfViewMode.VERTICAL) Icons.Outlined.ViewAgenda else Icons.Outlined.AutoStories,
+                                            null,
+                                            tint = chromeContent.copy(alpha = 0.78f),
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                        Text(
+                                            if (viewMode == PdfViewMode.VERTICAL) "Scroll" else "Flip",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = chromeContent,
+                                        )
+                                    }
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                    ) {
+                                        Text(
+                                            text = if (viewMode == PdfViewMode.VERTICAL) "Flip" else "Scroll",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 3. Copy / Select Text shortcut
+                            if (cachedFile != null) {
+                                val textItemInt = rememberBtecInteraction()
+                                Surface(
+                                    onClick = {
+                                        toolsSheetOpen = false
+                                        textSheetPage = currentPage.coerceAtLeast(1)
+                                        textSheetOpen = true
+                                    },
+                                    interactionSource = textItemInt,
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.Transparent,
+                                    modifier = Modifier.fillMaxWidth().pressScale(textItemInt, 0.97f),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.ContentCopy,
+                                            null,
+                                            tint = chromeContent.copy(alpha = 0.78f),
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                        Text(
+                                            "Select & Copy Text",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = chromeContent,
+                                        )
+                                    }
+                                }
+                            }
+
+                            // 4. Compact Zoom controls
+                            HorizontalDivider(
+                                color = chromeBorder.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                val zOut = rememberBtecInteraction()
+                                IconButton(
+                                    onClick = { applyZoomAt(zoom - 0.35f, Offset(viewportWidthPx / 2f, viewportHeightPx / 2f)) },
+                                    interactionSource = zOut,
+                                    modifier = Modifier.size(32.dp).pressScale(zOut, 0.9f),
+                                ) { Icon(Icons.Outlined.Remove, "Zoom out", tint = chromeContent, modifier = Modifier.size(17.dp)) }
+                                val displayZoom = if (zoom.isFinite()) (zoom * 100).toInt() else 100
+                                Text(
+                                    "$displayZoom%",
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = chromeContent,
+                                )
+                                val zIn = rememberBtecInteraction()
+                                IconButton(
+                                    onClick = { applyZoomAt(zoom + 0.35f, Offset(viewportWidthPx / 2f, viewportHeightPx / 2f)) },
+                                    interactionSource = zIn,
+                                    modifier = Modifier.size(32.dp).pressScale(zIn, 0.9f),
+                                ) { Icon(Icons.Outlined.Add, "Zoom in", tint = chromeContent, modifier = Modifier.size(17.dp)) }
+                            }
+                        }
+                    }
+                }
+
+                // Frosted Glass Bottom Capsule Dock (Exact 5 items: Pages, Bookmark, Sleep/No Sleep, Light, Tools)
                 Surface(
-                    shape = RoundedCornerShape(26.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = Color.Transparent,
                     border = BorderStroke(1.dp, chromeBorder),
-                    modifier = Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(26.dp), clip = false),
+                    modifier = Modifier.fillMaxWidth().shadow(12.dp, RoundedCornerShape(18.dp), clip = false),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(chromeGlassBrush, RoundedCornerShape(26.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .background(chromeGlassBrush, RoundedCornerShape(18.dp))
+                            .padding(horizontal = 4.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1964,13 +2145,16 @@ fun PdfViewerScreen(
                             label = "Pages",
                             active = drawerOpen,
                             contentColor = chromeContent,
-                            onClick = { drawerOpen = true },
+                            onClick = {
+                                toolsSheetOpen = false
+                                drawerOpen = true
+                            },
                         )
                         DockActionItem(
                             icon = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                            label = if (isBookmarked) "Saved" else "Bookmark",
+                            label = "Bookmark",
                             active = isBookmarked,
-                            contentColor = if (isBookmarked) Color(0xFFF59E0B) else chromeContent,
+                            contentColor = chromeContent,
                             onClick = {
                                 val next = if (isBookmarked) bookmarks - currentPage else (bookmarks + currentPage).sorted()
                                 bookmarks = next
@@ -1979,13 +2163,14 @@ fun PdfViewerScreen(
                             },
                         )
                         DockActionItem(
-                            icon = Icons.Outlined.Edit,
-                            label = "Annotate",
-                            active = annotBarOpen,
+                            icon = if (keepScreenOn) Icons.Outlined.BrightnessHigh else Icons.Outlined.Bedtime,
+                            label = if (keepScreenOn) "No Sleep" else "Sleep",
+                            active = keepScreenOn,
                             contentColor = chromeContent,
                             onClick = {
-                                annotBarOpen = !annotBarOpen
-                                if (!annotBarOpen) annotTool = PdfAnnotTool.NONE
+                                keepScreenOn = !keepScreenOn
+                                progressPrefs.edit().putBoolean("keep_screen_on", keepScreenOn).apply()
+                                toastMsg = if (keepScreenOn) "Screen stays on while reading" else "Normal screen sleep restored"
                             },
                         )
                         DockActionItem(
@@ -2002,9 +2187,9 @@ fun PdfViewerScreen(
                         DockActionItem(
                             icon = Icons.Outlined.Tune,
                             label = "Tools",
-                            active = toolsSheetOpen,
+                            active = toolsSheetOpen || annotBarOpen,
                             contentColor = chromeContent,
-                            onClick = { toolsSheetOpen = true },
+                            onClick = { toolsSheetOpen = !toolsSheetOpen },
                         )
                     }
                 }
@@ -2012,8 +2197,8 @@ fun PdfViewerScreen(
         }
     }
 
-    // Modern Tools Sheet (Zoom, Fit, Scroll/Flip, Rotate, Clear Annotations)
-    if (toolsSheetOpen) {
+    // Note: Tools is now a sleek floating glass popover above the bottom dock (no full-screen modal sheet!)
+    if (false && toolsSheetOpen) {
         ModalBottomSheet(onDismissRequest = { toolsSheetOpen = false }) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -2495,6 +2680,52 @@ fun PdfViewerScreen(
     }
 }
 
+/** Exact two-page rotate icon matching Mobile & Desktop PDF Reader HTML spec. */
+@Composable
+private fun RotatePageIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val sx = size.width / 24f
+        val sy = size.height / 24f
+        val stroke = Stroke(width = 1.85f * sx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // Top-left portrait page outline
+        val p1 = Path().apply {
+            moveTo(6.2f * sx, 16f * sy)
+            lineTo(4.5f * sx, 16f * sy)
+            quadraticTo(3.5f * sx, 16f * sy, 3.5f * sx, 15f * sy)
+            lineTo(3.5f * sx, 4.5f * sy)
+            quadraticTo(3.5f * sx, 3.5f * sy, 4.5f * sx, 3.5f * sy)
+            lineTo(11f * sx, 3.5f * sy)
+            quadraticTo(12f * sx, 3.5f * sy, 12f * sx, 4.5f * sy)
+            lineTo(12f * sx, 7.7f * sy)
+        }
+        drawPath(p1, color = tint, style = stroke)
+        // Bottom-right landscape page outline
+        val p2 = Path().apply {
+            moveTo(11f * sx, 11.5f * sy)
+            lineTo(8.5f * sx, 11.5f * sy)
+            quadraticTo(7.5f * sx, 11.5f * sy, 7.5f * sx, 12.5f * sy)
+            lineTo(7.5f * sx, 19.5f * sy)
+            quadraticTo(7.5f * sx, 20.5f * sy, 8.5f * sx, 20.5f * sy)
+            lineTo(19f * sx, 20.5f * sy)
+            quadraticTo(20f * sx, 20.5f * sy, 20f * sx, 19.5f * sy)
+            lineTo(20f * sx, 15f * sy)
+        }
+        drawPath(p2, color = tint, style = stroke)
+        // Curved rotation arrow + arrowhead (65% alpha)
+        val arc = Path().apply {
+            moveTo(11.5f * sx, 9.2f * sy)
+            quadraticTo(15.6f * sx, 9.3f * sy, 17.3f * sx, 13.5f * sy)
+        }
+        drawPath(arc, color = tint.copy(alpha = 0.72f), style = stroke)
+        val head = Path().apply {
+            moveTo(17.3f * sx, 10.2f * sy)
+            lineTo(17.3f * sx, 13.5f * sy)
+            lineTo(14f * sx, 13.5f * sy)
+        }
+        drawPath(head, color = tint.copy(alpha = 0.72f), style = stroke)
+    }
+}
+
 @Composable
 private fun DockActionItem(
     icon: ImageVector,
@@ -2902,9 +3133,9 @@ private fun PdfPageItem(
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cardBg,
-        shadowElevation = 2.dp,
+        shadowElevation = 4.dp,
         border = BorderStroke(1.dp, cardBorder),
         modifier = if (fitPage) Modifier.wrapContentSize() else Modifier.fillMaxWidth(),
     ) {

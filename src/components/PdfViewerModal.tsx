@@ -116,6 +116,29 @@ const DRAW_SWATCHES = [
   { id: 'purple', label: 'Purple', hex: '#9333EA' },
 ] as const;
 
+/** Exact two-page rotate icon matching Mobile & Desktop PDF Reader spec */
+function RotatePageSvg({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0 block"
+    >
+      <path d="M6.2 16H4.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1H11a1 1 0 0 1 1 1v3.2" />
+      <path d="M11 11.5H8.5a1 1 0 0 0-1 1V19.5a1 1 0 0 0 1 1H19a1 1 0 0 0 1-1V15" />
+      <path d="M11.5 9.2a6 6 0 0 1 5.8 4.3" opacity="0.65" />
+      <path d="M17.3 10.2v3.3H14" opacity="0.65" />
+    </svg>
+  );
+}
+
 /** Build a smooth quadratic-Bezier SVG path from normalized points (Photoshop-like smooth brush). */
 function buildSmoothSvgPath(points: readonly { x: number; y: number }[]): string {
   if (points.length === 0) return '';
@@ -1580,7 +1603,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                   rotation !== 0 ? activeTint : `${mutedText} ${subtleHover}`
                 }`}
               >
-                <Icon name="rotate_right" className="text-[18px]" />
+                <RotatePageSvg size={17} />
                 {rotation !== 0 && (
                   <span className="font-mono text-[10.5px] font-bold">{rotation}°</span>
                 )}
@@ -2009,7 +2032,7 @@ export function PdfViewerModal({ title, embedUrl, externalUrl, onClose }: PdfVie
                   rotation !== 0 ? activeTint : `${mutedText} ${subtleHover}`
                 }`}
               >
-                <Icon name="rotate_right" className="text-[16px]" />
+                <RotatePageSvg size={16} />
               </button>
               <button
                 type="button"
