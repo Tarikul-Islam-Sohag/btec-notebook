@@ -42,8 +42,10 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 private val PDF_URL_REGEX = Regex("\\.pdf(\\?.*)?$", RegexOption.IGNORE_CASE)
 
@@ -254,27 +256,58 @@ private fun BtecNotebookApp(activity: ComponentActivity) {
         }
     }
 
-    suspend fun refreshPublicData() {
-        loadingPublic = true
-        loadError = null
-        try {
-            val data = repo.loadPublicData()
+    suspend fun refreshPublicData(forceRefresh: Boolean = true) {
+        fun applyBundle(data: PublicDataBundle) {
             departments = data.departments
             subjects = data.subjects
             resources = data.resources
             labReports = data.labReports
             syllabus = data.syllabus
             bloodDonors = data.bloodDonors
+        }
+
+        loadError = null
+        if (!forceRefresh) {
+            val cached = withContext(Dispatchers.IO) {
+                PublicDataCache.read(context)
+            }
+            if (cached != null) {
+                applyBundle(cached)
+                loadingPublic = false
+                return
+            }
+            val assetCatalog = withContext(Dispatchers.IO) {
+                PublicDataCache.readAssetCatalog(context)
+            }
+            if (assetCatalog != null) {
+                applyBundle(assetCatalog)
+                withContext(Dispatchers.IO) { PublicDataCache.write(context, assetCatalog) }
+                loadingPublic = false
+                return
+            }
+        }
+        loadingPublic = true
+        try {
+            val data = repo.loadPublicData()
+            applyBundle(data)
+            withContext(Dispatchers.IO) { PublicDataCache.write(context, data) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            loadError = e.message ?: "Unable to load resources. Check internet connection."
+            val stale = withContext(Dispatchers.IO) {
+                PublicDataCache.read(context, maxAgeMs = 0L) ?: PublicDataCache.readAssetCatalog(context)
+            }
+            if (stale != null) {
+                applyBundle(stale)
+            } else {
+                loadError = e.message ?: "Unable to load resources. Check internet connection."
+            }
         } finally {
             loadingPublic = false
         }
     }
 
-    LaunchedEffect(Unit) { refreshPublicData() }
+    LaunchedEffect(Unit) { refreshPublicData(forceRefresh = false) }
     LaunchedEffect(Unit) {
         updateInfo = AppUpdater.checkForUpdate(context)
     }

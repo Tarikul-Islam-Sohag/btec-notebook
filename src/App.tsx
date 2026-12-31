@@ -58,7 +58,12 @@ import {
 import { isRunningAsApp } from './lib/appEnv';
 import { subscribePageCountDetected } from './lib/pdfPageCount';
 import { canonicalPdfKey } from './lib/pinnedFiles';
-import { clearPublicCache, readPublicCache, writePublicCache } from './lib/firestoreCache';
+import {
+  clearPublicCache,
+  readPublicCacheAsync,
+  readStaticCatalog,
+  writePublicCache,
+} from './lib/firestoreCache';
 import { Icon } from './components/Icons';
 import { HomePage } from './pages/HomePage';
 import { NotesPage } from './pages/NotesPage';
@@ -212,17 +217,40 @@ export default function App() {
 
   const loadPublicData = useCallback(async (forceRefresh = false) => {
     setLoadError(null);
-    if (forceRefresh) {
-      clearPublicCache();
-    } else {
-      const cached = readPublicCache();
+    const applyBundle = (bundle: {
+      departments: Department[];
+      subjects: Subject[];
+      resources: ResourceItem[];
+      labReports: LabReportItem[];
+      syllabus: SyllabusItem[];
+      bloodDonors: BloodDonor[];
+    }) => {
+      setDepartments(bundle.departments);
+      setSubjects(bundle.subjects);
+      setResources(bundle.resources);
+      setLabReports(bundle.labReports);
+      setSyllabus(bundle.syllabus);
+      setBloodDonors(bundle.bloodDonors);
+    };
+
+    if (!forceRefresh) {
+      const cached = await readPublicCacheAsync();
       if (cached) {
-        setDepartments(cached.departments);
-        setSubjects(cached.subjects);
-        setResources(cached.resources);
-        setLabReports(cached.labReports);
-        setSyllabus(cached.syllabus);
-        setBloodDonors(cached.bloodDonors);
+        applyBundle(cached);
+        setLoadingPublic(false);
+        return;
+      }
+      const staticCatalog = await readStaticCatalog();
+      if (staticCatalog) {
+        applyBundle(staticCatalog);
+        writePublicCache({
+          departments: staticCatalog.departments,
+          subjects: staticCatalog.subjects,
+          resources: staticCatalog.resources,
+          labReports: staticCatalog.labReports,
+          syllabus: staticCatalog.syllabus,
+          bloodDonors: staticCatalog.bloodDonors,
+        });
         setLoadingPublic(false);
         return;
       }
@@ -273,23 +301,23 @@ export default function App() {
         .map((d) => ({ id: d.id, ...(d.data() as Omit<BloodDonor, 'id'>) }))
         .sort((a, b) => Number(b.available) - Number(a.available));
 
-      setDepartments(nextDepartments);
-      setSubjects(nextSubjects);
-      setResources(nextResources);
-      setLabReports(nextLabReports);
-      setSyllabus(nextSyllabus);
-      setBloodDonors(nextBloodDonors);
-
-      writePublicCache({
+      const nextBundle = {
         departments: nextDepartments,
         subjects: nextSubjects,
         resources: nextResources,
         labReports: nextLabReports,
         syllabus: nextSyllabus,
         bloodDonors: nextBloodDonors,
-      });
+      };
+      applyBundle(nextBundle);
+      writePublicCache(nextBundle);
     } catch {
-      setLoadError('Could not load academic resources right now. Please check your connection and retry.');
+      const stale = (await readPublicCacheAsync(0)) || (await readStaticCatalog());
+      if (stale) {
+        applyBundle(stale);
+      } else {
+        setLoadError('Could not load academic resources right now. Please check your connection and retry.');
+      }
     } finally {
       setLoadingPublic(false);
     }

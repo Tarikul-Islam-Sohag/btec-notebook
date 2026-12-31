@@ -1,10 +1,10 @@
 {
-  "versionCode": 44,
-  "versionName": "2.36.0",
-  "desktopVersion": "2.34.0",
-  "desktopChangelog": "Desktop v2.34.0: Added 4-level Highlight brush thickness selector (Thin / Medium / Thick / Extra Thick) with live color dot preview inside the Highlight pill drawer, saved per stroke.",
+  "versionCode": 45,
+  "versionName": "2.37.0",
+  "desktopVersion": "2.35.0",
+  "desktopChangelog": "Desktop v2.35.0: Upgraded public data cache to IndexedDB (24h TTL, bypasses ~5MB localStorage limit), added static catalog loader & stale-cache fallback during Firestore 429 quota limits.",
   "apkUrl": "https://raw.githubusercontent.com/Tarikul-Islam-Sohag/btec-notebook/main/public/download/btec-notebook.apk",
   "desktopUrl": "https://github.com/Tarikul-Islam-Sohag/btec-notebook/releases/download/windows-latest/BTEC-NOTEBOOK-Setup.exe",
-  "changelog": "Android v2.36.0: Upgraded PDF reader with native mobile-style word-level text selection — ~400ms long-press with haptic feedback, translucent accent highlights locked across zoom & rotation, 44dp teardrop drag handles with gesture isolation, edge auto-scroll, and a floating Copy | Highlight | Select All toolbar with smart flip & safe-area clamping.",
+  "changelog": "Android v2.37.0: Added persistent 24h JSON disk cache (PublicDataCache) to cut Firestore reads by ~99%, plus offline/429 stale-cache fallback and bundled asset catalog support.",
   "mandatory": false
 }
